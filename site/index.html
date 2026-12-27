@@ -59,7 +59,7 @@ cd bouldercat-engine
 <p>On Windows, write <code>py bouldercat</code> instead of <code>./bouldercat</code>.</p>
 
 <h2>The game waits for the agent</h2>
-<p>Between two steps the game stands still. An agent holds input, lets frames pass, and gets back the state, the reward and a picture. Thinking for a minute costs the game no time, so a slow model can play a fast game.</p>
+<p>Between two steps the game stands still. An agent holds input, lets frames pass, and gets back the state, the reward and a picture. Thinking for a minute costs the game no time, so a slow model can play a fast game. A game that went well can be kept as a test.</p>
 <div class="pair">
 <figure><img src="img/play.png" width="1280" height="720" alt="A small 3D game: an orange figure jumps on a green plain, seen from behind"><figcaption>The 3D template after 82 frames of input.</figcaption></figure>
 <figure><img src="img/balance.png" width="1280" height="720" alt="A pole that stands upright on a cart"><figcaption>A network of 49 weights keeps the pole up, inside the game. It learned that in 33 seconds on 4 processor cores.</figcaption></figure>

@@ -41,6 +41,14 @@ def codes(answer: dict) -> list[str]:
 
 
 class WithoutEngine(unittest.TestCase):
+    def test_new_games_start_with_our_logo(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            for template in ("2d", "3d", "balance"):
+                game = Path(folder) / template
+                self.assertTrue(run("new", str(game), "--template", template)["ok"])
+                picture = re.search(r'^boot_splash/image="res://(.+)"$', (game / "project.godot").read_text(encoding="utf-8"), re.M)
+                self.assertTrue(picture and (game / picture[1]).is_file(), template)
+
     def test_wrong_use_is_explained(self) -> None:
         for arguments in (["nonsense"], ["shot", "--at", "x", "."], ["new"], ["features", "nonsense"]):
             result, _ = call(arguments)

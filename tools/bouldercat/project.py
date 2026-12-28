@@ -10,12 +10,12 @@ import queue
 import re
 import shutil
 import subprocess
-import sys
 import threading
 import time
 from pathlib import Path
 from typing import Any, Iterator
 
+from .engine import USER_FOLDER, work
 from .result import REPO, Result, Stop, TemporaryFolder
 from .scenes import Scenes
 
@@ -168,7 +168,7 @@ class Saves:
     """A user:// folder for one run, so that tests and training never touch the saved games of the player, and every run
     begins the same. Only the shaders the engine has built are kept, in .bouldercat/shaders."""
 
-    VARIABLE = {"win32": "APPDATA", "darwin": "HOME"}.get(sys.platform, "XDG_DATA_HOME")
+    VARIABLE = USER_FOLDER
 
     def __init__(self, project: Path, drawing: bool):
         self.folder = TemporaryFolder()
@@ -344,9 +344,9 @@ def import_project(engine: str, project: Path, result: Result, timeout: float) -
     log = Log(result, project)
     command = [engine, "--headless", "--path", str(project), "--import"]
     try:
-        done = subprocess.run(command, capture_output=True, timeout=timeout)
+        done = work(command, timeout)
         if done.returncode != 0:  # See _IGNORE_FROM. The second time only does what wasn't finished.
-            done = subprocess.run(command, capture_output=True, timeout=timeout)
+            done = work(command, timeout)
     except subprocess.TimeoutExpired:
         raise Stop("timeout", f"The import took longer than {timeout:.0f} seconds.", "Pass --timeout.", 1) from None
     for line in (done.stdout + done.stderr).decode("utf-8", "replace").splitlines():
@@ -511,7 +511,9 @@ def _find_limit(answer: dict[str, Any], window: bool) -> None:
     middle = {"cpu": round(cpu[len(cpu) // 2], 3), "gpu": round(gpu[len(gpu) // 2], 3)}
     answer["measured"].update({"cpu_ms_median": middle["cpu"], "gpu_ms_median": middle["gpu"] or None})
     # 4 is a processor that imitates a graphics card. Then both are the same thing, and there is nothing to say.
-    answer["limited_by"] = None if not middle["gpu"] or kind == 4 else max(middle, key=lambda name: middle[name])
+    # And when both are done long before the next frame, something else holds it back, such as a limit in the driver.
+    waiting = max(middle.values()) < 0.5 * answer["measured"]["frame_ms_median"]
+    answer["limited_by"] = None if not middle["gpu"] or kind == 4 or waiting else max(middle, key=lambda name: middle[name])
 
 
 def bench(result: Result, engine: str, project: Path, *, rounds: int, compare: str, output: str, baseline: str, tolerance: float, **options: Any) -> None:

@@ -23,6 +23,7 @@
     "docs/",
     "engine/",
     "licenses/",
+    "results/",
     "runtime/",
     "schemas/",
     "tasks/",

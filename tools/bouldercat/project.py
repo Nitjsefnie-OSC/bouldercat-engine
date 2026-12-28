@@ -461,12 +461,12 @@ def test(result: Result, engine: str, project: Path, *, filter: str, seed: int, 
         result.problem("no_tests", "There are no tests.", hint="Make res://tests/test_something.gd with functions that begin with test_ and take one argument, or save a game you played. See docs/testing.md.")
 
 
-def shot(result: Result, engine: str, project: Path, *, moments: list[float], output: str, size: str, scene: str, seed: int, renderer: str, timeout: float) -> None:
+def shot(result: Result, engine: str, project: Path, *, moments: list[float], strip: bool = False, output: str, size: str, scene: str, seed: int, renderer: str, timeout: float) -> None:
     ensure_imported(engine, project, timeout)
     path = Path(output).expanduser().resolve() if output else output_folder(project) / "shot_%d.png"
-    if len(moments) > 1 and "%d" not in path.name:  # Otherwise each picture would replace the one before.
+    if len(moments) > 1 and not strip and "%d" not in path.name:  # Otherwise each picture would replace the one before.
         path = path.with_name(f"{path.stem}_%d{path.suffix}")
-    result.data.update(Game(engine, project, {"mode": "shot", "moments": moments, "output": str(path), "scene": scene, "seed": seed}, result, window=True, size=size, renderer=renderer).finish(timeout))
+    result.data.update(Game(engine, project, {"mode": "shot", "moments": moments, "strip": strip, "output": str(path), "scene": scene, "seed": seed}, result, window=True, size=size, renderer=renderer).finish(timeout))
 
 
 def summarize(frame_ms: list[float]) -> dict[str, Any]:
@@ -588,8 +588,8 @@ def compare_with(result: Result, before: dict[str, Any], tolerance: float) -> No
     now["changes"] = changes
 
 
-_LOOK = ("image", "nodes", "limit")
-_FIELDS = {"step": ("frames", "until", "expect", "actions", "keys", "mouse", *_LOOK), "state": _LOOK, "reset": ("seed", "reload", *_LOOK), "save": ("name", "replace"), "quit": ()}
+_LOOK = ("image", "layout", "nodes", "limit")
+_FIELDS = {"step": ("frames", "until", "expect", "actions", "keys", "mouse", "strip", *_LOOK), "state": _LOOK, "reset": ("seed", "reload", *_LOOK), "save": ("name", "replace"), "quit": ()}
 _SIGNS = ("=", "!=", ">", ">=", "<", "<=", "has")
 
 
@@ -629,8 +629,10 @@ def wrong_step(command: dict[str, Any]) -> str:
         return f"frames is a whole number from 1 to {MOST_FRAMES}."
     if not _number(command.get("limit", 0), int) or command.get("limit", 0) < 0 or not _number(command.get("seed", 0), int):
         return "limit is a whole number from 0, and seed is a whole number."
-    if not all(isinstance(command.get(name, True), bool) for name in ("image", "nodes", "reload")):
-        return "image, nodes and reload are true or false."
+    if not all(isinstance(command.get(name, True), bool) for name in ("image", "layout", "nodes", "reload")):
+        return "image, layout, nodes and reload are true or false."
+    if "strip" in command and (type(command["strip"]) is not int or not 2 <= command["strip"] <= 16):
+        return "strip is how many pictures go into one, from 2 to 16."
     for name in ("until", "expect"):
         if name in command and (wrong := _wrong_condition(name, command[name])):
             return wrong
@@ -692,7 +694,7 @@ class Session:
         self.game.send(command)
         answer = self._answer()
         if kind in ("step", "reset"):
-            step = {k: v for k, v in command.items() if k not in _LOOK}
+            step = {k: v for k, v in command.items() if k not in (*_LOOK, "strip")}
             frame = int(answer.get("frame", self.frame))
             if "until" in step and "frames" not in step:
                 # A test must notice when something takes far longer than it did, but not fail over a small change.
@@ -714,7 +716,7 @@ class Session:
 
 
 def play(result: Result, engine: str, project: Path, steps: list[dict[str, Any]], **options: Any) -> None:
-    session = Session(engine, project, window=options.pop("window") or any(s.get("image") for s in steps), **options)
+    session = Session(engine, project, window=options.pop("window") or any(s.get("image") or "strip" in s for s in steps), **options)
     try:
         observations = [session.first]
         for step in steps:

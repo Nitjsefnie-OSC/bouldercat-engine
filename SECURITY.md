@@ -17,7 +17,8 @@ A problem in Godot itself belongs with [Godot](https://godotengine.org/security/
 - **The network** is used by `setup` (Godot from GitHub) and `build` (Godot, mimalloc, headers of Streamline). Nothing else
   connects to anything, and nothing listens on a port. No data about you or your project is sent.
 - **Downloads are pinned.** The official Godot is checked against a SHA-512 checksum, source code against a full commit.
-- **Files** are written in the project folder, in `.bouldercat/` of this repository, and where you say with `--output`.
+- **Files** are written in the project folder, in `.bouldercat/` of this repository (with the npm package: in
+  [a folder of your own](docs/npm.md)), and where you say with `--output`.
 
 ## The MCP server
 

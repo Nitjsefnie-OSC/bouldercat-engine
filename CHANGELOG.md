@@ -10,6 +10,8 @@ First version, experimental.
 - Templates: 2d, 3d and balance.
 - A game made with `new` starts with the logo of Bouldercat, also on the official Godot. See `docs/writing-games.md`.
 
+- An npm package: `npx bouldercat <command>`. See `docs/npm.md`.
+
 Added for every computer:
 
 - `addons/bouldercat/adapt.gd` fits a 3D game to the processor and graphics card of the player: `docs/every-computer.md`.

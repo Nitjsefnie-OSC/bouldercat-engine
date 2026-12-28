@@ -1,0 +1,36 @@
+{
+  "name": "bouldercat",
+  "version": "0.1.0",
+  "description": "A game engine for AI agents, based on Godot 4.8. Make, test, play and measure games through one command, with answers in JSON. Needs Python 3.10 or newer.",
+  "keywords": ["game-engine", "godot", "ai-agents", "llm", "mcp", "mcp-server", "gamedev", "reinforcement-learning", "cli"],
+  "homepage": "https://laaielichter.github.io/bouldercat-engine/",
+  "bugs": "https://github.com/laaielichter/bouldercat-engine/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/laaielichter/bouldercat-engine.git"
+  },
+  "license": "MIT",
+  "author": "laaielichter (https://github.com/laaielichter)",
+  "bin": {
+    "bouldercat": "npm/bouldercat.js"
+  },
+  "files": [
+    "bouldercat",
+    "bouldercat.cmd",
+    "npm/",
+    "tools/bouldercat/*.py",
+    "addons/",
+    "docs/",
+    "engine/",
+    "licenses/",
+    "runtime/",
+    "schemas/",
+    "tasks/",
+    "templates/",
+    "*.md",
+    "llms.txt"
+  ],
+  "engines": {
+    "node": ">=18"
+  }
+}

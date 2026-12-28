@@ -1,4 +1,4 @@
-<p align="center"><a href="https://laaielichter.github.io/bouldercat-engine/"><img src="site/img/social.png" alt="Bouldercat Engine: a game engine made for AI agents. A cat's head balances a pole."></a></p>
+<p align="center"><a href="https://laaielichter.github.io/bouldercat-engine/"><img src="https://laaielichter.github.io/bouldercat-engine/img/social.png" alt="Bouldercat Engine: a game engine made for AI agents. A cat's head balances a pole."></a></p>
 
 <h1 align="center">Bouldercat Engine</h1>
 
@@ -10,7 +10,7 @@ An agent is the first user here, and people watch along. Everything works throug
 answer is JSON with the cause and the place of a problem. Nothing depends on one company or model: it is a plain command
 line, plain text files and open standards.
 
-![An agent walks to the light in seven pictures. Each shows the step it sent and the state the game answered.](site/img/play.gif)
+![An agent walks to the light in seven pictures. Each shows the step it sent and the state the game answered.](https://laaielichter.github.io/bouldercat-engine/img/play.gif)
 
 *A real session with `play`. The game stands still until the agent sends the next step, so a slow model can play a fast game.*
 
@@ -29,6 +29,9 @@ cd bouldercat-engine
 ./bouldercat test my_game
 ./bouldercat play my_game --steps '[{"frames": 60, "actions": ["move_forward"], "image": true}]'
 ```
+
+With Node.js you can skip Git, and write `npx bouldercat <command>` instead: [the npm package](docs/npm.md). You still need
+Python.
 
 On Windows, write `py bouldercat` instead of `./bouldercat`. Giving this to an agent? Say: *read AGENTS.md and make a game*.
 

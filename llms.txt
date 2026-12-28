@@ -16,6 +16,7 @@ Start with AGENTS.md. Then search with `./bouldercat docs <words>` instead of re
 - [Measuring](docs/measuring.md): frame times, baselines, comparing switches
 - [Every computer](docs/every-computer.md): adapting to the processor and graphics card of the player
 - [MCP](docs/mcp.md): server on standard input and output
+- [npm](docs/npm.md): the same tools through `npx bouldercat`
 
 ## Engine
 

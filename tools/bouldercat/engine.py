@@ -18,7 +18,7 @@ from typing import Any
 
 from .result import REPO, Result, Stop
 
-STATE = REPO / ".bouldercat"  # Everything that is downloaded or built. Not in git.
+STATE = Path(os.environ.get("BOULDERCAT_HOME") or REPO / ".bouldercat").absolute()  # Everything that is downloaded or built. Not in git.
 SOURCE = STATE / "source"
 ENGINE = REPO / "engine"
 UPSTREAM = json.loads((ENGINE / "upstream.json").read_text(encoding="utf-8"))
@@ -44,7 +44,7 @@ def git(*arguments: str, cwd: Path = SOURCE) -> str:
 
 
 def remember(kind: str, path: Path) -> None:
-    STATE.mkdir(exist_ok=True)
+    STATE.mkdir(parents=True, exist_ok=True)
     (STATE / "engine.json").write_text(json.dumps({"kind": kind, "path": str(path)}, indent=1), encoding="utf-8")
 
 
@@ -213,6 +213,8 @@ def build(result: Result, *, target: str, jobs: int, reset: bool, optimize_for: 
 
 def save(result: Result, tree: Path | None = None) -> None:
     """Writes changes made in the source tree back to engine/: new files as files, changes to files of Godot as a patch."""
+    if REPO.parent.name == "node_modules":
+        raise Stop("needs_clone", "This is the npm package. An update of it would throw your changes away.", "git clone https://github.com/laaielichter/bouldercat-engine, and work there.")
     tree = tree or SOURCE
     base = UPSTREAM["godot"]["commit"]
     skip = [f":(exclude){t}" for part in ("mimalloc", "streamline") for t in UPSTREAM[part]["files"].values()]

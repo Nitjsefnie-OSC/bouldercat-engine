@@ -109,6 +109,7 @@ class WithoutEngine(unittest.TestCase):
             "good": f"<script>{starts} flat.fillStyle = 'red'; flat.fillRect(0, 0, 9, 9); console.error('ERROR: It fell.'); console.error('   at: fall (res://cat.gd:3)');</script>",
             "empty": f"<script>{starts} nothing();</script><script src='gone.js'></script>",
             "stopped": "<script>document.getElementById('status-notice').textContent = 'No WebGL here'; document.getElementById('status-notice').style.display = 'block';</script>",
+            "blind": "<script>document.getElementById('status-notice').innerText = 'Error\\nThe following features required to run Godot projects on the Web are missing:\\nWebGL2 - Check web browser configuration and hardware support'; document.getElementById('status-notice').style.display = 'block';</script>",
         }
 
         def look(name: str) -> tuple[Result, bool]:
@@ -116,16 +117,17 @@ class WithoutEngine(unittest.TestCase):
             with tempfile.TemporaryDirectory() as folder:
                 (Path(folder) / "index.html").write_text("<!doctype html><html><head></head><body><canvas id=canvas></canvas><div id=status><div id=status-notice style='display: none'></div></div>" + pages[name], encoding="utf-8")
                 tried = browser.look(result, Path(folder), Path(folder) / "web.png", Log(result, Path(folder)))
-                self.assertEqual((Path(folder) / "web.png").is_file(), name != "stopped")
+                self.assertEqual((Path(folder) / "web.png").is_file(), name in ("good", "empty"))
             return result, tried
 
         with ThreadPoolExecutor(3) as together:
-            good, empty, stopped = together.map(look, pages)
+            good, empty, stopped, blind = together.map(look, pages)
         self.assertTrue(good[1] and empty[1] and stopped[1])
         self.assertEqual([(p["message"], p["file"], p["line"]) for p in good[0].problems], [("It fell.", "res://cat.gd", 3)])
         self.assertEqual([p["code"] for p in empty[0].problems], ["export_doesnt_run", "export_doesnt_run", "plain_picture"], empty[0].problems)
         self.assertIn("gone.js", empty[0].problems[1]["message"])
         self.assertIn("No WebGL here", stopped[0].problems[0]["message"])
+        self.assertEqual((blind[1], [(p["code"], p["severity"]) for p in blind[0].problems]), (False, [("browser_failed", "warning")]))  # The game can't help that.
         for given, found in (("", []), ("no-such-browser", [])):
             with unittest.mock.patch.dict(os.environ, {"BOULDERCAT_BROWSER": given}):
                 self.assertEqual(browser.find(), found)

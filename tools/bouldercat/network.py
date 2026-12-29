@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .project import _LOOK, _SHAPES, FPS, Game, Session, ensure_imported, has_screen, only_changes, output_folder, wrong_step
+from .project import _LOOK, _SHAPES, FPS, NOT_KEPT, Game, Session, ensure_imported, has_screen, only_changes, output_folder, wrong_step
 from .result import Result, Stop
 
 MOST = 16
@@ -28,7 +28,7 @@ GIVE_UP = 5 * FPS  # A connection without any answer ends after this many frames
 RELIABLE, ORDERED = 2, 1  # Of MultiplayerPeer.TransferMode.
 USUAL = {"ping": 80.0, "jitter": 10.0, "loss": 1.0}  # A normal connection at home.
 _WITH_PLAYERS = ("players", "same", "join", "leave", "net")
-_ALONE = ("actions", "keys", "mouse", "gamepad", "type", "until", "expect", "strip", *_LOOK)  # What one player can have for itself.
+_ALONE = ("bot", "actions", "keys", "mouse", "gamepad", "type", "until", "expect", "strip", "record", "measure", *_LOOK)  # What one player can have for itself.
 
 
 @dataclass
@@ -284,7 +284,7 @@ def _free_port() -> int:
 class Players:
     """A Session with several games in it, one for each player."""
 
-    def __init__(self, engine: str, project: Path, *, players: int, server: bool = False, ping: float | None = None, jitter: float | None = None, loss: float | None = None, window: bool = False, size: str = "", scene: str = "", seed: int = 1, renderer: str = "", image_width: int = 0, shapes: bool = False, timeout: float = 60.0):
+    def __init__(self, engine: str, project: Path, *, players: int, server: bool = False, ping: float | None = None, jitter: float | None = None, loss: float | None = None, window: bool = False, size: str = "", scene: str = "", seed: int = 1, renderer: str = "", image_width: int = 0, shapes: bool = False, name: str = "", timeout: float = 60.0):
         if not 1 <= players <= MOST:
             raise Stop("usage", f"--players goes from 1 to {MOST}.", exit_code=2)
         line = {**USUAL, **{k: float(v) for k, v in (("ping", ping), ("jitter", jitter), ("loss", loss)) if v is not None}}
@@ -295,6 +295,7 @@ class Players:
         self.start: dict[str, Any] = {"scene": scene, "seed": seed, "size": size, "players": players, "server": server, **line}
         self.window, self.shapes, self.renderer, self.image_width = window, shapes, renderer, image_width
         self.games: dict[str, Game] = {}
+        self.picture = f"play_{name}_" if name else "play_"
         self._begin()
 
     def _begin(self) -> None:
@@ -326,7 +327,7 @@ class Players:
         role = ["--server" if name == "server" else "--host" if hosts else "--join=127.0.0.1", f"--port={self.port}"]
         # Each player has random numbers of its own, as on another computer. What comes out the same only by luck doesn't here.
         seed = self.start["seed"] + 1000 * (0 if hosts else int(name))
-        job = {"mode": "play", "net": True, "scene": self.start["scene"], "seed": seed, "output": str(output_folder(self.project) / f"play_{name}_%d.png"), "image_width": self.image_width}
+        job = {"mode": "play", "net": True, "scene": self.start["scene"], "seed": seed, "output": str(output_folder(self.project) / f"{self.picture}{name}_%d.png"), "image_width": self.image_width}
         self.games[name] = Game(self.engine, self.project, job, Result("play"), window=self.window, size=self.start["size"], renderer=self.renderer, arguments=[*(_SHAPES if self.shapes else []), "--", *role])
 
     def _next(self, name: str, wanted: str) -> dict[str, Any] | None:
@@ -504,7 +505,8 @@ class Players:
         for name in self.games:
             own = dict(command.get("players", {}).get(name, {}))
             self.network.set({k: float(v) for k, v in own.pop("net", {}).items()}, name)
-            parts[name] = {**{k: v for k, v in command.items() if k not in _WITH_PLAYERS}, **own}
+            all_do = {k: v for k, v in command.items() if k not in _WITH_PLAYERS and not (k == "bot" and set(own) & {"actions", "keys", "mouse", "gamepad", "type"})}
+            parts[name] = {**all_do, **own}
             for conditions in ("until", "expect"):
                 if conditions in command and conditions in own:
                     parts[name][conditions] = {**command[conditions], **own[conditions]}
@@ -520,13 +522,17 @@ class Players:
             self.network.frame += 1
             if self._reply({name: self._next(name, "net") for name in list(self.games)}, waiting):
                 break
-        kept = {k: v for k, v in command.items() if k not in (*_LOOK, "strip")}
+        kept = {k: v for k, v in command.items() if k not in NOT_KEPT}
         if "players" in kept:
-            kept["players"] = {name: {k: v for k, v in part.items() if k not in (*_LOOK, "strip")} for name, part in kept["players"].items()}
+            kept["players"] = {name: {k: v for k, v in part.items() if k not in NOT_KEPT} for name, part in kept["players"].items()}
         if waiting and "frames" not in kept:
             # A test must notice when something takes far longer than it did, but not fail over a small change.
             kept["frames"] = max(2 * (self.frame - before), self.frame - before + 30)
         self.steps.append(kept)
+
+    def kill(self) -> None:
+        for game in list(self.games.values()):
+            game.kill()
 
     def close(self) -> None:
         if self.window:  # Asking nicely takes longer, and is only needed to keep the shaders that were built.
@@ -545,6 +551,8 @@ class Players:
 def begin(engine: str, project: Path, *, players: int = 0, server: bool = False, ping: float | None = None, jitter: float | None = None, loss: float | None = None, **options: Any) -> Session | Players:
     """One game, or several that play together."""
     if players:
+        if options.pop("sound", False):
+            raise Stop("usage", "--sound listens to one game, not to several players.", "Leave out --players.", 2)
         return Players(engine, project, players=players, server=server, ping=ping, jitter=jitter, loss=loss, **options)
     if server or any(value is not None for value in (ping, jitter, loss)):
         raise Stop("usage", "A server, ping, jitter and loss are for several players.", "Pass --players 2 as well.", 2)

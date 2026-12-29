@@ -40,11 +40,20 @@ If a test or an export is cut off after a minute, the program doesn't wait long 
 
 ## Tools
 
-`doctor`, `docs`, `api`, `features`, `new`, `tree`, `scene`, `input`, `move`, `check`, `run`, `test`, `shot`, `debug`, `fuzz`, `export`, `bench`, `train`, `task`, `play_start`, `play_step`, `play_stop`. Pictures
+`doctor`, `docs`, `api`, `features`, `new`, `tree`, `scene`, `input`, `move`, `check`, `run`, `test`, `shot`, `debug`, `fuzz`, `same`, `tune`, `ready`, `export`, `bench`, `train`, `task`, `play_start`, `play_step`, `play_stop`. Pictures
 come back as images. The fields of `play_step` are in `docs/playing.md`; `"reset": 3` starts again with seed 3, and `"save": "name"` keeps the game as a test. A value of the wrong kind gives the problem `usage`, which says what it
 should be. `train` stops after `limit` seconds, 40 unless you say otherwise, because many programs give up on a tool
 after a minute; call it again with `"continue": true` to go on. `task` lists, starts and scores: `docs/tasks.md`. The list of
-tools takes about 13,300 characters of context. It leaves out the limits of numbers: whoever crosses one is told so.
+tools takes about 15,500 characters of context. It leaves out the limits of numbers: whoever crosses one is told so.
+
+## Long tools, and several at the same time
+
+- A program that sends a `progressToken` with a call is told how far it is, in percent and in a few words, such as
+  `12 attempts, 1 mistakes`. After five seconds without news it hears that the work goes on. A program that doesn't ask, gets nothing.
+- Calls run next to each other: search the documentation while `train` learns, or check one game while another is played. Answers
+  come in the order in which they are ready.
+- Two calls for the same project wait for each other, in the order in which they came. So do two steps of the same game.
+- `notifications/cancelled` ends the call and the games it started. A game of `play_start` whose step is cancelled is gone too.
 
 ## What it can't do
 

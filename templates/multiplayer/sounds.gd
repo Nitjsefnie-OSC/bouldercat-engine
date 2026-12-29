@@ -26,6 +26,7 @@ func _ready() -> void:
 		["splash", 0.8, 180.0, 60.0, 0.12, 0.3, 1.0], ["shake", 0.3, 70.0, 45.0, 0.4, 0.12, 0.5], ["count", 0.12, 440.0, 440.0, 1.0, 1.0, 0.5], ["go", 0.4, 660.0, 880.0, 1.0, 1.0, 0.6],
 		["won", 1.2, 330.0, 990.0, 1.0, 1.0, 0.6], ["lost", 0.9, 330.0, 110.0, 0.95, 0.6, 0.6], ["click", 0.05, 520.0, 420.0, 0.8, 0.8, 0.5]]:
 		_streams[sound[0]] = _shot(sound[1], sound[2], sound[3], sound[4], sound[5], sound[6])
+		_streams[sound[0]].resource_name = sound[0]
 		var player := AudioStreamPlayer.new()
 		player.stream = _streams[sound[0]]
 		player.volume_db = -11.0
@@ -46,6 +47,7 @@ func _ready() -> void:
 		_layers.set_sync_stream_volume(i, -60.0)
 	_music = AudioStreamPlayer.new()
 	_music.stream = _layers
+	_layers.resource_name = "music"
 	_music.volume_db = -15.0
 	add_child(_music)
 	_music.play()
@@ -93,9 +95,10 @@ func _layer(add: Callable) -> AudioStreamWAV:
 	var values := PackedFloat32Array()
 	values.resize(int(RATE * BEAT * BEATS))
 	add.call(values)
+	values.append(values[0]) # Godot also plays the value at loop_end.
 	var stream := _stream(values)
 	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	stream.loop_end = values.size()
+	stream.loop_end = values.size() - 1
 	return stream
 
 

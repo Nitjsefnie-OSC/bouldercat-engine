@@ -1,4 +1,4 @@
-# Seeing and controlling a game
+# Seeing, hearing and controlling a game
 
 With `play` the game stands still between your steps. You hold input, let frames pass, and look at the result. Thinking for
 a minute costs the game no time, so a slow model can play a fast game.
@@ -29,6 +29,8 @@ each line. This works from any language. With MCP: `play_start`, `play_step`, `p
 | `mouse` | `{"x": 100, "y": 40, "click": "left"}`; click is `left`, `right` or `middle`, and optional. `"double": "left"` is a double click. `"hold": "left"` keeps the button down during this step, to drag or to keep firing. `"wheel": 3` turns the wheel three notches down, `-3` up. |
 | `gamepad` | `{"buttons": ["a"], "left": [0.5, -1], "right_trigger": 1}`, held during this step; see below |
 | `type` | a text for whatever has the focus: `{"mouse": {"x": 90, "y": 40, "click": "left"}, "type": "Ann\n"}` fills in a field and presses Enter |
+| `bot` | instead of input: the game plays itself, see "A game that plays itself". `true`, or how well from 0 to 1 |
+| `measure` | names as in `until`: `["player:y"]`. `measured` then has the least and the most of each during this step, such as how high a jump goes |
 | `image` | `true`: also make a picture. The answer has its path. |
 | `strip` | instead of `image`: this many pictures of the step in one, 2 to 16, to see movement |
 | `describe` | `true`: also tell in words what can be seen, see below |
@@ -92,9 +94,10 @@ a node that was known you get its `path` and the values that changed, of a new o
 there, such as `{"nodes": ["Main/Coins/Coin2"]}`. What didn't change at all is left out. The first observation and the one after
 a reset are always complete.
 
-An agent can't hear, so look at `sounds`: a jump without a sound, or music that begins twice, shows there. Only
-`AudioStreamPlayer`, `AudioStreamPlayer2D` and `AudioStreamPlayer3D` are followed. A sound plays in real time, also while the
-game stands still, so don't count on the moment it ends.
+An agent can't hear, so look at `sounds`: a jump without a sound shows there. A sound that a script has made has no file, so
+give it a `resource_name`. Only `AudioStreamPlayer`, `AudioStreamPlayer2D` and `AudioStreamPlayer3D` are followed. A sound
+plays in real time, also while the game stands still, so don't count on the moment it ends. How it all sounds together, see
+"How the game sounds" below.
 
 ## Letting a game talk to agents
 
@@ -131,9 +134,10 @@ func agent_reset(_seed: int) -> void: # Start again. The random numbers are seed
 ```
 
 `agent_reset` is called by the command `reset` and before each attempt while learning, not when the game starts. Let it
-skip the start screen and begin a round. Without it a reset loads the whole scene again, which is slower.
+skip the start screen and begin a round, and close a menu that is open: a pause itself ends by itself. Without it a reset loads the whole scene again, which is slower.
 
-`agent_rules()` says what must hold in every frame, see `docs/testing.md`.
+`agent_rules()` says what must hold in every frame, see `docs/testing.md`. `agent_play()` says what a player would hold now,
+see below.
 
 `agent_bench(progress)` is called each frame by `bench`, from 0.0 to 1.0: begin a round there and move the camera along a
 fixed route. Without it `bench` measures whatever the game shows by itself, such as its start screen.
@@ -141,6 +145,43 @@ fixed route. Without it `bench` measures whatever the game shows by itself, such
 When two nodes give the same name in `agent_state()`, only that of the first is used, and you get the warning `state_twice`.
 
 Positions relative to the player are easier for a small model than positions in the world.
+
+## A game that plays itself
+
+Give the game one more function: what a player would hold now. Then every command can play it, and not only its first room.
+
+```gdscript
+extends Node2D
+
+@onready var player: Node2D = $Player
+@onready var flag: Node2D = $Flag
+
+
+func _ready() -> void:
+	add_to_group("agent")
+
+
+func agent_play() -> Array: # Asked in every frame, but only while a tool plays.
+	var held := ["move_right" if flag.position.x > player.position.x else "move_left"]
+	if player.is_on_wall():
+		held.append("jump")
+	return held
+```
+
+```sh
+./bouldercat play my_game --steps '[{"bot": true, "frames": 7200, "until": {"done": true}}]'
+```
+
+- It gives a list of actions, actions with a strength such as `{"move_left": 0.5}`, or a step such as
+  `{"mouse": {"x": 100, "y": 40, "click": "left"}}`. Give the least that wins: what `agent_state()` tells is often enough.
+- `"bot": 0.7` reacts less: in three of ten moments its hands go on for 0.2 s with what they were doing. So you see how hard
+  the game is for others, and `tune` does so with other numbers in it: `docs/tuning.md`. The `platformer` template has no falls with 1, three with 0.9 and six with 0.7.
+- `"record": true` also gives the input as steps in `recorded`, to play the same again without `agent_play()`.
+- `fuzz` lets the game play itself for a while and goes on at random from there. That reaches the last level as well as the
+  first. A test can do it too: `await t.step({"bot": true, "frames": 3600, "until": {"done": true}})`.
+- Take chance in it from a `RandomNumberGenerator` of your own with a seed, and not from `randf()`. Else the game goes another way
+  when it plays itself than with the same input from outside.
+- All templates have it. A larger one is a script of its own: `bot.gd` in `platformer` and `shooter`.
 
 ## Without a graphics card
 
@@ -153,6 +194,9 @@ itself: `apt-get install xvfb mesa-vulkan-drivers`.
 - Without Vulkan the engine goes on with OpenGL and you get the warning `no_graphics_card`. The picture is right, but 3D
   misses effects that only `forward_plus` has. `--renderer gl_compatibility` or that setting in `project.godot` chooses this
   on purpose, and then there is no warning.
+- `shot` and `play` then only draw a few frames for each picture, because drawing is what takes the time. All else goes on as
+  usual. They draw every frame while a game has something that would notice: a visible `VisibleOnScreenNotifier` or
+  `GPUParticles`, a `SubViewport`, or a script that waits for `frame_post_draw`.
 - In a real window a game that asks where the mouse is (`get_global_mouse_position()`) gets the place of the real mouse, not
   that of the step. Without a window and with `xvfb` it gets that of the step.
 
@@ -166,6 +210,18 @@ A strip shows a whole jump at the price of one picture. Read it from left to rig
 ```
 
 The edges between the pictures are pink. With `until`, a strip ends early when the condition holds.
+
+## A picture at the right moment
+
+"When the door is open" is not a number of seconds. `--until` waits for it, with the names and signs of `until` above:
+
+```sh
+./bouldercat shot my_game --until '{"score": {">": 2}}'
+./bouldercat shot my_game --steps '[{"actions": ["jump"], "frames": 5}]' --at 0,0.2,0.4,0.6 --strip
+```
+
+`--steps` first plays steps as in `play`, for who has to walk to the door. Then `--at` counts from that moment, and its default
+is 0. After a minute of the game `--until` gives up: `not_reached`, with what the values were then.
 
 ## A picture in words
 
@@ -208,6 +264,46 @@ When more than 0.1% of the picture differs (`--tolerance`), the problem `picture
 new or moved. `compared.places` has every place with what is there now, and `compared.marked` is a picture in which only the
 changes have color. The same game at the same moment gives the same picture, so use this to see that something else did *not*
 change. Compare on one computer: another graphics card or renderer draws a little differently, which gives `other_renderer`.
+
+## How the game sounds
+
+`--sound` listens to a whole run and tells in words what there is to hear:
+
+```sh
+./bouldercat run my_game --sound --seconds 10
+./bouldercat play my_game --sound --steps '[{"frames": 60}, {"actions": ["jump"], "frames": 40}]'
+```
+
+```json
+{"file": "my_game/.bouldercat/sound.wav", "seconds": 1.7, "loudness": -24.9, "peak_db": -12.1, "course": "06",
+ "heard": [{"file": "res://jump.wav", "times": 1, "at": [1.02], "seconds": 0.24, "loudness": -24.8,
+            "sounds": "begins at once and fades, a tone that rises from 306 Hz (D#4) to 520 Hz (C5), dark"}]}
+```
+
+| Field | Meaning |
+|---|---|
+| `file` | everything that came out of the loudspeaker, for who can listen |
+| `loudness` | of the whole in LUFS, as in ITU-R BS.1770. 10 more sounds about twice as loud |
+| `peak_db` | the highest top of the waves. Above 0 it is cut off |
+| `course` | a digit for each second, from 0 (as good as silent) to 9 (-14 LUFS or louder), 4 LUFS for each |
+| `heard` | each sound: how often it began, the first moments in seconds, how it sounds, and how loud it is in the game: with its own volume, its distance and its buses |
+
+For the `loudness` of a whole game Sony asks for -24, give or take 2, on a television and -18 on something in your hand, and
+for tops of at most -1 dB ([Audiokinetic](https://audiokinetic.com/en/mastering-a-game-with-wwise-part1)).
+
+| Warning | What is wrong |
+|---|---|
+| `sound_nothing` | there is nothing to hear in the whole run |
+| `sound_too_loud` | everything together is above 0 dB, so it sounds torn. It tells when, how much, and which sounds were the loudest |
+| `sound_drowned` | a short sound that is each time more than 20 dB below the rest. At 20 dB something in the background no longer disturbs speech ([WCAG 1.4.7](https://www.w3.org/WAI/WCAG20/Understanding/low-or-no-background-audio)) |
+| `sound_unheard` | a sound that is quieter than -60 LUFS by its volume, its distance or a bus that is off |
+| `sound_stopped` | a sound that ended while there was more to hear, because its node was removed or its player began again |
+| `sound_double` | something of 5 seconds or more, such as music, that plays twice at the same time |
+| `sound_silent`, `sound_late`, `sound_clipped`, `sound_cut_off`, `sound_seam` | the sound itself: nothing in it, silence at its beginning, tops that are cut off, or a tick at its end or where it goes round |
+
+Godot mixes the sound of each frame when it makes that frame, as for a film. So it needs no sound card, is the same every time,
+and goes on only while the game does. It does need a screen, as pictures do. Whether it is beautiful, only somebody who hears
+it can tell.
 
 ## The shapes for physics
 

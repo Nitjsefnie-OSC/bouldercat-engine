@@ -99,10 +99,12 @@ that has limits, or two things that never happen together.
 ## Playing at random
 
 ```sh
-./bouldercat fuzz my_game --minutes 5
+./bouldercat fuzz my_game --minutes 10
 ```
 
-This presses actions, keys and buttons at random, in a different style each attempt. It reports what goes wrong:
+This presses actions, keys and buttons at random, in a different style each attempt, in four games next to each other. It
+remembers how it came to the least and the most of each number in `agent_state()` and to each new thing, and goes on from
+there. So a level is explored further and further, instead of only its beginning. It reports what goes wrong:
 
 | Code | What was found |
 |---|---|
@@ -124,7 +126,35 @@ play become something like this, and after the repair `test` watches that the mi
   door that stays closed, a score that stays 0. `data.never_used` names the actions and buttons that were not used.
 - Warnings, and with `--no-keep` everything, go to `.bouldercat/found/`, which `test` leaves alone.
 - `agent_rules()`, `agent_state()` and `agent_done()` make it find much more than errors alone.
-- It is no player: it hardly ever finishes a level. For that, keep a game you played.
+- Give `agent_state()` what tells how far the game is: the place of the player, the room, the score. That is what it goes on
+  from. Without it, it looks at the places of characters and at which texts there are.
+- Chance is no player. Without `agent_play()` it came to 583, 686, 894 and 959 of 2400 pixels in 20 minutes of the `platformer`
+  template, with four seeds. With it, it reached the flag 3 to 8 times in 10 minutes: "A game that plays itself" in
+  `docs/playing.md`.
+
+## Still the same after cleaning up
+
+You split a function, rename nodes or take a newer add-on, and nothing may change for the player:
+
+```sh
+./bouldercat same my_game
+```
+
+This takes the game as it was in the last commit, and plays both versions with the same input: first the games you kept as a
+test, then at random like `fuzz`. After each step it compares `agent_state()`, the reward, texts, errors and the places and speeds of bodies.
+The first difference is made as short as possible and told with the input that leads to it:
+
+```json
+{"code": "not_the_same_as_before", "message": "After 3.28 s velocity:y is 150. Before it was -215."}
+```
+
+- `--before HEAD~3`, a branch or a tag takes another commit, and a folder works too. `data.folder_before` is where that version is.
+- `--ignore score,Main/Hud` leaves out what you changed on purpose. `--steps` plays exactly those steps instead.
+- A node that got another name or parent but is in the same place is still the same one.
+- A game that isn't even the same twice, for example because it looks at the clock, gives the warning `not_repeatable`.
+- `"repeats": false` with a difference: it only came after other games in the same run. Then something is left after `agent_reset()`.
+- No difference is no proof: `data.compared` has what was reached. It doesn't compare sounds and pictures. For pictures
+  there is `shot --baseline`.
 
 ## Saved games
 

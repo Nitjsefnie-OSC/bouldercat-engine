@@ -46,11 +46,10 @@ func test_it_can_be_won_from_numbers_alone(t) -> void:
 		var main: Node = await t.scene("res://main.tscn")
 		main.wave = wave - 1
 		main._next_wave()
-		var bot := Bot.new()
 		var frames := 0
 		while not main.agent_done() and main.wave < wave + 2 and frames < 60 * 90:
-			await t.step({"frames": 1, "actions": bot.play(main.agent_state())})
-			frames += 1
+			await t.step({"frames": 10, "bot": true})
+			frames += 10
 		t.ok(main.won or main.wave == wave + 2, "stopped in wave %d after %.0f s with %d health and %d robots left" % [main.wave, frames / 60.0, main.player.health, main.robots.size() + main.waiting.size()])
 		t.ok(main.agent_reward() > 5.0)
 		main.queue_free()

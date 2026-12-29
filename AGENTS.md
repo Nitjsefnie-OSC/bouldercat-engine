@@ -1,8 +1,7 @@
 # Bouldercat Engine: start here
 
 A game engine for AI agents, based on Godot 4.8. You work through one command, `./bouldercat`. It needs Python 3.10 or
-newer and nothing else. On Windows: `py bouldercat <command>`.
-Your games can be anywhere. The commands here are written as from this folder; from elsewhere use the full path.
+newer, nothing else. On Windows: `py bouldercat <command>`.
 
 ## First minutes
 
@@ -21,11 +20,13 @@ Your games can be anywhere. The commands here are written as from this folder; f
 
 1. Change files of the game. All of it is plain text. For scenes `tree` and `scene` are safer than writing `.tscn` yourself,
    `input` writes the keys, and `move` moves a file: `docs/writing-games.md`.
-2. `check`. Fix every error. This catches typing errors in scripts, scenes and shaders.
-3. `run` or `test`. Fix every error. Not clear why? `debug --at player.gd:42` tells what every variable is there: `docs/debugging.md`.
-4. `play` with steps, or `shot`, and look at the result; `--describe` puts it in words. Keep a game that went well as a test: `docs/testing.md`.
-5. Give the game `agent_rules()`, what must hold in every frame, and let `fuzz` play it at random: `docs/testing.md`.
+2. `check`. Fix every error, also in scenes and shaders.
+3. `run` or `test`. Fix every error. Not clear why? `debug --at player.gd:42` tells every variable there: `docs/debugging.md`.
+4. `play` with steps, or `shot`, and look at the result; `--describe` puts it in words. Keep a good game as a test: `docs/testing.md`.
+5. Give the game `agent_rules()`, what must always hold, and `agent_play()`, what a player would hold now. Then `fuzz` finds
+   mistakes. After cleaning up, `same` tells if it does what it did: `docs/testing.md`.
 6. `bench` before and after anything that costs time.
+7. Before you call a game finished: `ready` looks at everything: `docs/finished.md`.
 
 ## Every answer has the same shape
 
@@ -35,7 +36,7 @@ Your games can be anywhere. The commands here are written as from this folder; f
  "hint": "A typing error, ..."}], "next": ["what to do now"]}
 ```
 
-Exit codes: 0 fine, 1 problems found, 2 called wrongly, 3 something is missing. The schemas are in `schemas/`.
+Exit codes: 0 fine, 1 problems, 2 called wrongly, 3 something is missing. The schemas are in `schemas/`.
 For people there is `--text`.
 
 ## Read only what you need
@@ -49,18 +50,19 @@ For people there is `--text`.
 | A finished game to look at | `examples/downhill/` |
 | Tests | `docs/testing.md` |
 | What a problem code means | `docs/problems.md` |
-| Seeing and controlling a game | `docs/playing.md` |
+| Seeing, hearing and controlling a game | `docs/playing.md` |
 | A finished game for Windows, Linux or the web | `docs/export.md` |
 | A game from the side, with jumping | `docs/platform-games.md` |
 | A race with cars and rivals | `docs/racing-games.md` |
 | A shooter in the first person | `docs/shooters.md` |
-| Large open worlds: ground, roads, forests, water, crowds, weather, loading in cells | `docs/open-worlds.md` |
-| A style for the whole game: film, cartoon, comic, ink, paint, pixels | `docs/looks.md` |
+| Large open worlds: ground, roads, forests, water, crowds, weather | `docs/open-worlds.md` |
+| A style for the whole game: film, comic, ink, pixels | `docs/looks.md` |
 | A game for several players | `docs/multiplayer.md` |
-| Things that break, abilities, enemies, finding cover or a seat, natural movement, conversations, cameras, saving | `docs/gameplay.md` |
+| Things that break, abilities, enemies, movement, talking, cameras, saving | `docs/gameplay.md` |
+| How hard is it? Finding the right numbers | `docs/tuning.md` |
 | You know Unreal Engine 5: what to use here | `docs/unreal.md` |
 | Neural networks in a game, learning | `docs/neural-networks.md` |
-| Running well on every computer | `docs/every-computer.md` |
+| Running on every computer | `docs/every-computer.md` |
 | Tasks with a score, to compare agents | `docs/tasks.md` |
 | Measuring speed | `docs/measuring.md` |
 | MCP | `docs/mcp.md` |

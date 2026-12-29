@@ -20,7 +20,9 @@ func _ready() -> void:
 		var player := AudioStreamPlayer.new()
 		player.name = sound.capitalize()
 		player.stream = _make(SOUNDS[sound][0], SOUNDS[sound][1], sound in GLIDES)
+		player.stream.resource_name = sound
 		player.volume_db = -14.0
+		player.max_polyphony = 3
 		add_child(player)
 		_players[sound] = player
 

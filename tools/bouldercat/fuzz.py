@@ -6,31 +6,188 @@ import json
 import math
 import random
 import re
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable, Iterator
 
 from .network import Players, begin
+from .progress import Pool, tell
 from .project import FPS, Session, output_folder
 from .recording import ENDING, write
-from .result import Result
+from .result import Result, usable_cores
 
 KEYS = ["Left", "Right", "Up", "Down", "Space", "Enter", "Escape", "A", "D", "W", "S", "E"]
 MOST_FOUND = 10
 MOST_REPLAYS = 300  # For one mistake. A number and not a time, so that the same seed gives the same answer.
 MOST_REPLAYS_TOGETHER = 100  # Several games take longer to start, and to play.
 MOST_FRAMES_TOGETHER = 3 * 60 * FPS  # And so much of the game in all of those together.
-NOT_OF_THE_GAME = {"unknown_action", "unknown_key"}
-INPUT = ("mouse", "keys", "actions", "net", "leave", "join")
+INPUT = ("bot", "mouse", "keys", "gamepad", "actions", "net", "leave", "join")
+AT_ONCE = 4  # Games next to each other. The same on every computer, because it decides what is tried, and so what is found.
 QUIET = 2 * FPS  # After this long without input and with a good connection, everybody must know the same.
+
+
+def of_the_game(p: dict[str, Any]) -> bool:
+    """Not what comes from how it is played: an input we made up, or several copies next to each other that want the same port."""
+    return p["code"] not in ("unknown_action", "unknown_key") and "Couldn't create an ENet host" not in p["message"]
 
 
 def _kind(p: dict[str, Any]) -> tuple[Any, ...]:
     """When two problems count as the same: the place, or without one the text, with other numbers in it."""
     if p["code"] == "not_as_expected":
         return (p["code"], p["message"].split(" is ")[0])
+    if p["code"] == "not_the_same_as_before":
+        return (p["code"],)
     if p["code"] == "not_the_same":
         return (p["code"], p["message"].split("'")[1])
     return (p["code"], p["file"], p["line"]) if p.get("line") else (p["code"], p.get("file", ""), re.sub(r"-?\d+(\.\d+)?", "#", p["message"]))
+
+
+@dataclass
+class Way:
+    """The input that leads to a place in the game, from a reset on."""
+
+    steps: list[dict[str, Any]]
+    frames: int = 0
+    tried: int = 0
+    style: dict[str, Any] | None = None  # What was pressed how often on the way.
+    lost: tuple[str, float, float] | None = None  # A name, where it is at the end of this way, and where going on is of no use.
+    cut: int = 0  # How often a part of it was left out.
+    grown: int = 1  # How many times this number went further. That of a place in a level goes on, that of a speed soon stops.
+
+
+@dataclass
+class Attempt:
+    steps: list[dict[str, Any]]
+    played: int = 0
+    problems: list[dict[str, Any]] = field(default_factory=list)  # New ones, with the last step.
+    finished: bool = False
+    quit: bool = False
+    ranges: dict[str, list[Any]] = field(default_factory=dict)
+    buttons: set[str] = field(default_factory=set)
+    pressed: set[str] = field(default_factory=set)
+    marks: list[tuple[int, int, dict[str, Any], dict[str, Any]]] = field(default_factory=list)  # After so many steps and frames: what there was, and the style.
+
+
+def _marks(answer: dict[str, Any]) -> dict[str, Any]:
+    """Where the game is now, by name: numbers from agent_state() or the places of characters, and what else is new to see."""
+    marks: dict[str, Any] = {}
+
+    def add(name: str, value: Any) -> None:
+        if isinstance(value, list) and len(value) <= 4:
+            for axis, part in zip("xyzw", value):
+                add(f"{name}:{axis}", part)
+        elif isinstance(value, bool) or isinstance(value, str) and len(value) <= 40:
+            marks[f"{name}={value}"] = True
+        elif isinstance(value, (int, float)) and math.isfinite(value):
+            marks[name] = value
+
+    for name, value in answer.get("state", {}).items():
+        add(name, value)
+    if not marks:
+        for node in answer.get("nodes", []):
+            if node["type"].startswith("CharacterBody"):
+                add(node["path"], node.get("position"))
+    for text in answer.get("texts", []):
+        marks[f"sees {text['path']}"] = True
+    return marks
+
+
+class Places:
+    """The ways to where few attempts came: to the least and the most of each number, and to each new thing. Going on from
+    there gets much further than beginning at the start each time."""
+
+    MOST = 200
+
+    def __init__(self) -> None:
+        self.ways: dict[tuple[str, str], Way] = {}
+        self.ranges: dict[str, list[float]] = {}
+
+    def note(self, attempt: Attempt) -> None:
+        for count, frames, marks, style in attempt.marks:
+            for name, value in marks.items():
+                if value is True:
+                    key = (name, "new")
+                    known = self.ways.get(key)
+                    if known is None and len(self.ways) < self.MOST or known and frames < 0.7 * known.frames:
+                        self.ways[key] = Way(attempt.steps[:count], frames, style=style)
+                    continue
+                low, high = self.ranges.setdefault(name, [value, value])
+                margin = 0.02 * (high - low)
+                key = (name, "most" if value > (low + high) / 2 else "least")
+                if low - margin <= value <= high + margin:
+                    # Not further, but perhaps sooner. Then going there again takes less time.
+                    near = value >= high - margin if key[1] == "most" else value <= low + margin
+                    if near and key in self.ways and frames < 0.8 * self.ways[key].frames:
+                        self.ways[key].steps, self.ways[key].frames, self.ways[key].style = attempt.steps[:count], frames, style
+                    continue
+                self.ways[key] = Way(attempt.steps[:count], frames, style=style, grown=self.ways[key].grown + 1 if key in self.ways else 1)
+                self.ranges[name] = [min(low, value), max(high, value)]
+
+    def is_new(self, marks: dict[str, Any], seen: dict[str, Any]) -> bool:
+        """Whether one of these is further than any known way leads, and further than `seen`, which this attempt keeps."""
+        new = False
+        for name, value in marks.items():
+            if value is True:
+                if (name, "new") not in self.ways and name not in seen:
+                    seen[name] = new = True
+                continue
+            low, high = seen.setdefault(name, list(self.ranges.get(name, (value, value))))
+            margin = 0.02 * (high - low)
+            if value > high + margin or value < low - margin:
+                seen[name] = [min(low, value), max(high, value)]
+                new = True
+        return new
+
+    def choose(self, chance: random.Random, longest: int) -> Way | None:
+        """One that was not tried often and doesn't take long. None: begin at the start."""
+        ways = {key: way for key, way in self.ways.items() if way.frames <= longest and len(way.steps) > 1}
+        if not ways or chance.random() < 0.15:
+            return None
+        (name, side), way = chance.choices(list(ways.items()), [way.grown**2 / (1 + way.tried) / (5 * FPS + way.frames) ** 1.5 for way in ways.values()])[0]
+        way.tried += 1
+        low, high = self.ranges.get(name, (0.0, 0.0))
+        lost = None if side == "new" else (name, high, 0.6 * high + 0.4 * low) if side == "most" else (name, low, 0.6 * low + 0.4 * high)
+        if way.frames > 2 * FPS and chance.random() < 0.5 / (1 + 0.2 * way.cut):
+            way.cut += 1
+            # Perhaps a part of it wasn't needed, such as running around at the start. If it still gets there, note() keeps this one.
+            length = max(1, round(chance.choice([0.1, 0.3, 0.6, 0.85]) * (len(way.steps) - 1)))
+            at = 1 if chance.random() < 0.5 else chance.randrange(1, len(way.steps) - length + 1)
+            return Way(way.steps[:at] + way.steps[at + length:], style=way.style, lost=lost)
+        # Often a little back: the furthest place may be halfway down a hole.
+        steps, back = way.steps, chance.choice([0, 0, 0.5, 1, 2]) * FPS
+        while back > 0 and len(steps) > 2:
+            back -= steps[-1].get("frames", 1)
+            steps = steps[:-1]
+        return Way(steps, style=way.style, lost=lost)
+
+
+def wander(make: Callable[[], Fuzzer], *, budget: int, seed: int, known: set[tuple[Any, ...]], first: Fuzzer | None = None) -> Iterator[tuple[Fuzzer, Attempt]]:
+    """Plays at random, several games next to each other, and gives each attempt in an order that is the same every time."""
+    players = [first or make()]
+    players += [make() for _ in range(0 if players[0].together else AT_ONCE - 1)]
+    places, chance = Places(), random.Random(seed)
+    if not players[0].together:
+        clocks = players[0].find_clocks(seed)
+        for player in players:
+            player.clocks = clocks
+    played = number = 0
+    pool = Pool(min(len(players), usable_cores()))
+    try:
+        while played < budget:
+            jobs = []  # While they play, places stays as it is.
+            players[0].around = players[0].together or chance.random() < 0.4  # That takes longer, so it is about half of the time.
+            for player in players:
+                way = not player.around and places.choose(chance, budget // 8) or Way([{"cmd": "reset", "seed": seed + number}])
+                jobs.append(pool.submit(player.attempt, f"{seed}/{number}", way, set(known), max(FPS, budget // 4 + 1 if player.together else (budget - played) // len(players)), places.is_new))
+                number += 1
+            for player, attempt in zip(players, [job.result() for job in jobs]):
+                played += attempt.played
+                places.note(attempt)
+                yield player, attempt
+    finally:
+        pool.shutdown()
+        for player in players:
+            player.close()
 
 
 class Fuzzer:
@@ -39,11 +196,14 @@ class Fuzzer:
         self.start = {"scene": scene, "size": size, **{k: v for k, v in together.items() if v is not None and v is not False and (k, v) != ("players", 0)}}
         self.together = bool(together.get("players"))
         self.same = False  # Whether the game tells what must be the same for all players.
+        self.bot = False  # Whether the game can play itself.
         self.random = random.Random(seed)
         self.session: Session | Players | None = None
         self.actions: list[str] = []
         self.size = [1152.0, 648.0]
         self.replays = self.replayed = 0  # How often, and how many frames in all.
+        self.around = False  # Whether it only goes around, or tries to get further than anybody before.
+        self.clocks: set[str] = set()  # What goes on by itself, such as the seconds that were played.
 
     def close(self) -> None:
         if self.session:
@@ -56,6 +216,7 @@ class Fuzzer:
         self.session = begin(self.engine, self.project, timeout=self.timeout, **self.start)
         first = self.session.first
         self.actions, self.size, self.same = first.get("actions", self.actions), first.get("size", self.size), bool(first.get("same"))
+        self.bot = bool(first.get("bot"))
         return first
 
     def ask(self, step: dict[str, Any], look: bool = False) -> dict[str, Any]:
@@ -74,20 +235,25 @@ class Fuzzer:
         """How some seconds are played. Leaving out some of the input each time reaches more than always using everything:
         who never stops jumping never finds out what happens while walking."""
         actions = [a for a in self.actions if not a.startswith("ui_")]
+        often = self.random.choice([0.15, 0.3, 0.6]) if self.around else None
         keys = [] if actions and self.random.random() < 0.8 else [k for k in KEYS if self.random.random() < 0.5]
         return {
-            "actions": [a for a in actions if self.random.random() < 0.6] or self.random.sample(actions, min(1, len(actions))),
+            # Who presses left as often as right goes around, and who holds one nearly all the time gets somewhere.
+            "actions": {a: often or self.random.choice([0.1, 0.3, 0.6, 0.95]) for a in [a for a in actions if self.random.random() < 0.6] or self.random.sample(actions, min(1, len(actions)))},
             "menu": [a for a in self.actions if a.startswith("ui_") and self.random.random() < 0.3],
             "keys": keys,
-            "together": self.random.choice([0.15, 0.3, 0.6]),
             "frames": self.random.choice([2, 8, 20, 45]),
             "mouse": self.random.choice([0.05, 0.3]),
             "until": self.random.choice([3, 8, 20]) * FPS,
+            # In between the game plays itself, not always as well. That gets it out of corners and further on.
+            "bot": self.random.choice([0.5, 0.8, 1]) if self.bot and self.random.random() < 0.3 else None,
         }
 
     def step(self, style: dict[str, Any], texts: list[dict[str, Any]]) -> dict[str, Any]:
+        if style["bot"] is not None:
+            return {"frames": 20, "bot": style["bot"]}
         step: dict[str, Any] = {"frames": max(1, min(180, round(self.random.expovariate(1 / style["frames"]))))}
-        actions = [a for a in style["actions"] if self.random.random() < style["together"]]
+        actions = [a for a, often in style["actions"].items() if self.random.random() < often]
         if style["menu"] and self.random.random() < 0.05:
             actions.append(self.random.choice(style["menu"]))
         if actions:
@@ -129,6 +295,96 @@ class Fuzzer:
         """Nobody does anything, and the connection is good. What is still different then will never be the same again."""
         return {"frames": QUIET, "net": {"ping": 40, "jitter": 0, "loss": 0}, "same": True}
 
+    def find_clocks(self, seed: int) -> set[str]:
+        """The numbers that change as much each time while nobody does anything. That one of those is high is no news."""
+        steps = [{"cmd": "reset", "seed": seed}] + [{"frames": 20}] * 4
+        looks = [_marks(self.ask(step, look=True)) for step in steps]
+        clocks = set()
+        for name, value in looks[0].items():
+            if value is not True and all(name in look for look in looks):
+                changes = [b[name] - a[name] for a, b in zip(looks[1:], looks[2:])]
+                if changes[0] and max(changes) - min(changes) <= 0.01 * abs(changes[0]):
+                    clocks.add(name)
+        return clocks
+
+    def attempt(self, name: str, way: Way, known: set[tuple[Any, ...]], most: int, is_new: Callable[[dict[str, Any], dict[str, Any]], bool]) -> Attempt:
+        """Goes a known way, and then plays on at random until something goes wrong, the game ends, the time is over, or
+        nothing new has come for a while."""
+        self.random = random.Random(name)
+        done = Attempt(list(way.steps))
+        for number, step in enumerate(way.steps, 1):
+            answer = self.ask(step, look=number == len(way.steps))
+            done.played += step.get("frames", 0)
+            if answer["event"] == "ended":  # It went another way than before.
+                return done
+        style, falling, left_after_end = self.style(), {}, 5
+        if self.bot and len(way.steps) == 1 and self.random.random() < 0.7:
+            # First the game plays itself for a while, a short one more often than a long one. So every part of it gets its turn.
+            style["bot"] = self.random.choice([0.8, 1, 1])
+            style["until"] = round(FPS * max(1.0, most / FPS / 2) ** self.random.random())
+        if way.style and self.random.random() < 0.6:
+            style = {**way.style, "frames": style["frames"], "until": style["until"]}  # What brought it here may bring it further.
+            style["bot"] = None
+        styles: dict[str, dict[str, Any]] = {}
+        quiet = done.played + (self.random.choice([4, 10, 25]) if self.together else 0) * FPS
+        until = done.played + min(self.random.choice([5, 15, 40, 90] if self.around else [40]) * FPS, most)
+        patience = most if self.around else self.random.choice([1, 2, 3, 5]) * FPS
+        news, seen = done.played, {}
+        style["until"] += done.played
+        while True:
+            problems = [p for p in answer.get("problems", []) if of_the_game(p)]
+            games = answer["players"] if "players" in answer else {"": answer}
+            for player, game in games.items():
+                wrong = _wrong_places(game.get("nodes", []), falling.setdefault(player, {}), done.played)
+                if wrong:
+                    problems.append({**wrong, "player": player} if player else wrong)
+            done.problems = [p for p in problems if _kind(p) not in known]
+            if any(p["code"] == "falls_forever" for p in problems):  # Further down there is only more of nothing.
+                since = min(frame for fallen in falling.values() for _, frame in fallen.values())
+                done.marks = [mark for mark in done.marks if mark[1] <= since]
+                return done
+            if answer["event"] == "ended":
+                done.quit = not problems
+                return done
+            for game in games.values():
+                _seen(game.get("state", {}), done.ranges)
+                done.buttons.update(t["path"] for t in game.get("texts", []) if "click" in t)
+            if any(game.get("done") for game in games.values()):
+                done.finished = True
+                left_after_end -= 1  # Going on for a moment: much goes wrong just after the end.
+            elif not self.together:
+                marks = {k: v for k, v in _marks(answer).items() if k not in self.clocks}
+                done.marks.append((len(done.steps), done.played, marks, style))
+                if is_new(marks, seen):
+                    news = done.played
+                elif way.lost and len(done.steps) > len(way.steps) and way.lost[0] in marks:
+                    # Thrown back, such as after a fall. Better to go there again than to walk all the way.
+                    name, there, limit = way.lost
+                    if (marks[name] < limit) if there > limit else (marks[name] > limit):
+                        return done
+            over = done.played >= until or done.played - news >= patience or not left_after_end
+            # What is different at the end must not go by.
+            if done.problems or over and not (self.same and "same" not in done.steps[-1]):
+                return done
+            if done.played >= style["until"]:
+                style = self.style()
+                style["until"] += done.played
+                styles = {}
+            if not self.together:
+                step = self.step(style, answer.get("texts", []))
+            elif self.same and (over or done.played >= quiet):
+                step = self.quiet()
+                quiet = done.played + QUIET + self.random.choice([4, 10, 25]) * FPS
+            else:
+                step = self.step_together(styles, games)
+            for player, part in step.get("players", {"": step}).items():
+                done.pressed.update(part.get("actions", []))
+                if "mouse" in part:
+                    done.pressed.update(t["path"] for t in games.get(player, {}).get("texts", []) if t.get("click") == {k: part["mouse"][k] for k in "xy"})
+            done.played += step["frames"]
+            answer = self.ask({**step, "record": True} if "bot" in step else step, look=True)
+            done.steps += answer.get("recorded") or [step]  # The input itself, so that a test doesn't change with agent_play().
+
     # ----------------------------------------------------------------------------------------------------------------------
     # Making it short
 
@@ -168,6 +424,10 @@ class Fuzzer:
             quiet = best[-1:] if "same" in best[-1] else []  # That one stays as it is: without that time everything differs.
             try_it([best[0], {"frames": sum(s.get("frames", 1) for s in best[1:len(best) - len(quiet)]) or 1, **{k: v for k, v in best[-1].items() if k == "expect"}}, *quiet])
 
+        for last in (6, 15, 40, 100):  # Or because of what was done just before.
+            if len(best) > 1.5 * last and try_it([best[0], *best[-last:]]):
+                break
+
         def leave_out(size: int) -> None:
             while size >= 1 and not self.enough(most):
                 at = 1
@@ -175,6 +435,15 @@ class Fuzzer:
                     if not try_it(best[:at] + best[at + size:]):
                         at += 1 if len(best) < 15 else size
                 size = size // 2 if size > 4 else size - 1
+
+        def leave_out_by_chance() -> None:
+            """Parts of any length from any place. What goes on and off, such as a pause, only comes out in pairs, and then
+            this finds much more than going along the steps one by one."""
+            chance, failed = random.Random(len(best)), 0
+            while len(best) > 12 and failed < 40 and not self.enough(most):
+                length = max(1, round((len(best) / 2) ** chance.random()))
+                at = chance.randrange(1, len(best) - length)
+                failed = 0 if try_it(best[:at] + best[at + length:]) else failed + 1
 
         def join() -> None:
             """Steps with the same input become one."""
@@ -209,15 +478,18 @@ class Fuzzer:
         def without_input(step: dict[str, Any]) -> dict[str, Any]:
             return {k: v for k, v in step.items() if k in ("frames", "expect", "same")}
 
-        def leave_out_two() -> bool:
-            """Pausing and going on can only be left out together. First the input alone, because the time may matter."""
-            used = [n for n in range(1, len(best)) if without_input(best[n]) != best[n]]
-            for at, first in enumerate(used):
-                for second in used[at + 1:]:
-                    pair = (first, second)
-                    if try_it([without_input(s) if n in pair else s for n, s in enumerate(best)]) or try_it([s for n, s in enumerate(best) if n not in pair]):
-                        return True
-            return False
+        def leave_out_two(furthest: int) -> None:
+            """Pausing and going on can only be left out together. First the input alone, because the time may matter.
+            Those that belong together are often next to each other."""
+            for apart in range(1, furthest + 1):
+                at = 0
+                while not self.enough(most):
+                    used = [n for n in range(1, len(best)) if without_input(best[n]) != best[n]]
+                    if at + apart >= len(used):
+                        break
+                    pair = (used[at], used[at + apart])
+                    if not try_it([without_input(s) if n in pair else s for n, s in enumerate(best)]) and not try_it([s for n, s in enumerate(best) if n not in pair]):
+                        at += 1
 
         def leave_out_everywhere() -> None:
             """What nobody needs in the whole game goes first: a player, the mouse, a key. That saves trying it in each step."""
@@ -232,10 +504,15 @@ class Fuzzer:
 
         if self.together:
             best = [_tidy(step) for step in best]
-            leave_out_everywhere()
+        leave_out_everywhere()
+        join()
+        leave_out_by_chance()
         join()
         leave_out((len(best) - 1) // 2)
         join()
+        if len(best) > 8:
+            leave_out_two(1)
+            join()
         for at in range(len(best) - 1, 0, -1):
             if at >= len(best) or "same" in best[at]:
                 continue
@@ -256,8 +533,10 @@ class Fuzzer:
                 middle = (low + best[at].get("frames", 1)) // 2
                 if not try_it([*best[:at], {**best[at], "frames": middle}, *best[at + 1:]]):
                     low = middle
-        while len(best) < 25 and leave_out_two():
-            pass
+        before: list[dict[str, Any]] = []
+        while len(best) < 25 and best is not before:
+            before = best
+            leave_out_two(len(best))
         join()
         leave_out(3)
         return best
@@ -321,8 +600,10 @@ def _name(p: dict[str, Any], project: Path) -> str:
 
 
 def fuzz(result: Result, engine: str, project: Path, *, minutes: float, seed: int, scene: str, size: str, keep: bool, timeout: float, **together: Any) -> None:
-    fuzzer = Fuzzer(engine, project, scene=scene, size=size, seed=seed, timeout=timeout, together=together)
-    budget = max(FPS, round(minutes * 60 * FPS))
+    def make() -> Fuzzer:
+        return Fuzzer(engine, project, scene=scene, size=size, seed=seed, timeout=timeout, together=together)
+
+    fuzzer = make()
     played = attempts = ended = quits = 0
     known: set[tuple[Any, ...]] = set()
     ranges: dict[str, list[Any]] = {}
@@ -338,61 +619,27 @@ def fuzz(result: Result, engine: str, project: Path, *, minutes: float, seed: in
             return  # It goes wrong before anything is pressed.
         known.update(_kind(p) for p in result.problems)
 
-        while played < budget and len(found) < MOST_FOUND:
+        for player, attempt in wander(make, budget=max(FPS, round(minutes * 60 * FPS)), seed=seed, known=known, first=fuzzer):
             attempts += 1
-            steps: list[dict[str, Any]] = [{"cmd": "reset", "seed": seed + attempts - 1}]
-            answer = fuzzer.ask(steps[0], look=True)
-            style, falling, left_after_end = fuzzer.style(), {}, 5
-            styles: dict[str, dict[str, Any]] = {}
-            quiet = played + (fuzzer.random.choice([4, 10, 25]) if fuzzer.together else 0) * FPS
-            until = min(budget, played + min(fuzzer.random.choice([5, 15, 40, 90]) * FPS, budget // 4 + 1))
-            style["until"] += played
-            while True:
-                problems = [p for p in answer.get("problems", []) if p["code"] not in NOT_OF_THE_GAME]
-                games = answer["players"] if "players" in answer else {"": answer}
-                for name, game in games.items():
-                    wrong = _wrong_places(game.get("nodes", []), falling.setdefault(name, {}), sum(s.get("frames", 0) for s in steps))
-                    if wrong:
-                        problems.append({**wrong, "player": name} if name else wrong)
-                for p in problems:
-                    if _kind(p) in known:
-                        continue
-                    known.add(_kind(p))
-                    if p["severity"] == "warning" and "expect" not in p:  # Such as push_warning(). Worth telling, not a mistake.
-                        result.problems.append(p)
-                        continue
-                    _keep(fuzzer, result, found, p, steps, project, keep)
-                    answer = {"event": "ended", "problems": [p]}  # The game was used for shortening, so begin again.
-                if answer["event"] == "ended":
-                    quits += not problems
-                    break
-                for game in games.values():
-                    _seen(game.get("state", {}), ranges)
-                    buttons.update(t["path"] for t in game.get("texts", []) if "click" in t)
-                if any(game.get("done") for game in games.values()):
-                    ended += left_after_end == 5
-                    left_after_end -= 1  # Going on for a moment: much goes wrong just after the end.
-                over = played >= until or not left_after_end
-                if over and not (fuzzer.same and "same" not in steps[-1]):  # What is different at the end must not go by.
-                    break
-                if played >= style["until"]:
-                    style = fuzzer.style()
-                    style["until"] += played
-                    styles = {}
-                if not fuzzer.together:
-                    step = fuzzer.step(style, answer.get("texts", []))
-                elif fuzzer.same and (over or played >= quiet):
-                    step = fuzzer.quiet()
-                    quiet = played + QUIET + fuzzer.random.choice([4, 10, 25]) * FPS
+            played += attempt.played
+            tell(played / FPS, minutes * 60, f"{attempts} attempts, {len(found)} mistakes")
+            ended += attempt.finished
+            quits += attempt.quit
+            pressed |= attempt.pressed
+            buttons |= attempt.buttons
+            for name, (low, high) in attempt.ranges.items():
+                least, most = ranges.get(name, (low, high))
+                ranges[name] = [min(low, least), max(high, most)]
+            for p in attempt.problems:
+                if _kind(p) in known:
+                    continue
+                known.add(_kind(p))
+                if p["severity"] == "warning" and "expect" not in p:  # Such as push_warning(). Worth telling, not a mistake.
+                    result.problems.append(p)
                 else:
-                    step = fuzzer.step_together(styles, games)
-                for name, part in step.get("players", {"": step}).items():
-                    pressed.update(part.get("actions", []))
-                    if "mouse" in part:
-                        pressed.update(t["path"] for t in games.get(name, {}).get("texts", []) if t.get("click") == {k: part["mouse"][k] for k in "xy"})
-                steps.append(step)
-                played += step["frames"]
-                answer = fuzzer.ask(step, look=True)
+                    _keep(player, result, found, p, attempt.steps, project, keep)
+            if len(found) >= MOST_FOUND:
+                break
     finally:
         fuzzer.close()
 

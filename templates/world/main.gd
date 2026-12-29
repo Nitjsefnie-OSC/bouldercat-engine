@@ -130,3 +130,15 @@ func agent_done() -> bool:
 
 func agent_reset(_seed: int) -> void:
 	start()
+
+
+## What a player would hold now. With this the game can play itself: docs/playing.md.
+func agent_play() -> Dictionary:
+	if agent_done():
+		return {}
+	var way := _places[found] - player.position
+	way.y = 0.0
+	way = way.normalized()
+	if player.is_on_wall(): # Along the tree or the stone, and over it when it is low.
+		way = way.slide(player.get_wall_normal()).normalized() if absf(way.dot(player.get_wall_normal())) < 0.97 else way.rotated(Vector3.UP, 1.2)
+	return {"move_right": maxf(way.x, 0.0), "move_left": maxf(-way.x, 0.0), "move_back": maxf(way.z, 0.0), "move_forward": maxf(-way.z, 0.0), "jump": float(player.is_on_wall() and player.is_on_floor())}

@@ -1,0 +1,21 @@
+config_version=5
+
+[application]
+
+config/name="Far"
+run/main_scene="res://main.tscn"
+
+[input]
+
+right={
+"deadzone": 0.2,
+"events": []
+}
+left={
+"deadzone": 0.2,
+"events": []
+}
+jump={
+"deadzone": 0.2,
+"events": []
+}

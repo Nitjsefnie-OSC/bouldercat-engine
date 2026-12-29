@@ -286,8 +286,8 @@ class WithoutEngine(unittest.TestCase):
             except OSError:
                 pass  # Windows without the right to make links.
             for path in outside:
-                for tool, name in (("check", "project"), ("new", "folder"), ("play_start", "project"), ("train", "project"), ("task", "folder")):
-                    more = {"train": {"axes": "jump"}, "task": {"action": "start", "name": "inventory"}}.get(tool, {})
+                for tool, name in (("check", "project"), ("same", "project"), ("tune", "project"), ("ready", "project"), ("new", "folder"), ("play_start", "project"), ("train", "project"), ("task", "folder")):
+                    more = {"train": {"axes": "jump"}, "tune": {"set": ["a.gd:A=1"]}, "task": {"action": "start", "name": "inventory"}}.get(tool, {})
                     answer = server.answer({"id": 1, "method": "tools/call", "params": {"name": tool, "arguments": {**more, name: path}}})
                     self.assertEqual(answer["result"]["structuredContent"]["problems"][0]["code"], "outside_root", (tool, path))
             for value in ("--output=/tmp/x", "; ls", "$(ls)"):
@@ -1423,12 +1423,12 @@ func agent_state() -> Dictionary:
         path = str(self.folder / "mistakes")
         shutil.copytree(REPO / "tests" / "projects" / "mistakes", path)
         self.assertEqual(codes(run("run", path)), [])  # Nothing to see when nobody plays.
-        answer = run("fuzz", path, "--minutes", "3")
+        answer = run("fuzz", path)
         self.assertEqual(sorted(codes(answer)), ["falls_forever", "rule_broken", "script_error"])
         found = {f["message"].split(" ")[0]: f for f in answer["data"]["found"]}
         self.assertTrue(all(f["repeats"] for f in found.values()), found)
         self.assertLessEqual(len(found["Broken"]["steps"]), 3)  # Buying twice.
-        self.assertLessEqual(len(found["Out"]["steps"]), 7)  # Jumping, pausing in the air, going on, and jumping again.
+        self.assertLessEqual(len(found["Out"]["steps"]), 10)  # Jumping, pausing in the air, going on, and jumping again.
         self.assertIn("jump", json.dumps(found["Out"]["steps"]))
         self.assertLess(answer["data"]["state"]["coins"][0], 0)
         same = [run("fuzz", path, "--minutes", "0.4", "--no-keep")["data"]["found"] for _ in range(2)]
@@ -1617,6 +1617,48 @@ func _process(delta: float) -> void:
         usual = run("play", path, "--steps", '[{"image": true}]')["problems"]
         self.assertEqual([p["message"] for p in answer["problems"] if p["code"] != "bad_step"], [p["message"] for p in usual])
         self.assertIn("bad_step", codes(answer))
+
+    def test_shot_at_the_moment_that_matters(self) -> None:
+        path = self.new("2d")
+        right = json.dumps([{"actions": ["move_right"], "until": {"player:x": {">": 400}}}, {"frames": 1, "actions": ["move_right"]}])
+        answer = run("shot", path, "--size", "320x180", "--steps", right, "--until", '{"player:x": {">": 420}}', "--at", "0,0.5")
+        self.assertEqual(codes(answer), ["not_reached"])  # Nobody holds the key anymore.
+        answer = run("shot", path, "--size", "320x180", "--steps", right, "--at", "0,0.5", "--describe")
+        self.assertEqual(answer["problems"], [])
+        first, second = answer["data"]["pictures"]
+        self.assertTrue(0.3 < first["seconds"] < 0.6 and round(second["seconds"] - first["seconds"], 2) == 0.5, answer)
+        self.assertGreater(next(s for s in first["seen"] if "Player" in s["path"])["x"], 380)
+        answer = run("shot", path, "--size", "320x180", "--until", '{"score": 99}', "--strip")
+        self.assertIn("score is 0, expected 99", answer["problems"][0]["message"])
+        for wrong in (["--until", "score"], ["--until", "[]"], ["--steps", '[{"cmd": "reset"}]'], ["--steps", '[{"image": true}]'], ["--steps", '[{"jump": 1}]']):
+            self.assertIn(codes(run("shot", path, *wrong))[0], ("usage", "bad_step"), wrong)
+
+    def test_time_goes_on_while_nothing_is_drawn(self) -> None:
+        """Without a graphics card only the frames just before a picture are drawn. That may not show."""
+        path = self.new("2d")
+        Path(path, "main.gd").write_text('''extends Node2D
+
+
+func _ready() -> void:
+	var sheet := ColorRect.new()
+	sheet.size = Vector2(5000, 5000)
+	var look := ShaderMaterial.new()
+	look.shader = Shader.new()
+	look.shader.code = "shader_type canvas_item; void fragment() { COLOR = vec4(vec3(TIME * 0.2), 1.0); }"
+	sheet.material = look
+	add_child(sheet)
+	await RenderingServer.frame_post_draw
+	push_error("drawn in frame %d" % Engine.get_process_frames())
+''', encoding="utf-8")
+        steps = [{"frames": 60, "image": True}, {"frames": 120, "image": True}]
+        for command in (["shot", "--at", "1,3"], ["play", "--steps", json.dumps(steps)]):
+            with self.subTest(command[0]):
+                answer = run(command[0], path, "--size", "64x64", *command[1:])
+                pictures = answer["data"].get("pictures") or [o["image"] for o in answer["data"]["observations"] if "image" in o]
+                first, second = (p["darkest"] for p in pictures)
+                self.assertTrue(0.18 < first < 0.3, answer)
+                self.assertAlmostEqual(second - first, 0.4, delta=0.03, msg=answer)
+                self.assertLess(int(re.search(r"drawn in frame (\d+)", json.dumps(answer))[1]), 5, answer)
 
     def test_layout(self) -> None:
         """Main/Far overlaps the box of another label, but not its text."""

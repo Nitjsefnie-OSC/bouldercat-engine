@@ -18,11 +18,11 @@ scripts. It works with keys, a gamepad and fingers.
 | `.` | nothing |
 
 Every row is as long as the first. A running jump goes 3.5 tiles up and 7.4 tiles far, so a gap of 5 is comfortable, one of
-7 is hard and one of 9 is impossible. After a change run `test`: `test_the_level_can_be_finished` plays the whole level, and says in which cell it
-got stuck.
+7 is hard and one of 9 is impossible. After a change run `test`: in `test_the_level_can_be_finished` the game plays itself, and
+it says in which cell it got stuck.
 
 `agent_state()` gives the same signs around the player in `view`, with `@` for the player. That is enough to play without
-pictures; the test does it.
+pictures: `bot.gd` does it, for `agent_play()`.
 
 ## Why jumping feels good
 

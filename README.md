@@ -159,7 +159,7 @@ crowds, a sky with weather and a time of day, and a world that is loaded in cell
 | Bouldercat Engine on Windows | builds, draws the test scenes under Wine, and gives the same results for scripts as Godot; DLSS, Frame Generation and Reflex only against a stand-in for NVIDIA's files, FSR and XeSS with the real files; none of these on a real card |
 | Frame rate on real graphics cards | not published yet |
 | A new agent with only this repository | Claude wrote a small game by hand that passed `check`, `run` and its tests at the first attempt, and trained a network to play it; what it stumbled over is repaired |
-| Other models | gpt-6-astra solved all eight [tasks](docs/tasks.md), one try each, in Codex on Windows: [results](results/README.md). Small local models are not tested yet |
+| Other models | gpt-6-astra solved the first eight [tasks](docs/tasks.md), one try each, in Codex on Windows: [results](results/README.md). Small local models are not tested yet |
 
 ## Join in
 

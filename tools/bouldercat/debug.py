@@ -6,6 +6,7 @@ Uses the debugger that Godot has on standard input and output (--debug), so no e
 from __future__ import annotations
 
 import json
+import os
 import queue
 import re
 import time
@@ -18,6 +19,8 @@ from .result import EXIT_USAGE, Result, Stop
 MOST_CHARACTERS = 200  # Of one value.
 MOST_NAMES = 40  # Of one object or function.
 MOST_CALLS = 8  # Of the stack.
+_READS = 1024  # The engine reads a command in a piece of this many bytes.
+MOST_EXPRESSION = 900  # Bytes, so that it fits in there with what is put around it.
 _END = "@@"  # No command of the debugger. What it answers to that ends the answer before it.
 _WRONG = 'Error: Invalid command, enter "help" for assistance.'
 _VALUE = "@@V|"
@@ -153,7 +156,11 @@ class Debugger:
     def write(self, *commands: str) -> None:
         assert self.game.process.stdin
         try:
-            self.game.process.stdin.write("".join(c + "\n" for c in commands).encode())
+            for command in commands:
+                data = command.encode()
+                # On Windows the engine takes everything that is waiting as one command. When each fills a whole piece, it gets
+                # them one by one. It takes the spaces off itself.
+                self.game.process.stdin.write((data.ljust(_READS - 1) if os.name == "nt" else data) + b"\n")
             self.game.process.stdin.flush()
         except (OSError, ValueError):
             pass  # It has stopped; wait() finds out.
@@ -385,6 +392,8 @@ def debug(result: Result, engine: str, project: Path, *, at: list[str], when: st
     for text in [*([when] if when else []), *watch]:
         if not only_looks(text):
             raise Stop("usage", f"'{text}' can't be used here: it may only look, and not call a function.", 'Names, parts of them, numbers, texts and signs, such as velocity.x < 0 and state == "run".', EXIT_USAGE)
+        if len(text.encode()) > MOST_EXPRESSION:
+            raise Stop("usage", f"'{text[:40]}...' is longer than {MOST_EXPRESSION} bytes.", "Look at its parts with several names in --watch.", EXIT_USAGE)
     for number, step in enumerate(steps):
         wrong = wrong_step(step) or ("save doesn't go together with debug." if step.get("cmd") == "save" else "")
         if wrong:

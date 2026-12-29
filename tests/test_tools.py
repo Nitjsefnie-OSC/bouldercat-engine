@@ -1254,7 +1254,7 @@ func test_hurt(t) -> void:
             answer = run("debug", path, "--seconds", "0.2", *arguments)
             self.assertEqual(codes(answer), [code], arguments)
             self.assertIn(words, answer["problems"][0]["message"], arguments)
-        for arguments, code in ((["--at", "main.gd:3"], "place_unknown"), (["--at", "man.gd:3"], "place_unknown"), (["--trace", "3"], "usage"), (["--at", "main.gd:aim", "--watch", "aim()"], "usage"), (["--steps", '[{"frame": 1}]'], "usage")):
+        for arguments, code in ((["--at", "main.gd:3"], "place_unknown"), (["--at", "man.gd:3"], "place_unknown"), (["--trace", "3"], "usage"), (["--at", "main.gd:aim", "--watch", "aim()"], "usage"), (["--at", "main.gd:aim", "--watch", "health" + " + 1" * 300], "usage"), (["--steps", '[{"frame": 1}]'], "usage")):
             self.assertEqual(codes(run("debug", path, *arguments)), [code], arguments)
 
     def test_debug_stops_an_endless_loop_and_works_with_mcp(self) -> None:

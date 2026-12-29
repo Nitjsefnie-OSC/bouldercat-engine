@@ -286,8 +286,9 @@ class WithoutEngine(unittest.TestCase):
             except OSError:
                 pass  # Windows without the right to make links.
             for path in outside:
-                for tool, name in (("check", "project"), ("new", "folder"), ("play_start", "project")):
-                    answer = server.answer({"id": 1, "method": "tools/call", "params": {"name": tool, "arguments": {name: path}}})
+                for tool, name in (("check", "project"), ("new", "folder"), ("play_start", "project"), ("train", "project"), ("task", "folder")):
+                    more = {"train": {"axes": "jump"}, "task": {"action": "start", "name": "inventory"}}.get(tool, {})
+                    answer = server.answer({"id": 1, "method": "tools/call", "params": {"name": tool, "arguments": {**more, name: path}}})
                     self.assertEqual(answer["result"]["structuredContent"]["problems"][0]["code"], "outside_root", (tool, path))
             for value in ("--output=/tmp/x", "; ls", "$(ls)"):
                 answer = server.answer({"id": 1, "method": "tools/call", "params": {"name": "docs", "arguments": {"words": value}}})
@@ -2143,6 +2144,25 @@ func _process(_delta: float) -> void:
         self.assertEqual(policy.read_bytes(), second)  # Nothing was learned, so nothing is lost.
         self.assertEqual(Path(run(*options, "--hidden", "2")["data"]["before"]).read_bytes(), second)
         self.assertEqual(sorted(p.name for p in Path(path).glob("policy.*")), ["policy.before.json", "policy.json"])
+
+    def test_learning_and_tasks_through_mcp(self) -> None:
+        self.new("balance")
+        server = Server(self.folder, None)
+
+        def ask(tool: str, **arguments: object) -> dict:
+            return server.answer({"id": 1, "method": "tools/call", "params": {"name": tool, "arguments": arguments}})["result"]["structuredContent"]
+
+        game = next(p.parent.name for p in self.folder.glob("*/project.godot"))
+        options = {"project": game, "axes": "move_left:move_right", "observe": "x,speed", "hidden": "", "population": 5}
+        answer = ask("train", **options, goal=1)
+        self.assertEqual((answer["problems"], answer["data"]["ended_by"], answer["data"]["generations_in_all"]), ([], "goal", 1))
+        answer = ask("train", **options, limit=4, **{"continue": True})
+        self.assertEqual((answer["problems"], answer["data"]["ended_by"]), ([], "limit"))
+        self.assertGreater(answer["data"]["generations_in_all"], 1)
+        self.assertIn("inventory", [t["name"] for t in ask("task", action="list")["data"]["tasks"]])
+        self.assertEqual(ask("task", action="score")["problems"][0]["code"], "usage")
+        self.assertIn("#", ask("task", action="start", name="inventory", folder="try")["data"]["assignment"])
+        self.assertFalse(ask("task", action="score", name="inventory", folder="try")["data"]["solved"])
 
     def test_examples_in_the_documentation(self) -> None:
         path = Path(self.new("balance"))

@@ -10,6 +10,7 @@ game: they press the input actions and look at what happens. How the code looks 
 ```
 
 A task is `solved` when every test passes and `check` finds no errors. `passed` tells how far it came.
+Through MCP there is the tool `task`, with the actions `list`, `start` and `score`.
 
 | Task | What it asks |
 |---|---|

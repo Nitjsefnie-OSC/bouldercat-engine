@@ -40,6 +40,7 @@ Added for every agent:
   Qwen Code, Crush, Kiro and Zed: `docs/mcp.md`.
 - A `Dockerfile` with everything in it, for games and agents you don't trust: no network, no root, only your folder:
   `docs/container.md`.
+- `train` and `task` are MCP tools too: `docs/mcp.md`.
 - A game made with `new` has an `AGENTS.md` that says in a few lines how to work on it.
 
 Added for writing:

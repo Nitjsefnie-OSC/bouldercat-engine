@@ -29,6 +29,7 @@ def _schema(required: list[str] | None = None, **properties: Any) -> dict[str, A
 
 PROJECT = {"type": "string", "description": "Folder with project.godot, inside the root of the server. Default: the root."}
 SCENE = {"type": "string", "description": "res:// path of a scene. Default: the main scene."}
+TOUCH = {"type": "boolean", "description": "As on a phone, with a touch screen."}
 SEED = {"type": "integer", "description": "Seed of the random numbers. Default 1."}
 SECONDS = {"type": "number", "exclusiveMinimum": 0, "maximum": 600}
 TIMEOUT = {"type": "number", "exclusiveMinimum": 0, "maximum": 3600, "description": "Seconds. Default 120."}
@@ -41,6 +42,7 @@ STEP = {
         "actions": {"type": ["array", "object"], "items": {"type": "string"}, "additionalProperties": {"type": "number"}, "description": "Input actions held during this step, or with strengths: {\"left\": 0.4}. Everything else is let go."},
         "keys": {"type": "array", "items": {"type": "string"}, "description": "Keys held during this step, such as A, Space, Left."},
         "mouse": {"type": "object", "description": "In the coordinates of the game: those of click in texts.", "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "click": {"enum": ["left", "right", "middle"]}, "double": {"enum": ["left", "right", "middle"]}, "hold": {"enum": ["left", "right", "middle"], "description": "Held during this step, to drag or keep firing."}, "wheel": {"type": "integer", "description": "Notches: 3 is down, -3 up."}}},
+        "touch": {"type": "array", "maxItems": 10, "description": "Fingers down during this step: [{\"x\": 90, \"y\": 40, \"to\": [200, 40]}]. to: slides there."},
         "gamepad": {"type": "object", "description": "Held during this step: {\"buttons\": [\"a\"], \"left\": [0.5, -1], \"right_trigger\": 1}. left and right are sticks."},
         "type": {"type": "string", "description": "Typed into whatever has the focus, after the click of this step. \\n is Enter."},
         "image": {"type": "boolean", "description": "Also return a picture. Only when play_start had window: true."},
@@ -69,11 +71,11 @@ TOOLS: list[dict[str, Any]] = [
     {"name": "check", "description": "Load every script, scene and resource of a project. Returns errors with file and line. Do this after each change.", "inputSchema": _schema(project=PROJECT, timeout=TIMEOUT)},
     {"name": "run", "description": "Run the game without a window for some seconds and return every error.", "inputSchema": _schema(project=PROJECT, seconds=SECONDS, scene=SCENE, seed=SEED, timeout=TIMEOUT)},
     {"name": "test", "description": "Run the tests of a project.", "inputSchema": _schema(project=PROJECT, filter={"type": "string"}, seed=SEED, seeds={"type": "integer", "minimum": 1, "maximum": 1000, "description": "Run each test with this many seeds."}, timeout=TIMEOUT)},
-    {"name": "shot", "description": "Pictures of the game at the given moments.", "inputSchema": _schema(project=PROJECT, at={"type": "array", "items": {"type": "number", "minimum": 0, "maximum": 600}, "maxItems": 8, "description": "Seconds. Default [1]."}, strip={"type": "boolean", "description": "All in one picture, to see movement."}, size={"type": "string", "description": "Such as 390x844. Several with commas: a problem tells its size. Default 1280x720."}, shapes={"type": "boolean", "description": "Also draw the collision shapes."}, describe={"type": "boolean", "description": "Also tell in words which nodes can be seen, where, how large, in which color, and what would look better."}, baseline={"type": "string", "description": "An earlier picture: tells what changed since."}, scene=SCENE, seed=SEED, timeout=TIMEOUT)},
+    {"name": "shot", "description": "Pictures of the game at the given moments.", "inputSchema": _schema(project=PROJECT, at={"type": "array", "items": {"type": "number", "minimum": 0, "maximum": 600}, "maxItems": 8, "description": "Seconds. Default [1]."}, strip={"type": "boolean", "description": "All in one picture, to see movement."}, size={"type": "string", "description": "Such as 390x844. Several with commas: a problem tells its size. Default 1280x720."}, shapes={"type": "boolean", "description": "Also draw the collision shapes."}, touch=TOUCH, describe={"type": "boolean", "description": "Also tell in words which nodes can be seen, where, how large, in which color, and what would look better."}, baseline={"type": "string", "description": "An earlier picture: tells what changed since."}, scene=SCENE, seed=SEED, timeout=TIMEOUT)},
     {"name": "fuzz", "description": "Play the game at random to find mistakes. Each becomes a test with the shortest way to it.", "inputSchema": _schema(project=PROJECT, minutes={"type": "number", "exclusiveMinimum": 0, "maximum": 60, "description": "Of game time, which passes much faster than a clock. Default 5."}, scene=SCENE, seed=SEED)},
     {"name": "export", "description": "Make a finished game that runs on its own. Returns where it is.", "inputSchema": _schema(project=PROJECT, platform={"enum": ["windows", "linux", "web"], "description": "Default: this computer."}, timeout=TIMEOUT)},
     {"name": "bench", "description": "Measure frame times, with an earlier bench.json as baseline or with one engine switch on and off.", "inputSchema": _schema(project=PROJECT, seconds=SECONDS, rounds={"type": "integer", "minimum": 1, "maximum": 10}, compare={"type": "string", "description": "Name of a switch."}, baseline={"type": "string"}, adapt={"type": "boolean", "description": "Let the game fit itself to this computer."}, scene=SCENE, timeout=TIMEOUT)},
-    {"name": "play_start", "description": "Start a game that stands still until the next step. Returns the first observation and the names of the input actions.", "inputSchema": _schema(project=PROJECT, scene=SCENE, seed=SEED, window={"type": "boolean", "description": "Needed for pictures."}, size={"type": "string", "description": "Of the window, such as 640x360."}, image_width={"type": "integer", "minimum": 0, "description": "Makes pictures smaller, for fewer tokens."}, shapes={"type": "boolean", "description": "Collision shapes in pictures."}, timeout={"type": "number", "exclusiveMinimum": 0, "maximum": 3600, "description": "Seconds, for each step too. Default 60."})},
+    {"name": "play_start", "description": "Start a game that stands still until the next step. Returns the first observation and the names of the input actions.", "inputSchema": _schema(project=PROJECT, scene=SCENE, seed=SEED, window={"type": "boolean", "description": "Needed for pictures."}, size={"type": "string", "description": "Of the window, such as 640x360."}, image_width={"type": "integer", "minimum": 0, "description": "Makes pictures smaller, for fewer tokens."}, shapes={"type": "boolean", "description": "Collision shapes in pictures."}, touch=TOUCH, timeout={"type": "number", "exclusiveMinimum": 0, "maximum": 3600, "description": "Seconds, for each step too. Default 60."})},
     {"name": "play_step", "description": "Hold input, let time pass, and look at the result.", "inputSchema": _schema(["session"], session={"type": "string"}, **STEP["properties"])},
     {"name": "play_stop", "description": "End a game that was started with play_start.", "inputSchema": _schema(["session"], session={"type": "string"})},
 ]
@@ -150,7 +152,7 @@ class Server:
             options.append("--at=" + ",".join(str(float(x)) for x in a["at"]))
         if a.get("adapt"):
             options.append("--adapt")
-        for key in ("strip", "shapes", "describe"):
+        for key in ("strip", "shapes", "touch", "describe"):
             if a.get(key):
                 options.append(f"--{key}")
         if a.get("baseline"):
@@ -177,7 +179,7 @@ class Server:
         if name == "play_start":
             if len(self.sessions) >= MOST_SESSIONS:
                 raise Stop("too_many_sessions", f"There are {MOST_SESSIONS} games running already.", "play_stop", 2)
-            session = project.Session(engine.find(self.engine_path)["path"], project.locate(self.inside(a.get("project"))), window=bool(a.get("window")), scene=a.get("scene", ""), seed=int(a.get("seed", 1)), **{k: a[k] for k in ("size", "image_width", "shapes", "timeout") if k in a})
+            session = project.Session(engine.find(self.engine_path)["path"], project.locate(self.inside(a.get("project"))), window=bool(a.get("window")), scene=a.get("scene", ""), seed=int(a.get("seed", 1)), **{k: a[k] for k in ("size", "image_width", "shapes", "touch", "timeout") if k in a})
             self.count += 1
             handle, observation = f"game{self.count}", session.first
             self.sessions[handle] = session

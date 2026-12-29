@@ -34,6 +34,9 @@ var held := {}
 var pending_image := ""
 var mouse_position := Vector2.ZERO
 var mouse_held := "" # left, right, middle or nothing
+var fingers := {} # Where each finger is on the screen.
+var slides := {} # Where each finger goes: {"from", "to"}.
+var slide_frames := Vector2i.ZERO # How many frames of them are gone, and how many there are.
 var sending := false
 var told_twice := {} # Names in agent_state() that were reported already.
 var eyes: RefCounted # runtime/eyes.gd, once it is needed.
@@ -63,6 +66,8 @@ func _initialize() -> void:
 	job = parsed
 	mode = str(job.get("mode", ""))
 	seed(int(job.get("seed", 1)))
+	if job.get("touch", false):
+		Input.emulate_touch_from_mouse = true # Now DisplayServer.is_touchscreen_available() says yes.
 	_start.call_deferred()
 
 
@@ -115,6 +120,8 @@ func _start() -> void:
 func _process(_delta: float) -> bool:
 	if not players.is_empty():
 		_listen()
+	if not slides.is_empty():
+		_slide()
 	if ready_to_go or mode == "test":
 		_check_rules()
 	if not ready_to_go:
@@ -997,7 +1004,7 @@ func _project_actions() -> PackedStringArray:
 const PAD_BUTTONS := ["a", "b", "x", "y", "back", "guide", "start", "left_stick", "right_stick", "left_shoulder", "right_shoulder", "dpad_up", "dpad_down", "dpad_left", "dpad_right"] # In the order of JoyButton.
 const PAD_AXES := ["left:0", "left:1", "right:0", "right:1", "left_trigger", "right_trigger"] # In the order of JoyAxis.
 const IN_STEP := {
-	"": ["frames", "until", "expect", "actions", "keys", "mouse", "gamepad", "type"], "mouse": ["x", "y", "click", "double", "hold", "wheel"],
+	"": ["frames", "until", "expect", "actions", "keys", "mouse", "touch", "gamepad", "type"], "mouse": ["x", "y", "click", "double", "hold", "wheel"],
 	"gamepad": ["buttons", "left", "right", "left_trigger", "right_trigger"],
 }
 
@@ -1010,6 +1017,9 @@ func unknown_in_step(command: Dictionary) -> PackedStringArray:
 		for name: Variant in fields:
 			if not name in IN_STEP[part]:
 				result.append("a step has no '%s'. Known: %s" % [part + "." + str(name) if part else str(name), ", ".join(IN_STEP[part])])
+	for finger: Variant in command.get("touch", []):
+		if finger != null and not (finger is Dictionary and finger.keys().all(func(name: Variant) -> bool: return name in ["x", "y", "to"])):
+			result.append("a finger in touch is null or has x, y and to, not %s" % var_to_str(finger))
 	return result
 
 
@@ -1076,10 +1086,70 @@ func _apply_input(command: Dictionary) -> void:
 		if hold and mouse_held != hold:
 			mouse_held = hold
 			_mouse_button(hold, true)
+	_touch(command)
 	_flush()
 	var text := str(command.get("type", ""))
 	if text:
 		_type(text)
+
+
+# Each finger that is named is down during this step, and stays down when the next step names it too. Its number is its place.
+func _touch(command: Dictionary) -> void:
+	var wanted: Array = command.get("touch", [])
+	slides.clear()
+	slide_frames = Vector2i(0, int(command.get("frames", 1)))
+	var were_down := fingers.keys()
+	were_down.sort()
+	for index: int in were_down:
+		if index >= wanted.size() or wanted[index] == null:
+			_finger(index, false)
+			fingers.erase(index)
+	for index in wanted.size():
+		var finger: Variant = wanted[index]
+		if finger == null:
+			continue
+		var is_down := index in fingers
+		var before: Vector2 = fingers.get(index, Vector2.ZERO)
+		var place := Vector2(float(finger.get("x", before.x)), float(finger.get("y", before.y)))
+		if not is_down:
+			fingers[index] = place
+			_finger(index, true)
+		elif place != before:
+			_drag(index, place)
+		if finger.has("to"):
+			slides[index] = {"from": place, "to": Vector2(float(finger.to[0]), float(finger.to[1]))}
+
+
+func _finger(index: int, pressed: bool) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = index
+	event.position = root.get_final_transform() * (fingers[index] as Vector2)
+	event.pressed = pressed
+	_event(event)
+
+
+func _drag(index: int, place: Vector2) -> void:
+	var to_window := root.get_final_transform()
+	var event := InputEventScreenDrag.new()
+	event.index = index
+	event.position = to_window * place
+	event.relative = to_window.basis_xform(place - fingers[index])
+	event.screen_relative = event.relative
+	event.velocity = event.relative * Engine.physics_ticks_per_second
+	event.screen_velocity = event.velocity
+	event.pressure = 1.0
+	fingers[index] = place
+	_event(event)
+
+
+# Evenly over the frames of the step.
+func _slide() -> void:
+	slide_frames.x += 1
+	for index: int in slides:
+		_drag(index, (slides[index].from as Vector2).lerp(slides[index].to, minf(1.0, float(slide_frames.x) / slide_frames.y)))
+	_flush()
+	if slide_frames.x >= slide_frames.y:
+		slides.clear()
 
 
 func _flush() -> void:

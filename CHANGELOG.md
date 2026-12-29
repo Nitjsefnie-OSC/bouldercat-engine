@@ -42,7 +42,8 @@ Added for seeing:
 - `shot --size 1280x720,390x844` looks at several sizes of the window and tells in which one something is wrong.
 - `--shapes` draws the collision shapes in pictures, with a color for what moves, stands still or only notices.
 - An observation of `play` lists the animations that run, and how far they are.
-- MCP: `timeout`, `size`, `image_width` and `shapes`.
+- `touch` in a step of `play`: fingers that tap, swipe and pinch. `--touch` tells the game that there is a touch screen.
+- MCP: `timeout`, `size`, `image_width`, `shapes` and `touch`.
 
 - `export --platform web` opens the finished game in a browser without a window, when one is installed. It reports the errors
   and gives a picture: `docs/export.md`.

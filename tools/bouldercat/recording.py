@@ -19,11 +19,11 @@ def _read(path: Path) -> dict[str, Any]:
     found = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(found, dict) or not isinstance(found.get("steps"), list) or not found["steps"]:
         raise ValueError('Expected an object with "steps", a list of steps.')
-    unknown = set(found) - {"scene", "seed", "size", "found", "steps"}
+    unknown = set(found) - {"scene", "seed", "size", "touch", "found", "steps"}
     if unknown:
-        raise ValueError(f"Unknown: {', '.join(sorted(unknown))}. Known: scene, seed, size, found, steps.")
-    if not isinstance(found.get("seed", 1), int) or not all(isinstance(found.get(k, ""), str) for k in ("scene", "size", "found")):
-        raise ValueError("seed is a whole number; scene, size and found are texts.")
+        raise ValueError(f"Unknown: {', '.join(sorted(unknown))}. Known: scene, seed, size, touch, found, steps.")
+    if not isinstance(found.get("seed", 1), int) or not all(isinstance(found.get(k, ""), str) for k in ("scene", "size", "found")) or not isinstance(found.get("touch", False), bool):
+        raise ValueError("seed is a whole number; scene, size and found are texts; touch is true or false.")
     for number, step in enumerate(found["steps"], 1):
         wrong = wrong_step(step) if isinstance(step, dict) else "A step is an object."
         if not wrong and step.get("cmd", "step") not in ("step", "reset"):
@@ -35,7 +35,7 @@ def _read(path: Path) -> dict[str, Any]:
 
 def _play(engine: str, project: Path, recording: dict[str, Any], timeout: float) -> list[dict[str, Any]]:
     """Plays it from the start, up to the first step that goes wrong. Returns the problems, with the step."""
-    session = Session(engine, project, timeout=timeout, **{k: recording[k] for k in ("scene", "seed", "size") if k in recording})
+    session = Session(engine, project, timeout=timeout, **{k: recording[k] for k in ("scene", "seed", "size", "touch") if k in recording})
     problems: list[dict[str, Any]] = []
     try:
         answer = session.first

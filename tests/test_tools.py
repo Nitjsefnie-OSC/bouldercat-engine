@@ -1497,6 +1497,69 @@ func _ready() -> void:
         self.assertNotIn("other_window_size", codes(run("shot", path, "--at", "0.1")))
         self.assertIn("other_window_size", codes(run("shot", path, "--at", "0.1", "--size", "640x360")))
 
+    def test_touch(self) -> None:
+        script = """extends Node2D
+
+var log := []
+var down := {}
+var clicks := 0
+var phone := DisplayServer.is_touchscreen_available()
+var far := 0.0
+
+
+func _ready() -> void:
+	add_to_group("agent")
+	$Fire.pressed.connect(func() -> void: log.append("fire"))
+
+
+func _input(event: InputEvent) -> void:
+	event = make_input_local(event)
+	if event is InputEventScreenTouch:
+		log.append("%d %s %s" % [event.index, "down" if event.pressed else "up", event.position])
+		if event.pressed:
+			down[event.index] = event.position
+		else:
+			down.erase(event.index)
+	elif event is InputEventScreenDrag:
+		down[event.index] = event.position
+		far += event.relative.length()
+	elif event is InputEventMouseButton and event.pressed:
+		clicks += 1
+
+
+func agent_state() -> Dictionary:
+	return {"log": log, "fingers": down.size(), "first": down.get(0, Vector2.ZERO), "clicks": clicks, "phone": phone, "far": far}
+"""
+        scene = """[gd_scene format=3]
+
+[ext_resource type="Script" path="res://main.gd" id="1"]
+
+[sub_resource type="CircleShape2D" id="2"]
+radius = 20.0
+
+[node name="Main" type="Node2D"]
+script = ExtResource("1")
+
+[node name="Fire" type="TouchScreenButton" parent="."]
+position = Vector2(250, 100)
+shape = SubResource("2")
+"""
+        settings = 'config_version=5\n\n[application]\n\nrun/main_scene="res://main.tscn"\n\n[display]\n\nwindow/size/viewport_width=320\nwindow/size/viewport_height=180\nwindow/stretch/mode="canvas_items"\n'
+        path = self.write({"main.gd": script, "main.tscn": scene, "project.godot": settings, "tests/test_tap.gd": 'extends RefCounted\n\n\nfunc test_tap(t) -> void:\n\tvar main: Node = await t.scene("res://main.tscn")\n\tawait t.step({"touch": [{"x": 40, "y": 50}]})\n\tawait t.step({"frames": 4, "touch": [{"to": [80, 50]}]})\n\tt.near(main.far, 40.0, 0.01)\n\tawait t.step({})\n\tt.eq(main.log, ["0 down (40.0, 50.0)", "0 up (80.0, 50.0)"])\n'})
+        steps = [{"touch": [{"x": 40, "y": 50}]}, {}, {"frames": 10, "touch": [{"x": 100, "y": 50, "to": [200, 50]}, {"x": 250, "y": 100}]}, {"touch": [None, {}]}, {"touch": [{"x": 1, "y": 1}, {}]}, {}]
+        answer = run("play", path, "--size", "640x360", "--touch", "--steps", json.dumps(steps))
+        self.assertEqual(answer["problems"], [], answer)
+        states = [o["state"] for o in answer["data"]["observations"]]
+        self.assertTrue(states[0]["phone"])
+        self.assertEqual([s["fingers"] for s in states], [0, 1, 0, 2, 1, 2, 0])
+        self.assertEqual((states[1]["first"], states[3]["first"]), ([40, 50], [200, 50]))
+        self.assertEqual(states[-1]["log"], ["0 down (40.0, 50.0)", "0 up (40.0, 50.0)", "0 down (100.0, 50.0)", "fire", "1 down (250.0, 100.0)", "0 up (200.0, 50.0)", "0 down (1.0, 1.0)", "0 up (1.0, 1.0)", "1 up (250.0, 100.0)"])
+        self.assertEqual((states[-1]["clicks"], round(states[-1]["far"])), (3, 100))
+        self.assertFalse(run("play", path, "--steps", "[{}]")["data"]["observations"][0]["state"]["phone"])
+        self.assertEqual(run("test", path)["problems"], [])
+        for wrong in ({"touch": {"x": 1}}, {"touch": [{"x": "1"}]}, {"touch": [{"x": 1, "y": 2, "down": True}]}, {"touch": [{"to": [1]}]}):
+            self.assertIn("touch is a list", wrong_step(wrong), wrong)
+
     @unittest.skipUnless(has_screen() or shutil.which("xvfb-run"), "no screen")
     def test_the_complete_template_fits_every_screen(self) -> None:
         path = self.new("complete")

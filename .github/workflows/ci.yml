@@ -66,7 +66,7 @@ jobs:
           done
           exit 1
       - run: ${{ runner.os == 'macOS' && 'python3' || 'python' }} bouldercat setup --text
-      - run: ${{ runner.os == 'macOS' && 'python3' || 'python' }} -m unittest discover -s tests -v
+      - run: ${{ runner.os == 'macOS' && 'python3' || 'python' }} tests
 
   source:
     name: Engine changes apply to Godot
@@ -89,4 +89,4 @@ jobs:
           persist-credentials: false
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq scons python3-zstandard pkg-config libx11-dev libxcursor-dev libxinerama-dev libgl1-mesa-dev libglu1-mesa-dev libasound2-dev libpulse-dev libudev-dev libxi-dev libxrandr-dev libwayland-dev xvfb mesa-vulkan-drivers
       - run: python3 bouldercat build --text
-      - run: python3 -m unittest discover -s tests -v
+      - run: python3 tests

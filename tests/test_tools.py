@@ -678,6 +678,75 @@ func test_scene(t) -> void:
         self.assertEqual(edit({"add": "Node3D", "name": "World"}, {"add": "MeshInstance3D", "set": {"mesh": {"type": "BoxMesh", "size": [1, 2, 3]}}}, scene="levels/new.tscn")["problems"], [])
         self.assertEqual(run("tree", str(path), "levels/new.tscn")["data"]["tree"], ["World (Node3D)", "  MeshInstance3D (MeshInstance3D)"])
 
+    def test_copying_a_node(self) -> None:
+        path = self.write({"main.gd": "extends Node2D\n", "main.tscn": """[gd_scene format=3]
+
+[ext_resource type="Script" path="res://main.gd" id="1"]
+
+[sub_resource type="Gradient" id="Gradient_ab12c"]
+colors = PackedColorArray(1, 0, 0, 1, 0, 1, 0, 1)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_x1"]
+gradient = SubResource("Gradient_ab12c")
+
+[node name="Main" type="Node2D"]
+script = ExtResource("1")
+
+[node name="Enemy" type="Node2D" parent="." unique_id=1234]
+position = Vector2(10, 10)
+
+[node name="Look" type="Sprite2D" parent="Enemy" unique_id=1236]
+unique_name_in_owner = true
+texture = SubResource("GradientTexture1D_x1")
+
+[node name="Clock" type="Timer" parent="Enemy"]
+
+[node name="Near" type="RemoteTransform2D" parent="Enemy"]
+remote_path = NodePath("../Look")
+
+[node name="Far" type="RemoteTransform2D" parent="Enemy"]
+remote_path = NodePath("../../Box")
+
+[node name="Box" type="Node2D" parent="."]
+
+[connection signal="timeout" from="Enemy/Clock" to="Enemy/Look" method="queue_redraw"]
+[connection signal="timeout" from="Enemy/Clock" to="." method="queue_redraw" flags=3]
+[connection signal="draw" from="." to="Enemy" method="queue_redraw"]
+""", "tests/test_copies.gd": """extends RefCounted
+
+
+func test_copies(t) -> void:
+	var main: Node = await t.scene("res://main.tscn")
+	var first: Node = main.get_node("Enemy")
+	var second: Node = main.get_node("Enemy2")
+	var boss: Node = main.get_node("Box/Boss")
+	t.eq(second.get_index(), first.get_index() + 1)
+	t.eq(second.position, Vector2(300, 0))
+	t.eq(boss.position, Vector2(10, 10))
+	t.eq(boss.get_node("Near").get_node(boss.get_node("Near").remote_path), boss.get_node("Look"))
+	for enemy: Node in [first, second, boss]:
+		t.eq(enemy.get_node("Far").get_node(enemy.get_node("Far").remote_path), main.get_node("Box"))
+		t.ok(enemy.get_node("Clock").timeout.is_connected(enemy.get_node("Look").queue_redraw))
+		t.ok(enemy.get_node("Clock").timeout.is_connected(main.queue_redraw))
+	t.eq(main.draw.get_connections().size(), 1)
+	t.eq(second.get_node("Look").texture, first.get_node("Look").texture)
+	t.ok(boss.get_node("Look").texture != first.get_node("Look").texture)
+	t.ok(boss.get_node("Look").texture.gradient != first.get_node("Look").texture.gradient)
+	t.eq(boss.get_node("Look").texture.width, 64)
+	t.eq(first.get_node("Look").texture.width, 256)
+"""})
+
+        def edit(*changes: dict) -> dict:
+            return run("scene", path, "main.tscn", "--edit", json.dumps(changes))
+
+        for change, code in (({"copy": "."}, "no_root"), ({"copy": "Enemy", "to": "Enemy/Look"}, "wrong_parent"), ({"copy": "Enemy", "name": "Box"}, "name_taken"), ({"copy": "Enemmy"}, "node_not_found")):
+            self.assertEqual(codes(edit(change)), [code], change)
+        answer = edit({"copy": "Enemy", "set": {"position": [300, 0]}}, {"copy": "Enemy", "to": "Box", "name": "Boss", "own": True}, {"node": "Box/Boss/Look", "set": {"texture:width": 64}})
+        self.assertEqual(codes(answer), ["path_broken", "path_broken"])  # Only one node can have the unique name.
+        self.assertEqual(run("check", path)["problems"], [])
+        self.assertEqual(run("test", path)["problems"], [])
+        self.assertEqual((Path(path) / "main.tscn").read_text(encoding="utf-8").count("unique_id="), 2)
+
     def test_the_engine_reads_our_input_actions(self) -> None:
         path = self.write({"main.gd": "extends Node2D\n", "test_a.gd": """extends RefCounted
 

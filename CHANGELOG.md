@@ -66,6 +66,7 @@ Added for finding mistakes:
 
 Added for writing:
 
+- `scene` copies a node with everything below it: `{"copy": "Enemy", "name": "Enemy2"}`.
 - `move` moves or renames a file or folder of a game, and repairs every path that leads to it: `docs/writing-games.md`.
 
 - Template `complete`: a start menu, settings that are kept, other keys and buttons, a pause, saving, an end and credits, in

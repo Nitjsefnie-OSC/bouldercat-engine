@@ -88,10 +88,11 @@ a value is wrong, or the engine can't load the result, the file stays as it was.
 | `{"add": "Timer", "name": "Clock", "parent": "Hud"}` | a class, a `class_name` of yours, or a scene such as `res://enemy.tscn`. Without `parent` below the root |
 | `{"node": "Player", "set": {"speed": 300}}` | set properties; `null` goes back to the default. Works for nodes inside an instance too |
 | `{"move": "Player/Hat", "to": "Enemy", "name": "Cap"}` | move, rename or both. Connections and paths in properties go along, paths in scripts and animations don't |
+| `{"copy": "Enemy", "name": "Enemy2", "set": {"position": [300, 0]}}` | with everything below it and the signals it sends. Without `name` it gets the next number, and `to` puts it below another node. It uses the same resources, unless you say `"own": true` or `set` changes one |
 | `{"remove": "Player/Hat"}` | with everything below it, its connections, and resources that nothing uses any more |
 | `{"connect": "pressed", "from": "Menu/Start", "to": ".", "method": "_on_start"}` | and `disconnect` with the same fields. The function has to be in the script already |
 
-`add` and `node` also take `script` and `groups`, and `add` and `move` take `before` with the name of the child that has to come
+`add`, `copy` and `node` also take `script` and `groups`, and `add`, `copy` and `move` take `before` with the name of the child that has to come
 after it. A scene that doesn't exist yet is made; its first `add` is the root.
 
 Values are JSON: `[10, 20]` for a vector, `"#ff8800"` for a color, `"res://hat.png"` for a file, `"../Player"` for a node, and

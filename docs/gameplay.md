@@ -184,8 +184,8 @@ func cover_from(player: Node3D) -> Vector3:
 - Places: `add`, `ring`, `grid`, and `spots(kind)` for free spots; then `found.spot` is the one. `on_ground()` puts them on the
   ground and comes before what is better.
 - Better: `near`, `far`, and `prefer` with a function of your own. The last number is how much it counts.
-- Allowed: `within`, `seen_from`, `unseen_from`, `room` for a body that fits, `reachable` for a way over the navigation regions, and
-  `only` with a function of your own.
+- Allowed: `within`, `seen_from`, `unseen_from`, `room` for a body that fits, `reachable` for a way over the navigation regions, which `BcPaths` makes in
+  an open world, and `only` with a function of your own.
 - `why` tells how many places each rule refused. Look there first when nothing is found.
 - `reachable()` refuses everything in the first frames of a scene, because Godot is still making the map of ways.
   It does so on other threads; in a test, turn that off with `NavigationServer3D.map_set_use_async_iterations(map, false)` and

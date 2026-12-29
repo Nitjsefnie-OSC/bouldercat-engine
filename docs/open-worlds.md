@@ -10,6 +10,7 @@ game with ground, trees, water, weather and lights in cells.
 | `BcCaves` | a part with caves and overhangs, in which can be dug |
 | `BcRoad` | a road or a river bed along a line, over the hills |
 | `BcScatter` | strews trees, stones or grass by rules |
+| `BcPaths` | lets enemies and others find their way over all of it |
 | `BcWorld` | cuts everything else into cells, and has only the near ones in the game |
 | `BcWater` | a sea or a lake with waves, on which things float |
 | `BcFlow` | water that flows down hills, fills hollows and breaks through dams |
@@ -175,6 +176,55 @@ beyond `far_from`. Each cell is one MultiMesh, so Bouldercat Engine draws only w
 
 `nearest(place, within)` finds a tree, `take(place, within)` takes it away for good, as when it is cut. What was taken is in
 `gone`.
+
+## Finding the way
+
+With one `BcPaths` in the scene every `NavigationAgent3D` finds its way: over hills, around cliffs, trees and houses, over bridges
+and through caves. Nothing has to be baked. It finds `BcTerrain`, `BcCaves`, `BcScatter` and every `StaticBody3D`, `CSGShape3D`
+and `GridMap` with collision by itself.
+
+```gdscript
+extends Node3D
+
+@onready var player: Node3D = $Player
+
+
+func _ready() -> void:
+	var paths := BcPaths.new()
+	paths.follow = [player]
+	add_child(paths)
+```
+
+And an enemy, with a `NavigationAgent3D` below it:
+
+```gdscript
+extends CharacterBody3D
+
+@export var target: Node3D
+@onready var agent: NavigationAgent3D = $NavigationAgent3D
+
+
+func _physics_process(delta: float) -> void:
+	agent.target_position = target.global_position
+	var way := Vector3.ZERO
+	if not agent.is_navigation_finished():
+		way = (agent.get_next_path_position() - global_position) * Vector3(1, 0, 1)
+	velocity = way.normalized() * 4.0 + Vector3.UP * (velocity.y - 9.8 * delta)
+	move_and_slide()
+```
+
+- There are ways within `distance` meters of everything in `follow`, 64 at first. Whoever goes further walks to the edge of them, and on
+  when `follow` has come along. An enemy that travels far from the player belongs in `follow` itself.
+- `radius`, `height`, `step` and `steepest` are those of the largest one that walks here. For a giant take a second one with
+  `own_map = true`, and call `agent.set_navigation_map(paths.map())`.
+- Nobody walks over ground below `lowest`. Set it to the height of the sea.
+- What is built, broken, moved, dug or cut is noticed by itself, within a second or so. `ways_changed` tells it. Things that move by
+  themselves, `RigidBody3D` and `AnimatableBody3D`, are not in the way.
+- `way(from, to)` gives the places of a way, `can_reach(from, to)` tells whether there is one, and `is_made(place)` whether it is known
+  there yet: in a real game that takes a moment after the start. `BcSearch.reachable()` uses it too: `docs/gameplay.md`.
+- To see it, turn on Debug, Visible Navigation in the editor.
+- Measured on 4 cores of a 2.1 GHz server processor, with trees and 600 small houses: 10 ms on another thread for each piece of 32 x 32
+  m, and on the main thread 0.3 ms per frame while walking at 15 m/s, 4 ms at most. The navigation server of Godot takes 1 ms more.
 
 ## Everything else in cells
 
@@ -360,5 +410,4 @@ that lists the names there are.
 
 - Far from the origin places become less exact. At 8 km a step is half a millimeter, at 100 km almost a centimeter, and things begin
   to shake. Keep the world within some 10 km of the origin, or build Godot with `precision=double`.
-- Paths for `NavigationAgent3D` aren't made for the ground. Let characters walk by `height_at`, or bake a region for each place.
 - Speed was not measured on a real graphics card yet.

@@ -30,7 +30,7 @@ var came := {"shaders": [], "nodes": [], "resources": []} # And how much came in
 
 # run
 var growth: RefCounted # runtime/growth.gd
-var follower: RefCounted # runtime/follow.gd
+var follower: RefCounted # runtime/follow.gd or runtime/why.gd
 var test_running := "" # The name of the test.
 
 # agent_rules()
@@ -103,8 +103,9 @@ func _start() -> void:
 		# Without a window the size would be 64 x 64, and everything that is placed by the size of the screen ends up wrong.
 		var size: Array = job.get("size", [1152, 648])
 		root.size = Vector2i(int(size[0]), int(size[1]))
-	if job.has("follow"):
-		follower = load((get_script() as Script).resource_path.get_base_dir() + "/follow.gd").new(self, job.follow)
+	for what: String in ["follow", "why"]:
+		if job.has(what):
+			follower = load((get_script() as Script).resource_path.get_base_dir() + "/%s.gd" % what).new(self, job[what])
 	if mode == "test":
 		await _test()
 		return

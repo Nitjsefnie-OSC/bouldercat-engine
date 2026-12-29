@@ -54,10 +54,13 @@ Added for finding mistakes:
 - `check --fix` repairs what can only have been meant in one way: typing errors, files that were moved, and lines of Godot 3, Python, C# or
   JavaScript. It checks after each repair and takes back what didn't help: `docs/writing-games.md`.
 - `check` finds `foe.hrut(3)` also when the compiler can't know what `foe` is: `script_unknown_member`.
+- `why` answers what no error message tells: why a node can't be seen, clicked or heard, why its script doesn't run, and why two things
+  never touch. It asks the running game, and gives the repair: `docs/debugging.md`.
 - `debug --changes Player:health` tells which line changes a value and who called that, or which animation, tween or physics did it. With
   `"Player:health < 1"` for the moment at which that begins, and with `Enemy` for who removes a node: `docs/debugging.md`.
 - `debug --watch Player:velocity.y` shows how values go in time, as a small table.
 - `format` gives all scripts the style of the Godot guide, and they do exactly the same afterwards: `docs/writing-games.md`.
+- MCP: `sound`, `texture`, `model`, `rename`, `format` and `unused` through the tool `more`, and the documentation as resources.
 - `docs` understands a question: `docs how do I save a game` finds the page about saving, also in other words.
 - `check` warns for functions that look like one the engine calls and are not, such as `Update()` and `_phisics_process()`:
   `script_never_called`.

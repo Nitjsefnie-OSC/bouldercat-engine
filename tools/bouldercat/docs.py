@@ -73,6 +73,8 @@ node tree hierarchy
 undefined missing unknown null nil
 start begin first new beginner tutorial template
 continue resume stop
+invisible visible seen see appear unseen disappear
+collision collide overlap detect notice
 low weak old laptop slow
 resolution window size aspect
 """.strip().splitlines()]
@@ -88,6 +90,15 @@ def sections() -> list[dict[str, Any]]:
             if part.startswith("#"):
                 title, _, body = part.partition("\n")
                 found.append({"id": f"{name}#{re.sub(r'[^a-z0-9]+', '-', title.lstrip('# ').lower()).strip('-')}", "title": title.lstrip("# "), "text": as_called(body.strip())})
+    return found
+
+
+def pages() -> dict[str, str]:
+    """Every page of the documentation with its title, the first one to read first."""
+    found = {}
+    for path in [REPO / "AGENTS.md", *sorted((REPO / "docs").rglob("*.md"))]:
+        with path.open(encoding="utf-8") as text:
+            found[path.relative_to(REPO).as_posix()] = text.readline().strip("# \n")
     return found
 
 

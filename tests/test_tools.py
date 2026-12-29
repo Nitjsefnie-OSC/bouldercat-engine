@@ -138,6 +138,11 @@ class WithoutEngine(unittest.TestCase):
             "change the title icon of the window": "export.md#name-icon-and-version",
             "poison that hurts every second": "gameplay.md#values-effects-and-abilities",
             "seated villagers on benches": "gameplay.md#places-to-use-and-finding-a-good-one",
+            "why can't I see my sprite": "debugging.md#why-can-t-i-see-it",
+            "my sprite is not visible": "debugging.md#why-can-t-i-see-it",
+            "collision not detected": "debugging.md#why-can-t-i-see-it",
+            "area2d body_entered not firing": "debugging.md#why-can-t-i-see-it",
+            "which line changes my variable": "debugging.md#which-line-changes-it",
         }
         for question, wanted in questions.items():
             found = [s["id"].removeprefix("docs/") for s in run("docs", *question.split())["data"]["sections"]]
@@ -503,6 +508,36 @@ class WithoutEngine(unittest.TestCase):
             for value in ("--output=/tmp/x", "; ls", "$(ls)"):
                 answer = server.answer({"id": 1, "method": "tools/call", "params": {"name": "docs", "arguments": {"words": value}}})
                 self.assertEqual(answer["result"]["structuredContent"]["command"], "docs")
+            for command, arguments, code in (
+                ("sound", ["../a.wav", "--make", "jump"], "outside_root"), ("sound", ["a.wav", "--recipe", "/etc/passwd"], "outside_root"), ("model", ["a", "--make=house", "--use=roof=../../b.tres"], "outside_root"),
+                ("sound", ["a.wav", "--engine=/bin/sh"], "usage"), ("sound", ["a.wav", "--eng", "/bin/sh"], "usage"), ("rename", ["-x"], "usage"), ("export", [], "usage"),
+            ):
+                answer = server.answer({"id": 1, "method": "tools/call", "params": {"name": "more", "arguments": {"command": command, "arguments": arguments}}})
+                self.assertEqual(answer["result"]["structuredContent"]["problems"][0]["code"], code, (command, arguments))
+
+    def test_mcp_has_the_rest_of_the_commands_and_the_documentation(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            project = Path(folder) / "game"
+            project.mkdir()
+            (project / "project.godot").write_text("config_version=5\n", encoding="utf-8")
+            (project / "a.gd").write_text("extends Node\nfunc _ready():\n\tvar x=1\n", encoding="utf-8")
+            (project / "own.json").write_text('{"layers": [{"wave": "sine", "pitch": 440, "loud": [[0, 1], [0.2, 0]]}]}', encoding="utf-8")
+            server = Server(Path(folder), None)
+
+            def more(command: str, *arguments: str) -> dict:
+                return server.answer({"id": 1, "method": "tools/call", "params": {"name": "more", "arguments": {"project": "game", "command": command, "arguments": list(arguments)}}})["result"]["structuredContent"]
+
+            self.assertIn("jump", more("sound")["data"]["can_make"])
+            self.assertTrue(more("sound", "sounds/jump.wav", "--make", "jump", "--seed=2")["ok"])
+            self.assertTrue(more("sound", "sounds/own.wav", "--recipe", "own.json")["ok"])  # Seen from the project, not from where the server runs.
+            self.assertTrue((project / "sounds" / "jump.wav").is_file() and (project / "sounds" / "own.wav").is_file())
+            self.assertEqual(more("format")["data"]["changed"][0]["file"], "res://a.gd")
+        pages = server.answer({"id": 1, "method": "resources/list"})["result"]["resources"]
+        self.assertEqual((pages[0]["uri"], len(pages)), ("bouldercat://AGENTS.md", 1 + len(list((REPO / "docs").rglob("*.md")))))
+        read = server.answer({"id": 1, "method": "resources/read", "params": {"uri": "bouldercat://docs/mcp.md"}})["result"]["contents"][0]
+        self.assertEqual(read["text"], (REPO / "docs/mcp.md").read_text(encoding="utf-8"))
+        for wrong in ("bouldercat://README.md", "bouldercat://docs/../README.md", "file:///etc/passwd", ""):
+            self.assertIn("error", server.answer({"id": 1, "method": "resources/read", "params": {"uri": wrong}}), wrong)
 
     def test_a_signature_for_android(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
@@ -2507,6 +2542,177 @@ autoplay = &"blink"
         self.assertEqual(run("debug", path, "--watch", "Player:health", "--test", "test_hit")["data"]["table"][1:4], ["test_hit:", "0 | 10", "4 | 8"])
         found = Server(Path(path), None).answer({"id": 1, "method": "tools/call", "params": {"name": "debug", "arguments": {"changes": "Player:health"}}})["result"]["structuredContent"]
         self.assertEqual(found["data"]["changes"][0]["by"][0]["line"], 5)
+
+    # Name, type, parent, and then its properties as they are in a scene.
+    WHY_2D = """
+Main Node2D - script=ExtResource("1")
+Fine ColorRect . offset_left=10.0; offset_top=10.0; offset_right=110.0; offset_bottom=60.0; color=Color(1, 0, 0, 1)
+NoTexture Sprite2D . position=Vector2(300, 100)
+Far ColorRect . offset_left=5000.0; offset_right=5100.0; offset_bottom=60.0
+World Node2D . visible=false
+Hero CharacterBody2D World
+Skin ColorRect World/Hero offset_right=30.0; offset_bottom=30.0
+Bare CharacterBody2D .
+Shape CollisionShape2D Bare shape=SubResource("c")
+Ghost ColorRect . modulate=Color(1, 1, 1, 0); offset_right=30.0; offset_bottom=30.0
+Under ColorRect . offset_left=200.0; offset_top=100.0; offset_right=260.0; offset_bottom=160.0
+Cover ColorRect . offset_left=180.0; offset_top=80.0; offset_right=300.0; offset_bottom=200.0; color=Color(0, 0, 1, 1)
+Pale ColorRect . offset_left=400.0; offset_top=20.0; offset_right=460.0; offset_bottom=80.0; color=Color(0.3, 0.3, 0.3, 1)
+Gone ColorRect . offset_right=30.0; offset_bottom=30.0
+Player CharacterBody2D . position=Vector2(20, 300); script=ExtResource("2")
+Shape CollisionShape2D Player shape=SubResource("c")
+Coin Area2D . position=Vector2(100, 300); collision_mask=4
+Shape CollisionShape2D Coin shape=SubResource("r")
+Good Area2D . position=Vector2(100, 300)
+Shape CollisionShape2D Good shape=SubResource("r")
+Waits Area2D . position=Vector2(100, 300)
+Shape CollisionShape2D Waits shape=SubResource("r")
+Slow Area2D . position=Vector2(1100, 300)
+Shape CollisionShape2D Slow shape=SubResource("r")
+Bullet CharacterBody2D . position=Vector2(20, 200); script=ExtResource("3")
+Shape CollisionShape2D Bullet shape=SubResource("c")
+Wall Area2D . position=Vector2(200, 200)
+Shape CollisionShape2D Wall shape=SubResource("thin")
+Off Area2D .
+Shape CollisionShape2D Off shape=SubResource("c"); disabled=true
+Ball RigidBody2D . position=Vector2(600, 0)
+Shape CollisionShape2D Ball shape=SubResource("c")
+UI CanvasLayer .
+Lonely Button UI offset_left=20.0; offset_top=200.0; offset_right=120.0; offset_bottom=240.0
+Start Button UI offset_left=20.0; offset_top=300.0; offset_right=120.0; offset_bottom=340.0
+Fade ColorRect UI offset_right=640.0; offset_bottom=360.0; color=Color(0, 0, 0, 0.1)
+Works Button UI offset_left=20.0; offset_top=250.0; offset_right=120.0; offset_bottom=290.0
+Resting Node . process_mode=4
+Child Node Resting script=ExtResource("4")
+Silent AudioStreamPlayer .
+Quiet AudioStreamPlayer . stream=SubResource("w"); volume_db=-80.0; autoplay=true
+Never AudioStreamPlayer . stream=SubResource("w")
+There AudioStreamPlayer2D . stream=SubResource("w"); autoplay=true; position=Vector2(9000, 0)
+Plays AudioStreamPlayer . stream=SubResource("w"); autoplay=true
+"""
+    WHY_3D = """
+Main Node3D -
+Camera Camera3D . transform=AT(0, 0, 5); current=true; far=100.0
+Sun DirectionalLight3D .
+Box MeshInstance3D . mesh=SubResource("b")
+Behind MeshInstance3D . mesh=SubResource("b"); transform=AT(0, 0, -5)
+Back MeshInstance3D . mesh=SubResource("b"); transform=AT(0, 0, 20)
+Left MeshInstance3D . mesh=SubResource("b"); transform=AT(-60, 0, 0)
+TooFar MeshInstance3D . mesh=SubResource("b"); transform=AT(0, 0, -500)
+Empty MeshInstance3D .
+Shadow MeshInstance3D . mesh=SubResource("b"); cast_shadow=3
+Clear MeshInstance3D . mesh=SubResource("b"); transform=AT(-2, 1, 0); material_override=SubResource("m")
+Walker CharacterBody3D . transform=AT(0, -1, 0)
+Shape CollisionShape3D Walker shape=SubResource("s")
+Door Area3D . transform=AT(0, -1, 0.5); monitoring=false
+Shape CollisionShape3D Door shape=SubResource("s")
+Deep StaticBody3D . transform=AT(0, -1, 0.5)
+Holder Node3D Deep
+Shape CollisionShape3D Deep/Holder shape=SubResource("s")
+Stone StaticBody3D . transform=AT(0, -1, 0.5)
+Shape CollisionShape3D Stone shape=SubResource("s")
+Rock StaticBody3D . transform=AT(0, -1, 0.5)
+Shape CollisionShape3D Rock shape=SubResource("s")
+Flat Area2D .
+"""
+
+    @staticmethod
+    def scene(nodes: str, parts: str, connections: str = "") -> str:
+        text = "[gd_scene format=3]\n\n" + "".join(f'[ext_resource type="Script" path="res://{name}.gd" id="{i}"]\n' for i, name in enumerate(("main", "player", "bullet", "child"), 1)) + parts
+        for line in nodes.strip().splitlines():
+            name, kind, parent, *rest = line.split(" ", 3)
+            above = "" if parent == "-" else f' parent="{parent}"'
+            text += f'\n[node name="{name}" type="{kind}"{above}]\n' + "".join(part.strip().replace("=", " = ", 1) + "\n" for part in "".join(rest).split(";") if part)
+        return re.sub(r"\bAT\(", "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, ", text) + connections
+
+    def why_2d(self) -> str:
+        moves = "extends CharacterBody2D\n\n\nfunc _physics_process(_delta: float) -> void:\n\tvelocity = Vector2(%d, 0)\n\tmove_and_slide()\n"
+        parts = '\n[sub_resource type="CircleShape2D" id="c"]\n\n[sub_resource type="RectangleShape2D" id="r"]\nsize = Vector2(40, 40)\n\n[sub_resource type="RectangleShape2D" id="thin"]\nsize = Vector2(4, 40)\n\n[sub_resource type="AudioStreamWAV" id="w"]\ndata = PackedByteArray(%s)\n' % ", ".join(["10"] * 4000)
+        connections = "".join(f'\n[connection signal="{signal}" from="{node}" to="." method="_on_{method}"]' for signal, node, method in (("area_entered", "Waits", "other"), ("body_entered", "Good", "other"), ("body_entered", "Ball", "other"), ("pressed", "UI/Start", "start"), ("pressed", "UI/Works", "start"))) + "\n"
+        return self.write({
+            "main.gd": "extends Node2D\n\n\nfunc _ready() -> void:\n\tawait get_tree().create_timer(0.2).timeout\n\t$Gone.visible = false\n\n\nfunc _on_other(_other: Node) -> void:\n\tpass\n\n\nfunc _on_start() -> void:\n\tpass\n",
+            "player.gd": moves % 200, "bullet.gd": moves % 9000, "child.gd": "extends Node\n\n\nfunc _process(_delta: float) -> void:\n\tpass\n",
+            "main.tscn": self.scene(self.WHY_2D, parts, connections),
+        })
+
+    def because(self, path: str, asked: str, words: str, *more: str) -> dict:
+        """The one reason that why gives. Without words there is none."""
+        answer = run("why", path, *asked.split(), *more)
+        errors = [p["message"] for p in answer["problems"]]
+        self.assertEqual(len(errors), 1 if words else 0, (asked, errors))
+        if words:
+            self.assertIn(words, errors[0], asked)
+        return answer
+
+    @unittest.skipUnless(has_screen() or shutil.which("xvfb-run"), "no screen")
+    def test_why_it_cannot_be_seen(self) -> None:
+        path = self.why_2d()
+        for asked, words in (("NoTexture", "has no texture"), ("Far seen", "outside of the screen"), ("World/Hero", "Main/World is hidden"), ("Bare", "That draws nothing"), ("Ghost visible", "alpha of its modulate is 0"), ("Under", "is behind Main/Cover"), ("Pale", "almost the same color")):
+            self.because(path, asked, words)
+        self.assertGreater(self.because(path, "Fine", "")["data"]["part_of_screen"], 0.02)
+        self.assertIn('--changes "Main/Gone:visible"', self.because(path, "Gone", "is hidden")["next"][0])  # A script did it.
+        # What next says can be done as it is, and helps.
+        repair = self.because(path, "World/Hero", "Main/World is hidden")
+        self.assertEqual((repair["problems"][0]["file"], Path(path, "main.tscn").read_text(encoding="utf-8").splitlines()[repair["problems"][0]["line"] - 1]), ("res://main.tscn", '[node name="World" type="Node2D" parent="."]'))
+        self.assertTrue(run(*shlex.split(repair["next"][0].partition("./bouldercat ")[2]))["ok"])
+        self.because(path, "World/Hero", "")
+
+    @unittest.skipUnless(has_screen() or shutil.which("xvfb-run"), "no screen")
+    def test_why_it_cannot_be_seen_in_a_picture_in_the_picture(self) -> None:
+        nodes = """
+Main Node2D - script=ExtResource("1")
+Box SubViewportContainer . offset_right=100.0; offset_bottom=100.0
+In SubViewport Box size=Vector2i(100, 100)
+Red ColorRect Box/In offset_right=50.0; offset_bottom=50.0; color=Color(1, 0, 0, 1)
+Away ColorRect Box/In offset_left=300.0; offset_right=350.0; offset_bottom=50.0
+Lone SubViewport . size=Vector2i(100, 100)
+Blue ColorRect Lone offset_right=50.0; offset_bottom=50.0
+Filmed SubViewport . size=Vector2i(100, 100)
+Green ColorRect Filmed offset_right=100.0; offset_bottom=100.0; color=Color(0, 1, 0, 1)
+Shows Sprite2D . position=Vector2(300, 100)
+Named SubViewport . size=Vector2i(100, 100)
+Gray ColorRect Named offset_right=100.0; offset_bottom=100.0; color=Color(1, 1, 0, 1)
+Hidden Sprite2D . visible=false; texture=SubResource("t")
+"""
+        parts = '\n[sub_resource type="ViewportTexture" id="t"]\nviewport_path = NodePath("Named")\n'
+        scripts = {f"{name}.gd": "extends Node\n" for name in ("player", "bullet", "child")}
+        path = self.write({**scripts, "main.gd": "extends Node2D\n\n\nfunc _ready() -> void:\n\t$Shows.texture = $Filmed.get_texture()\n", "main.tscn": self.scene(nodes, parts)})
+        for asked, words in (("Red", ""), ("Green", ""), ("Away", "outside of the screen"), ("Blue", "nothing shows the picture of that SubViewport"), ("Gray", "Main/Hidden is hidden")):
+            answer = self.because(path, asked, words)
+            self.assertEqual(answer["data"].get("shown_by"), {"Red": "Main/Box", "Green": "Main/Shows", "Gray": "Main/Hidden"}.get(asked), asked)
+
+    @unittest.skipUnless(has_screen() or shutil.which("xvfb-run"), "no screen")
+    def test_why_it_cannot_be_seen_or_touched_in_3d(self) -> None:
+        parts = '\n[sub_resource type="BoxMesh" id="b"]\n\n[sub_resource type="BoxShape3D" id="s"]\n\n[sub_resource type="StandardMaterial3D" id="m"]\ntransparency = 1\nalbedo_color = Color(1, 1, 1, 0)\n'
+        empty = {f"{name}.gd": "extends Node\n" for name in ("main", "player", "bullet", "child")}
+        path = self.write({**empty, "main.tscn": self.scene(self.WHY_3D, parts)})
+        for asked, words in (("Box", ""), ("Behind", "is behind Main/Box"), ("Back", "behind the camera"), ("Left", "too far to the left"), ("TooFar", "505 m away"), ("Empty", "has no mesh"), ("Shadow", "only the shadow"), ("Clear", "alpha of its albedo_color")):
+            self.because(path, asked, words)
+        for asked, words in (("Walker touches Stone", ""), ("Walker touches Door", "monitoring is false"), ("Walker touches Deep", "not directly below"), ("Rock touches Stone", "Neither of them notices"), ("Walker touches Flat", "never touch"), ("Box touches Stone", "no shape for the physics")):
+            self.because(path, asked, words)
+
+    def test_why_two_things_never_touch(self) -> None:
+        path = self.why_2d()
+        answer = self.because(path, "Coin touches Player", "looks at layer 3 (collision_mask), and Main/Player is on layer 1")
+        self.assertEqual((answer["data"]["touches"], answer["data"]["shapes_met_in_frame"]), (False, 14))
+        self.assertTrue(run(*shlex.split(answer["next"][0].partition("./bouldercat ")[2]))["ok"])
+        self.because(path, "Coin touches Player", "nobody listens to its signal body_entered")
+        self.assertGreater(self.because(path, "Good touches Player", "")["data"]["noticed_in_frame"], 10)
+        for asked, words in (("Waits touches Player", "waits for area_entered, but Main/Player is a body"), ("Slow touches Player", "never came together. They were 850.0 pixels apart at the nearest"), ("Bullet touches Wall", "in one step, in frame 1"), ("Player touches Off", "Main/Off/Shape is disabled")):
+            self.because(path, asked, words)
+        self.assertEqual(run("why", path, "Ball", "touches", "Player")["problems"][0]["message"], "Main/Ball never gives its signal body_entered, because contact_monitor is false.")
+        answer = Server(Path(path), None).answer({"id": 1, "method": "tools/call", "params": {"name": "why", "arguments": {"node": "Slow", "question": "touches", "other": "Player", "steps": [{"frames": 340}]}}})
+        self.assertTrue(answer["result"]["structuredContent"]["data"]["touches"])
+
+    def test_why_it_does_nothing(self) -> None:
+        path = self.why_2d()
+        for asked, words in (
+            ("UI/Works clicked", ""), ("Lonely clicked", "Nobody listens to Main/UI/Lonely: its signal pressed"), ("Start clicked", "Main/UI/Fade lies on top of Main/UI/Start"), ("Child", "Main/Resting is switched off"), ("Bare runs", "has no script"), ("Player runs", ""),
+            ("Silent", "has no stream"), ("Quiet", "-80 dB"), ("Never", "never played"), ("There heard", "is only heard up to 2000"), ("Plays", ""), ("Fine heard", "no AudioStreamPlayer is below it"), ("Fnie", "never had a node 'Fnie'"),
+        ):
+            self.because(path, asked, words)
+        for words in (["Coin", "touches"], ["Coin", "smells"], ["Coin", "seen", "Player"], []):
+            self.assertEqual(codes(run("why", path, *words)), ["usage"], words)
 
     def test_debug_while_playing_and_testing(self) -> None:
         path = self.write(self.DEBUGGED)

@@ -199,6 +199,10 @@ def parser() -> Parser:
     p.add_argument("--steps", default="", help="play the game like this meanwhile: a JSON list as for play")
     p.add_argument("--test", default="", help="run the tests with this text in 'file:function' meanwhile, to see why one fails")
     p.add_argument("--seconds", type=above_zero, default=5.0, help="game time without --steps or --test (default 5)")
+    p = add("why", "Why something can't be seen, clicked or heard, why its script doesn't run, or why two things never touch.", True)
+    p.add_argument("words", nargs="*", metavar="node", help="a node, and then maybe seen, runs, clicked, heard, or: touches <other node>. Such as: Player touches Coin")
+    p.add_argument("--at", type=above_zero, default=1.0, metavar="SECONDS", help="look after so much game time (default 1)")
+    p.add_argument("--steps", default="", help="or play the game like this first: a JSON list as for play")
     p = add("fuzz", "Play the game at random to find mistakes, and keep the shortest way to each one as a test.", True)
     p.add_argument("--minutes", type=above_zero, default=5.0, help="of game time, which passes faster than a clock (default 5)")
     p.add_argument("--no-keep", action="store_true", help="put what is found in .bouldercat/found instead of tests")
@@ -222,11 +226,11 @@ def parser() -> Parser:
     p.add_argument("--output", default="", help="default: <project>/policy.json. Written after every generation")
     p.add_argument("--continue", dest="go_on", action="store_true", help="go on from what is in that file, with the same --axes, --observe, --hidden and --frames")
     p.add_argument("--limit", type=float, default=0.0, help="seconds after which it stops and keeps what it has (default: none)")
-    for name in ("run", "shot", "bench", "play", "debug", "fuzz", "train"):
+    for name in ("run", "shot", "bench", "play", "debug", "why", "fuzz", "train"):
         commands.choices[name].add_argument("--scene", default="", help="res:// path (default: the main scene)")
-    for name in ("run", "test", "shot", "bench", "play", "debug", "fuzz", "train"):
+    for name in ("run", "test", "shot", "bench", "play", "debug", "why", "fuzz", "train"):
         commands.choices[name].add_argument("--seed", type=int, default=1, help="seed of the random numbers (default 1)")
-    for name, size in (("shot", "1280x720"), ("bench", "1920x1080"), ("play", ""), ("debug", ""), ("fuzz", "")):
+    for name, size in (("shot", "1280x720"), ("bench", "1920x1080"), ("play", ""), ("debug", ""), ("why", ""), ("fuzz", "")):
         commands.choices[name].add_argument("--size", default="" if name == "shot" else size, help=f"of the window (default {size or 'the size in project.godot'})" + ("; several, such as 1280x720,390x844, are looked at one by one" if name == "shot" else ""))
     p = add("task", "Small jobs of making a game, with a score, to compare agents, models and people.")
     p.add_argument("action", nargs="?", default="list", choices=["list", "start", "score", "run", "results"])
@@ -394,6 +398,10 @@ def execute(a: argparse.Namespace, result: Result) -> None:
             project.bench(result, path, folder, rounds=a.rounds, compare=a.compare, output=a.output, baseline=a.baseline, tolerance=a.tolerance, most=a.most, seconds=a.seconds, warmup=a.warmup, scene=a.scene, size=a.size, renderer=a.renderer, window=not a.headless, adapt=a.adapt, counts=a.counts, profile=a.profile, seed=a.seed, timeout=a.timeout)
         elif a.command == "play":
             project.play(result, path, folder, steps(a.steps), window=a.window, size=a.size, scene=a.scene, seed=a.seed, renderer=a.renderer, image_width=a.image_width, shapes=a.shapes, touch=a.touch, timeout=a.timeout)
+        elif a.command == "why":
+            from .why import why
+
+            why(result, path, folder, a.words, at=a.at, steps=steps(a.steps), scene=a.scene, seed=a.seed, size=a.size, timeout=a.timeout)
         elif a.command == "debug":
             from .debug import debug
 

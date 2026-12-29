@@ -66,6 +66,8 @@ npx bouldercat connect my_game claude codex # writes the file that each of them 
   `agent_rules()` says what must hold in every frame.
 - **"Why is it null?" needs more than a log.** `debug --changes Player:health` finds the line that changes a value and who
   called it. `debug` also stops at any line, tells what every variable is there, and shows what each next line changes. [See it below](#why-does-this-enemy-never-die).
+- **Nothing happens, and there is no error.** `why my_game Coin touches Player` asks the running game and answers with the reason and the
+  repair: hidden, behind something, another collision layer, a signal that nobody listens to. [How](docs/debugging.md)
 - **You are not tied to anyone.** A plain command line, plain text files and open standards. No account, and nothing is sent
   anywhere.
 
@@ -122,6 +124,7 @@ Line 13 never lets the health drop below 1. The answer also has every variable a
 | `shot` | make pictures, in one size of the window or several; tell in words what is in them, find what changed since an earlier one, and find texts and buttons that are off screen, cut off, covered or hard to read |
 | `play` | control the game step by step, with keys, mouse, gamepad or fingers |
 | `debug` | which line changes a value, how a value goes in time, and at any line or script error: every variable, who called it, and what the next lines change |
+| `why` | why can't I see this node, click it or hear it, why does its script not run, or why do two things never touch. With the repair |
 | `fuzz` | play at random to find mistakes, and keep the shortest way to each one as a test |
 | `export` | make a finished game for Windows, Linux, macOS, Android or a web page, and try it |
 | `train` | let a small neural network learn to play |

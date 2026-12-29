@@ -56,6 +56,7 @@ About `debug`: `docs/debugging.md`.
 | `watch_unknown` | the game never had this node or property |
 | `never_changed` | with `--changes`: the value stayed as it was, or the condition never began to hold |
 | `change_not_found` | with `--changes`: the second run of the game went another way than the first |
+| `not_seen`, `never_touches`, `not_clickable`, `not_heard`, `not_running` | the answers of `why`: what keeps a node from being seen, touched, clicked, heard or run |
 
 ## Conversations
 

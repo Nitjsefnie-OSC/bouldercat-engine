@@ -110,6 +110,7 @@ def parser() -> Parser:
     p.add_argument("--seed", type=int, default=1, help="another number gives another one of the same kind")
     p.add_argument("--color", default="", help="the same in another color, such as '#c9b28a'")
     p.add_argument("--size", type=int, default=512, choices=(64, 128, 256, 512, 1024, 2048), help="points along a side (default 512)")
+    p.add_argument("--moves", action="store_true", help="for something that moves or is turned: the pictures stick to it, and not to the world")
     p.add_argument("--pixels", type=int, default=0, choices=(8, 16, 32, 64), help="instead, a tile for a 2D game with large points, so many wide")
     p.add_argument("--colors", type=int, default=8, choices=range(2, 33), metavar="2..32", help="with --pixels: how many colors (default 8)")
     p = add("move", "Move or rename a file or folder of a game, and repair every path that leads to it. Needs no engine.")
@@ -285,7 +286,7 @@ def execute(a: argparse.Namespace, result: Result) -> None:
     elif a.command == "texture":
         from .texture import texture
 
-        texture(result, project.locate(a.project), a.file, make=a.make, recipe=a.recipe, seed=a.seed, size=a.size, color=a.color, pixels=a.pixels, colors=a.colors, given=a.engine, timeout=a.timeout)
+        texture(result, project.locate(a.project), a.file, make=a.make, recipe=a.recipe, seed=a.seed, size=a.size, color=a.color, pixels=a.pixels, colors=a.colors, moves=a.moves, given=a.engine, timeout=a.timeout)
     elif a.command == "input":
         actions.actions(result, project.locate(a.project), a.action, given={"keys": words(a.keys), "mouse": words(a.mouse), "gamepad": words(a.gamepad)}, deadzone=a.deadzone, remove=a.remove)
     elif a.command == "api":

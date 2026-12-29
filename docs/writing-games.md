@@ -110,6 +110,7 @@ classes of the engine and the scripts of the project, and gives the line and oft
 | `scene_wrong_script` | the script extends a class that this node isn't |
 | `scene_parent_missing`, `scene_no_type` | a node in a place that doesn't exist, or without `type` or `instance` |
 | `scene_node_missing`, `scene_unknown_signal`, `scene_unknown_method` | a connection that leads nowhere |
+| `texture_flickers` | a warning: a picture in a 3D material has no smaller copies for far away. The hint says what to write in its `.import` file |
 | `scene_no_shape` | a warning: a `CollisionShape` without a shape, unless a script gives it one |
 | `scene_empty_node` | a warning: a sprite without a texture, a mesh node without a mesh, particles without a material, or a sound that starts by itself without a stream. Not when a script, an animation or another scene gives that property to any node |
 

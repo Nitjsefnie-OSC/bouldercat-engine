@@ -12,6 +12,10 @@ on without a seam, and the material that the engine needs to use them. Without t
 
 What comes out is yours: no license, no name to mention.
 
+![A small house with a garden, made of boxes, cylinders and balls with these materials](../site/img/materials.webp)
+
+![All 27 kinds next to each other](../site/img/materials-all.webp)
+
 The kinds are, for the ground: `grass`, `dirt`, `mud`, `sand`, `gravel`, `snow`, `ice`, `moss`, `leaves`, `lava`, `asphalt`; for
 buildings: `brick`, `stone_wall`, `cobblestone`, `tiles`, `marble`, `concrete`, `plaster`, `roof`; and `wood`, `planks`, `bark`,
 `metal`, `rust`, `plates`, `fabric`, `leather`.
@@ -22,21 +26,18 @@ eye each time, try another `--seed`.
 ## In 3D
 
 `textures/wall --make brick` gives `textures/wall.tres`, a material, and its pictures: the color, `_normal` with the bumps, `_surface`
-with the shadows in the gaps, how rough it is and what is metal, and for lava `_glow`. Give it to a mesh:
+with the shadows in the gaps, how rough it is and what is metal, and for lava `_glow`. Give it to a mesh,
+or in a script with `load()` to its `material_override`:
 
-```gdscript
-extends MeshInstance3D
-
-
-func _ready() -> void:
-	material_override = load("res://textures/wall.tres")
+```sh
+./bouldercat scene my_game main.tscn --edit '[{"node": "Wall", "set": {"material_override": "res://textures/wall.tres"}}]'
 ```
 
 - It has the size of the real thing: a brick is 22 cm wide, whatever the size of the wall. `meters` in the answer is how wide the
   picture is in the game. For larger bricks lower `uv1_scale` in the `.tres`.
 - It needs no UV map. It fits on a box, a sphere, `CSGShape3D` and a model of your own.
-- It lies still in the world, so walls next to each other fit. On something that moves the bricks would swim: set
-  `uv1_world_triplanar = false` in the `.tres` for that.
+- It lies still in the world, so walls next to each other fit. On something that moves the bricks would swim, and on a roof that
+  leans over they would be cut: pass `--moves` for those, and the pictures stick to the thing itself.
 - `--size 1024` is sharper close by, and takes four times as long and as much memory. 512 is enough for most.
 
 ## In 2D
@@ -56,13 +57,13 @@ Without `--pixels` the pictures work in 2D as well, as a smooth background: use 
 ## A material of your own
 
 `recipe` in the answer is what the material was made of. Change it and give it back, as text or as a file. This is a floor of green
-tiles with moss between them:
+tiles with moss between them. Write it to `floor.json`, and make it with `./bouldercat texture my_game textures/floor --recipe floor.json`:
 
-```sh
-./bouldercat texture my_game textures/floor --recipe '{"meters": 2, "layers": [
+```json
+{"meters": 2, "layers": [
   {"cells": 32, "colors": ["#2f3d14", "#5a6e20"], "rough": 1.0, "raise": 0.004},
   {"shape": "bricks", "cells": [8, 8], "shift": 0, "gap": 0.015, "round": 0.01, "colors": ["#2c5f52", "#4a8f7a"], "contrast": 0.2, "vary": 0.8, "raise": 0.008, "rough": 0.3},
-  {"cells": 16, "apart": true, "shade": 0.1, "raise": 0.001}]}'
+  {"cells": 16, "apart": true, "shade": 0.1, "raise": 0.001}]}
 ```
 
 `meters` is how wide the picture is, and all lengths are in meters. The first layer lies at the bottom, and each next one goes over it.

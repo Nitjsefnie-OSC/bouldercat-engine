@@ -18,6 +18,9 @@ First version, experimental.
 - Template `racing`: three laps around an island against five rivals, with slides that give a boost, from the afternoon into the
   night. Its track is a list of places: `docs/racing-games.md`.
 
+- `texture` makes materials for a game without the internet: 27 kinds such as brick, grass, planks and lava, in their real size and
+  without a seam, or as small tiles for a 2D game. A recipe of your own gives any other: `docs/materials.md`.
+- `check` warns when a picture in 3D flickers far away, because nobody opened it in the editor: `texture_flickers`.
 - `sound` makes sounds and music for a game without the internet: 33 kinds from a jump to rain, and eight moods of music that go
   round without a seam. And it tells in words how a sound sounds, for agents that can't hear: `docs/sound.md`.
 

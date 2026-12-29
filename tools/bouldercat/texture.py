@@ -41,7 +41,7 @@ class Wrong(ValueError):
     """The recipe can't be painted. The message says why."""
 
 
-def texture(result: Result, project: Path, file: str, *, make: str, recipe: str, seed: int, size: int, color: str, pixels: int, colors: int, given: str | None, timeout: float) -> None:
+def texture(result: Result, project: Path, file: str, *, make: str, recipe: str, seed: int, size: int, color: str, pixels: int, colors: int, moves: bool, given: str | None, timeout: float) -> None:
     if not make and not recipe:
         if file:
             raise Stop("usage", "What should the material be?", f"Pass --make with one of: {', '.join(materials.KINDS)}. Or write a --recipe.", 2)
@@ -62,7 +62,7 @@ def texture(result: Result, project: Path, file: str, *, make: str, recipe: str,
         check(made)
     except Wrong as e:
         raise Stop("bad_recipe", str(e), "'./bouldercat docs material recipe' shows what a recipe can have.", 2) from None
-    _paint(result, engine.find(given)["path"], project, target, made, seed, size, pixels, colors, timeout)
+    _paint(result, engine.find(given)["path"], project, target, made, seed, size, pixels, colors, moves, timeout)
     result.data = {"made": make or "recipe", **result.data}
     if len(text := json.dumps(made)) < 6000:
         result.data["recipe"] = text
@@ -172,11 +172,12 @@ def colored(recipe: dict[str, Any], color: str) -> dict[str, Any]:
         return tuple(sum(v) / len(ramp) for v in zip(*map(_rgb, ramp)))
 
     main = mean(max(reversed(ramps), key=len))
-    hue, _, much = colorsys.rgb_to_hls(*main)
+    hue = colorsys.rgb_to_hsv(*main)[0]
     wanted = _rgb(color)
     for ramp in ramps:
-        own, _, own_much = colorsys.rgb_to_hls(*mean(ramp))
-        if mean(ramp) != main and (own_much < 0.08 or much < 0.08 or min(abs(own - hue), 1 - abs(own - hue)) > 0.09):
+        own = colorsys.rgb_to_hsv(*mean(ramp))[0]
+        is_gray = min(max(rgb) - min(rgb) for rgb in (main, mean(ramp))) < 0.1
+        if mean(ramp) != main and (is_gray or min(abs(own - hue), 1 - abs(own - hue)) > 0.09):
             continue
         for i, old in enumerate(ramp):
             times = _light(_rgb(old)) / max(_light(main), 0.01)
@@ -224,7 +225,7 @@ def coarser(recipe: dict[str, Any], pixels: int) -> dict[str, Any]:
 # Files
 
 
-def _paint(result: Result, path: str, project: Path, target: Path, recipe: dict[str, Any], seed: int, size: int, pixels: int, colors: int, timeout: float) -> None:
+def _paint(result: Result, path: str, project: Path, target: Path, recipe: dict[str, Any], seed: int, size: int, pixels: int, colors: int, moves: bool, timeout: float) -> None:
     preview = projects.output_folder(project) / f"{target.name}.png"
     target.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryFolder() as place:
@@ -248,7 +249,7 @@ def _paint(result: Result, path: str, project: Path, target: Path, recipe: dict[
                     _import(file, name)
     if not pixels:
         material = target.with_suffix(".tres")
-        material.write_text(_material(project, files, recipe["meters"]), encoding="utf-8")
+        material.write_text(_material(project, files, recipe["meters"], moves), encoding="utf-8")
         result.data["material"] = _name(project, material)
     result.data.update({"pictures": [_name(project, file) for file in files.values()], "color": answer["color"], **({} if pixels else {"meters": recipe["meters"]}), "picture": str(preview)})
     result.next.append("Look at data.picture: it shows the picture next to itself, in light." if pixels else "Look at data.picture: it shows the material two by two times, in light.")
@@ -266,8 +267,8 @@ def _import(file: Path, name: str) -> None:
         place.write_text(f'[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[params]\n\ncompress/mode=2\ncompress/normal_map={int(name == "normal")}\nmipmaps/generate=true\n', encoding="utf-8")
 
 
-def _material(project: Path, files: dict[str, Path], meters: float) -> str:
-    """The pictures come from three sides and by their place in the world, so they fit on anything without a UV map."""
+def _material(project: Path, files: dict[str, Path], meters: float, moves: bool) -> str:
+    """The pictures come from three sides, so they fit on anything without a UV map: by the place in the world, or on the thing."""
     numbers = {name: number for number, name in enumerate(files, 1)}
     lines = [f'[gd_resource type="ORMMaterial3D" load_steps={len(files) + 1} format=3]', ""]
     lines += [f'[ext_resource type="Texture2D" path="{_name(project, file)}" id="{numbers[name]}"]' for name, file in files.items()]
@@ -275,4 +276,4 @@ def _material(project: Path, files: dict[str, Path], meters: float) -> str:
     if "glow" in files:
         lines += ["emission_enabled = true", "emission_energy_multiplier = 2.0", f'emission_texture = ExtResource("{numbers["glow"]}")']
     scale = f"{1 / meters:.6g}"
-    return "\n".join([*lines, f"uv1_scale = Vector3({scale}, {scale}, {scale})", "uv1_triplanar = true", "uv1_triplanar_sharpness = 8.0", "uv1_world_triplanar = true", ""])
+    return "\n".join([*lines, f"uv1_scale = Vector3({scale}, {scale}, {scale})", "uv1_triplanar = true", "uv1_triplanar_sharpness = 8.0", f"uv1_world_triplanar = {str(not moves).lower()}", ""])

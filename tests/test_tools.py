@@ -3,6 +3,7 @@
 They use whatever engine `./bouldercat doctor` finds and are skipped when there is none.
 """
 
+import copy
 import hashlib
 import io
 import json
@@ -25,7 +26,7 @@ from xml.etree import ElementTree
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "tools"))
-from bouldercat import actions, android, api, browser, effects, engine, export, hearing, hints, music, tasks  # noqa: E402
+from bouldercat import actions, android, api, browser, effects, engine, export, hearing, hints, materials, music, tasks, texture  # noqa: E402
 from bouldercat.cli import call, parser  # noqa: E402
 from bouldercat.env import Env  # noqa: E402
 from bouldercat.mcp import Server  # noqa: E402
@@ -386,6 +387,24 @@ class WithoutEngine(unittest.TestCase):
             with self.assertRaises(Stop) as caught:
                 connected(text)
             self.assertEqual(caught.exception.code, "no_phone")
+
+    def test_recipes_of_materials(self) -> None:
+        for kind, (_, recipe) in materials.KINDS.items():
+            texture.check(recipe)
+            for pixels in (8, 16, 32, 64):
+                small = texture.coarser(copy.deepcopy(recipe), pixels)
+                texture.check(small)
+                for layer in small["layers"]:
+                    if layer.get("shape") == "bricks" and layer.get("shift") == 0.5:
+                        self.assertEqual(layer["cells"][1] % 2, 0, (kind, pixels))
+        wall = texture.colored(copy.deepcopy(materials.KINDS["brick"][1]), "#3050c0")
+        self.assertEqual(wall["layers"][0], materials.KINDS["brick"][1]["layers"][0])  # The mortar.
+        self.assertTrue(all(int(color[5:], 16) > int(color[1:3], 16) for color in wall["layers"][1]["colors"]))
+        for recipe, word in (({"layers": []}, "meters"), ({"meters": 1, "layers": []}, "layers"), ({"meters": 1, "layers": [{"shape": "brik"}]}, "bricks"), ({"meters": 1, "layers": [{"color": "#ffffff"}]}, "colors"), ({"meters": 1, "layers": [{"colors": ["red"]}]}, "#8a4b32"),
+                             ({"meters": 1, "layers": [{"shape": "spots", "width": 3}]}, "half"), ({"meters": 1, "layers": [{"where": {"from": 1}}]}, "rim"), ({"meters": 1, "layers": [{"cells": 0}]}, "256"), ({"meters": 1, "layers": [{"raise": float("nan")}]}, "number"), ({"meters": 1, "seed": 2, "layers": [{}]}, "seed")):
+            with self.assertRaises(texture.Wrong) as caught:
+                texture.check(recipe)
+            self.assertIn(word, str(caught.exception))
 
     def test_making_sounds(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
@@ -1227,6 +1246,68 @@ print(json.dumps({{'type': 'result', 'usage': {{'input_tokens': 10 * number, 'ca
             self.assertIn("(APK Signature Scheme v2): true", done.stdout, done.stderr)
         self.assertEqual(codes(run("export", str(path), "--platform", "android", "--key", str(path / "my.pem"))), ["usage"])
         self.assertEqual(codes(run("export", str(path), "--platform", "web", "--install")), ["usage"])
+
+    def test_materials(self) -> None:
+        path = Path(self.new("3d"))
+
+        def make(name: str, *more: str) -> dict:
+            return run("texture", str(path), f"textures/{name}", *more)
+
+        with ThreadPoolExecutor(3) as together:
+            made = dict(zip(materials.KINDS, together.map(lambda kind: make(kind, "--make", kind, "--size", "64"), materials.KINDS)))
+        for kind, answer in made.items():
+            self.assertEqual((answer["problems"], answer["data"]["material"]), ([], f"res://textures/{kind}.tres"), answer)
+            self.assertEqual((path / "textures" / f"{kind}_glow.png").is_file(), kind == "lava")
+        first = (path / "textures" / "brick.png").read_bytes()
+        make("again", "--recipe", made["brick"]["data"]["recipe"], "--size", "64")
+        self.assertEqual((path / "textures" / "again.png").read_bytes(), first)
+        make("other", "--make", "brick", "--size", "64", "--seed", "2")
+        self.assertNotEqual((path / "textures" / "other.png").read_bytes(), first)
+        blue = make("blue", "--make", "brick", "--size", "64", "--color", "#3050c0")["data"]["color"]
+        self.assertGreater(int(blue[5:], 16), int(blue[1:3], 16) * 1.5, blue)
+        tile = make("tile", "--make", "dirt", "--pixels", "16", "--colors", "5")
+        self.assertEqual((tile["data"]["pictures"], "material" in tile["data"]), (["res://textures/tile.png"], False))
+        (path / "textures" / "own.png").write_bytes(first)
+        (path / "own.tres").write_text('[gd_resource type="StandardMaterial3D" load_steps=2 format=3]\n\n[ext_resource type="Texture2D" path="res://textures/own.png" id="1"]\n\n[resource]\nalbedo_texture = ExtResource("1")\n', encoding="utf-8")
+        answer = run("check", str(path))
+        self.assertEqual([(p["code"], p["file"], p["line"], p["severity"]) for p in answer["problems"]], [("texture_flickers", "res://own.tres", 6, "warning")])
+        (path / "tests" / "test_textures.gd").write_text("""extends RefCounted
+
+
+func test_no_seam(t) -> void:
+	for file in DirAccess.get_files_at("res://textures"):
+		if not file.ends_with(".png"):
+			continue
+		var image := Image.load_from_file(ProjectSettings.globalize_path("res://textures/" + file))
+		var last := image.get_width() - 1
+		var most := 0.0
+		for x in last:
+			most = maxf(most, maxf(step(image, x, x + 1, false), step(image, x, x + 1, true)))
+		t.ok(step(image, last, 0, false) <= most * 1.2 + 0.01 and step(image, last, 0, true) <= most * 1.2 + 0.01, file)
+
+
+## How much two columns or rows differ.
+func step(image: Image, a: int, b: int, is_row: bool) -> float:
+	var sum := 0.0
+	for k in image.get_width():
+		var one := image.get_pixel(k, a) if is_row else image.get_pixel(a, k)
+		var two := image.get_pixel(k, b) if is_row else image.get_pixel(b, k)
+		sum += absf(one.r - two.r) + absf(one.g - two.g) + absf(one.b - two.b)
+	return sum / image.get_width()
+
+
+func test_as_the_engine_reads_them(t) -> void:
+	var material: ORMMaterial3D = load("res://textures/lava.tres")
+	t.ok(material.emission_enabled and material.emission_texture and material.normal_texture.get_image().has_mipmaps())
+	var colors := {}
+	var tile := Image.load_from_file(ProjectSettings.globalize_path("res://textures/tile.png"))
+	for y in tile.get_height():
+		for x in tile.get_width():
+			colors[tile.get_pixel(x, y)] = true
+	t.eq([tile.get_size(), colors.size()], [Vector2i(16, 16), 5])
+""", encoding="utf-8")
+        answer = run("test", str(path), "--filter", "test_textures")
+        self.assertEqual((answer["data"]["passed"], answer["problems"]), (2, []))
 
     def test_sounds_of_a_game(self) -> None:
         path = Path(self.new("2d"))

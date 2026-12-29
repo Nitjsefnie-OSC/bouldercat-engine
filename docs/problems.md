@@ -120,7 +120,8 @@ About a file of `BcTalk`: `docs/gameplay.md`.
 | Code | What it means, and what to do |
 |---|---|
 | `sound_silent`, `sound_late`, `sound_clipped`, `sound_cut_off`, `sound_seam`, `sound_loud` | warnings of `sound` about a file: `docs/sound.md` |
-| `sound_unknown`, `bad_recipe` | there is no such kind or mood, or the recipe has a mistake. The message names it |
+| `sound_unknown`, `texture_unknown`, `bad_recipe` | there is no such kind or mood, or the recipe has a mistake. The message names it |
+| `texture_failed` | the pictures of a material weren't painted. The message has the words of the engine |
 | `sound_not_found`, `sound_not_read` | the file isn't there, or the engine can't play it |
 
 ## Measuring and learning

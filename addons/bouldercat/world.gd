@@ -201,7 +201,8 @@ func _cells_within(distance: float) -> Array[Vector2i]:
 
 func _finish_some(wait: bool) -> void:
 	var order := _started.keys()
-	order.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return distance_to(a) < distance_to(b))
+	if not wait: # Otherwise all of them come now.
+		order.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return distance_to(a) < distance_to(b))
 	var one_more := true
 	for cell: Vector2i in order:
 		var must := wait or distance_to(cell) < wait_distance

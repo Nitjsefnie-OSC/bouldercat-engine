@@ -43,6 +43,7 @@ var _heights := PackedFloat32Array()
 var _leans := PackedFloat32Array() # Meters down for each meter to the right.
 var _bends := PackedFloat32Array() # 1 / radius. Above 0: to the right.
 var _near: Dictionary[Vector2i, PackedInt32Array] = {}
+var _least: Dictionary[Vector2i, float] = {} # How far each of those squares is from the line. Saves most of the work.
 var _gap := STEP
 var _closed := false
 var _half := 4.0
@@ -140,7 +141,9 @@ func bend_at(along: float) -> float:
 func covers(x: float, z: float, extra := 0.0) -> bool:
 	_work_out()
 	var point := Vector2(x, z)
-	for i: int in _near.get(_cell(point), PackedInt32Array()):
+	if _least.get(_cell(point), INF) > _half + extra:
+		return false
+	for i in _near[_cell(point)]:
 		if point.distance_squared_to(_flat[i]) < pow(_half + extra + STEP * COARSE, 2.0) and _refine(point, i).z <= _half + extra:
 			return true
 	return false
@@ -171,51 +174,55 @@ func strip(from: float, to: float, left: Vector2, right: Vector2) -> ArrayMesh:
 ## The height of the ground at a place, when it would be `natural` without this road. BcTerrain calls it on several threads.
 ## wider is for ground that is drawn coarsely: it is flat over a wider strip.
 func ground_at(x: float, z: float, natural: float, wider := 0.0) -> float:
-	var point := Vector2(x, z)
-	var near: PackedInt32Array = _near.get(_cell(point), PackedInt32Array())
-	if near.is_empty():
+	var cell := Vector2i(floori(x / CELL), floori(z / CELL))
+	var even := _even + wider
+	if _least.get(cell, INF) >= even + blend:
 		return natural
-	# The nearest point of each stretch of road that comes near, for a hill with hairpins has several.
-	var minima: Array[Vector2i] = [] # Index, and the distance in millimeters.
+	var point := Vector2(x, z)
+	var near := _near[cell]
+	# The nearest point of the line. A hill with hairpins has several stretches of road that come near.
+	var limit := pow(even + blend + STEP * COARSE, 2.0)
+	var best := -1
+	var others := PackedInt32Array()
 	var last := near.size() - 1
 	var before := INF
 	var here := point.distance_squared_to(_flat[near[0]])
 	for i in near.size():
 		var after := point.distance_squared_to(_flat[near[i + 1]]) if i < last else INF
-		if here <= before and here < after:
+		if here <= before and here < after and here < limit:
 			var found := near[i]
-			if minima.is_empty() or _apart(minima[-1].x, found) > COARSE * 3 and _apart(minima[0].x, found) > COARSE * 3:
-				minima.append(Vector2i(found, int(here * 1000.0)))
-			elif here * 1000.0 < minima[-1].y:
-				minima[-1] = Vector2i(found, int(here * 1000.0))
+			if best < 0:
+				best = found
+			elif _apart(best, found) > COARSE * 3 and (others.is_empty() or _apart(others[-1], found) > COARSE * 3):
+				others.append(found)
+			elif _apart(best, found) <= COARSE * 3 and here < point.distance_squared_to(_flat[best]):
+				best = found
 		before = here
 		here = after
-	var even := _even + wider
+	if best < 0:
+		return natural
+	var found := _refine(point, best)
+	if others.is_empty():
+		if found.z >= even + blend:
+			return natural
+		var y := _height_of(found)
+		return y if found.z <= even else lerpf(natural, y, 1.0 - smoothstep(even, even + blend, found.z))
+	# Each stretch counts for as much as the others leave.
+	others.append(best)
 	var free := 1.0 # What is left for the natural ground.
 	var heights := PackedFloat32Array()
 	var weights := PackedFloat32Array()
 	var closest := INF
 	var height := natural
-	for one in minima:
-		var found := _refine(point, one.x)
-		if found.z >= even + blend:
-			continue
-		var i := int(found.x)
-		var next := (i + 1) % _flat.size()
-		var y := lerpf(_heights[i], _heights[next], found.y) - lerpf(_leans[i], _leans[next], found.y) * clampf(found.w, -_even, _even)
-		if depth > 0.0:
-			y -= depth * maxf(0.0, 1.0 - pow(found.z / _half, 2.0))
+	for i in others:
+		found = _refine(point, i)
 		var weight := 1.0 - smoothstep(even, even + blend, found.z)
-		if found.z < closest:
-			closest = found.z
-			height = y
-		heights.append(y)
+		heights.append(_height_of(found))
 		weights.append(weight)
 		free *= 1.0 - weight
-	if heights.is_empty():
-		return natural
-	if heights.size() == 1:
-		return lerpf(natural, height, weights[0])
+		if found.z < closest:
+			closest = found.z
+			height = heights[-1]
 	var total := free
 	var sum := natural * free
 	for i in heights.size():
@@ -228,17 +235,28 @@ func ground_at(x: float, z: float, natural: float, wider := 0.0) -> float:
 	return sum / total if total > 0.0001 else height
 
 
+# The height next to the point of the line that _refine() found, or of the bed of a river.
+func _height_of(found: Vector4) -> float:
+	var i := int(found.x)
+	var next := (i + 1) % _flat.size()
+	var y := lerpf(_heights[i], _heights[next], found.y) - lerpf(_leans[i], _leans[next], found.y) * clampf(found.w, -_even, _even)
+	return y if depth <= 0.0 else y - depth * maxf(0.0, 1.0 - pow(found.z / _half, 2.0))
+
+
 ## The height of ground that is drawn: a bit below the road where it is near, so that it never comes through.
 func below(x: float, z: float, height: float, wider: float, lower: float) -> float:
+	var cell := Vector2i(floori(x / CELL), floori(z / CELL))
+	if depth > 0.0 or _least.get(cell, INF) >= _half + wider + shoulder + 1.0:
+		return height
 	var point := Vector2(x, z)
 	var best := -1
 	var least := pow(_half + wider + shoulder + 1.0 + STEP * COARSE, 2.0)
-	for i: int in _near.get(_cell(point), PackedInt32Array()):
+	for i in _near[cell]:
 		var distance := point.distance_squared_to(_flat[i])
 		if distance < least:
 			least = distance
 			best = i
-	if best < 0 or depth > 0.0:
+	if best < 0:
 		return height
 	var found := _refine(point, best)
 	var near := 1.0 - smoothstep(_half + wider, _half + wider + shoulder + 1.0, found.z)
@@ -255,6 +273,7 @@ func work_out(rank := 0) -> void:
 	_ready_for = rank
 	_shown = false
 	_near.clear()
+	_least.clear()
 	_closed = curve != null and curve.closed
 	_half = width / 2.0
 	_even = _half + maxf(shoulder, terrain.step() * 1.5 if terrain else 0.0)
@@ -293,10 +312,14 @@ func work_out(rank := 0) -> void:
 		for z in range(from.y, to.y + 1):
 			for x in range(from.x, to.x + 1):
 				var corner := Vector2(x, z) * CELL
-				if _flat[i].distance_to(_flat[i].clamp(corner, corner + Vector2.ONE * CELL)) <= reach:
-					if not _near.has(Vector2i(x, z)):
-						_near[Vector2i(x, z)] = PackedInt32Array()
-					_near[Vector2i(x, z)].append(i)
+				var distance := _flat[i].distance_to(_flat[i].clamp(corner, corner + Vector2.ONE * CELL))
+				if distance <= reach:
+					var cell := Vector2i(x, z)
+					if not _near.has(cell):
+						_near[cell] = PackedInt32Array()
+						_least[cell] = INF
+					_near[cell].append(i)
+					_least[cell] = minf(_least[cell], distance - STEP * COARSE / 2.0) # The line goes on between two points.
 
 
 ## Everything has to be worked out again, because the ground or the line changed.
@@ -408,7 +431,7 @@ func _way(i: int) -> Vector2:
 func _refine(point: Vector2, i: int) -> Vector4:
 	var best := i
 	var least := INF
-	for k in range(-COARSE, COARSE + 1):
+	for k in range(1 - COARSE, COARSE):
 		var other := _step(i, k)
 		var distance := point.distance_squared_to(_flat[other])
 		if distance < least:

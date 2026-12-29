@@ -1,0 +1,158 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://main.gd" id="1"]
+[ext_resource type="Script" path="res://track.gd" id="2"]
+[ext_resource type="Script" path="res://view.gd" id="3"]
+[ext_resource type="Script" path="res://skids.gd" id="4"]
+[ext_resource type="Script" path="res://sounds.gd" id="5"]
+[ext_resource type="Script" path="res://hud.gd" id="6"]
+[ext_resource type="Script" path="res://addons/bouldercat/sky.gd" id="7"]
+[ext_resource type="Script" path="res://addons/bouldercat/water.gd" id="8"]
+
+[sub_resource type="Gradient" id="glass"]
+offsets = PackedFloat32Array(0, 0.92, 1)
+colors = PackedColorArray(1, 1, 1, 0.16, 1, 1, 1, 0.22, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="round"]
+gradient = SubResource("glass")
+width = 130
+height = 130
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Sky" type="Node3D" parent="."]
+script = ExtResource("7")
+hour = 16.9
+latitude = 45.0
+shadow_distance = 170.0
+night_light = 1.6
+dry_under_roofs = false
+
+[node name="Track" type="Node3D" parent="."]
+script = ExtResource("2")
+
+[node name="Sea" type="Node3D" parent="."]
+script = ExtResource("8")
+wave_height = 0.5
+wave_length = 14.0
+
+[node name="Skids" type="MultiMeshInstance3D" parent="."]
+script = ExtResource("4")
+
+[node name="View" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 20, 0)
+near = 0.15
+far = 3500.0
+current = true
+script = ExtResource("3")
+
+[node name="Sounds" type="Node" parent="."]
+script = ExtResource("5")
+
+[node name="Hud" type="CanvasLayer" parent="."]
+
+[node name="Dials" type="Control" parent="Hud"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("6")
+
+[node name="Place" type="Label" parent="Hud"]
+offset_left = 24.0
+offset_top = 10.0
+offset_right = 200.0
+offset_bottom = 90.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.5)
+theme_override_constants/outline_size = 10
+theme_override_font_sizes/font_size = 56
+text = "6/6"
+
+[node name="Clock" type="Label" parent="Hud"]
+offset_left = 26.0
+offset_top = 86.0
+offset_right = 320.0
+offset_bottom = 116.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.5)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 20
+text = "Lap 1/3"
+
+[node name="Message" type="Label" parent="Hud"]
+anchors_preset = 14
+anchor_top = 0.3
+anchor_right = 1.0
+anchor_bottom = 0.3
+offset_top = -90.0
+offset_bottom = 90.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.55)
+theme_override_constants/outline_size = 12
+theme_override_font_sizes/font_size = 52
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Left" type="Control" parent="Hud"]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Right" type="Control" parent="Hud"]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Back" type="TouchScreenButton" parent="Hud/Left"]
+position = Vector2(24, -160)
+texture_normal = SubResource("round")
+passby_press = true
+action = "steer_left"
+
+[node name="Sign" type="Polygon2D" parent="Hud/Left/Back"]
+color = Color(1, 1, 1, 0.8)
+polygon = PackedVector2Array(80, 42, 44, 65, 80, 88)
+
+[node name="On" type="TouchScreenButton" parent="Hud/Left"]
+position = Vector2(170, -160)
+texture_normal = SubResource("round")
+passby_press = true
+action = "steer_right"
+
+[node name="Sign" type="Polygon2D" parent="Hud/Left/On"]
+color = Color(1, 1, 1, 0.8)
+polygon = PackedVector2Array(50, 42, 86, 65, 50, 88)
+
+[node name="Drift" type="TouchScreenButton" parent="Hud/Right"]
+position = Vector2(-160, -190)
+texture_normal = SubResource("round")
+passby_press = true
+action = "drift"
+
+[node name="Sign" type="Label" parent="Hud/Right/Drift"]
+offset_right = 130.0
+offset_bottom = 130.0
+theme_override_font_sizes/font_size = 24
+text = "Drift"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Brake" type="TouchScreenButton" parent="Hud/Right"]
+position = Vector2(-310, -150)
+texture_normal = SubResource("round")
+passby_press = true
+action = "brake"
+
+[node name="Sign" type="Label" parent="Hud/Right/Brake"]
+offset_right = 130.0
+offset_bottom = 130.0
+theme_override_font_sizes/font_size = 24
+text = "Brake"
+horizontal_alignment = 1
+vertical_alignment = 1

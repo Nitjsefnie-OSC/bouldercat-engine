@@ -236,11 +236,14 @@ func _find(into: Cell, cell: Vector2i, taken: PackedInt32Array) -> void:
 		var up := Vector3.UP
 		if terrain:
 			place.y = terrain.height_at(place.x, place.z)
+		if place.y < lowest or place.y > highest: # The cheapest question first.
+			continue
+		if terrain:
+			if not terrain.is_ground(place.x, place.z): # A road, or the mouth of a cave.
+				continue
 			up = terrain.normal_at(place.x, place.z)
-		if place.y < lowest or place.y > highest or up.y < cos(deg_to_rad(steepest)):
-			continue
-		if terrain and not terrain.is_ground(place.x, place.z): # The mouth of a cave.
-			continue
+			if up.y < cos(deg_to_rad(steepest)):
+				continue
 		if only.is_valid() and not only.call(place, up):
 			continue
 		var stand := Basis(Vector3.UP, turn)

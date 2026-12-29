@@ -23,7 +23,7 @@ signal caves_changed(place: Vector3, radius: float)
 @export_range(8.0, 1024.0) var tile_size := 64.0
 ## Squares along one side of every piece, whatever its size. More is finer, and more work.
 @export_range(4, 128) var quads := 32
-## There is something to stand on this far around everything it follows. Keep it below tile_size.
+## There is something to stand on this far around everything it follows. Keep it below tile_size. 0: nothing to stand on.
 @export var collision_distance := 48.0
 ## Colors for flat ground from low to high, and for steep ground. Only used without a material of your own.
 @export var low_color := Color(0.3, 0.42, 0.18)
@@ -48,6 +48,7 @@ var _solid: Dictionary[Vector2i, StaticBody3D] = {}
 var _coming: Dictionary[Vector2i, Piece] = {}
 var _places: Array[Vector3] = []
 var _seen: Array[Vector3] = []
+var _high := PackedFloat32Array() # How far each of the places is above the ground, without the first tile_size meters.
 var _always_wait := false
 var _caves: Array[BcCaves] = []
 var _roads: Array[BcRoad] = []
@@ -281,10 +282,15 @@ func _choose() -> void:
 	_wanted.clear()
 	var top := maxi(0, ceili(log(view_distance / tile_size) / log(2.0)))
 	var width := tile_size * (1 << top)
+	_high.clear()
+	for place in _places:
+		_high.append(maxf(absf(place.y - height_at(place.x, place.z)) - tile_size, 0.0))
+	var done := {}
 	for place in _places:
 		for z in range(floori((place.z - view_distance) / width), floori((place.z + view_distance) / width) + 1):
 			for x in range(floori((place.x - view_distance) / width), floori((place.x + view_distance) / width) + 1):
-				if not _wanted.has(Vector3i(x, z, top)):
+				if not done.has(Vector2i(x, z)):
+					done[Vector2i(x, z)] = true
 					_cut(Vector3i(x, z, top))
 	for key: Vector3i in _waiting.keys():
 		if not _wanted.has(key) and WorkerThreadPool.is_task_completed(_waiting[key].task):
@@ -299,11 +305,11 @@ func _choose() -> void:
 func _cut(key: Vector3i) -> void:
 	var width := tile_size * (1 << key.z)
 	var nearest := INF
-	for place in _places:
+	for i in _places.size():
+		var place := _places[i]
 		var x := maxf(maxf(key.x * width - place.x, place.x - (key.x + 1) * width), 0.0)
 		var z := maxf(maxf(key.y * width - place.z, place.z - (key.y + 1) * width), 0.0)
-		var y := maxf(absf(place.y - height_at(place.x, place.z)) - tile_size, 0.0)
-		nearest = minf(nearest, Vector3(x, y, z).length())
+		nearest = minf(nearest, Vector3(x, _high[i], z).length())
 	if nearest > view_distance:
 		return
 	# Where caves leave a gap the ground is always fine, because the gap follows the smallest squares.
@@ -381,7 +387,7 @@ func _make_solid() -> void:
 			WorkerThreadPool.wait_for_task_completion(_coming[tile].task)
 			_coming.erase(tile)
 	var reach := collision_distance + tile_size
-	for place in _places:
+	for place in _places if collision_distance > 0.0 else []:
 		for z in range(floori((place.z - reach) / tile_size), floori((place.z + reach) / tile_size) + 1):
 			for x in range(floori((place.x - reach) / tile_size), floori((place.x + reach) / tile_size) + 1):
 				var tile := Vector2i(x, z)

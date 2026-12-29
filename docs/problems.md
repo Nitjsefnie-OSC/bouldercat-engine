@@ -118,4 +118,6 @@ About a file of `BcTalk`: `docs/gameplay.md`.
 | `no_adapt` | `bench --adapt` needs `adapt.gd` in the game: `docs/every-computer.md` |
 | `no_agent`, `state_unknown`, `state_not_numbers` | `train` and `Env` need `agent_state()` with numbers: `docs/neural-networks.md` |
 | `game_ended`, `worker_stopped` | a game stopped while learning. `run` shows why; when memory is short, use fewer `--workers` |
-| `goal_not_reached` | learning ended below `--goal` |
+| `goal_not_reached` | learning ended below `--goal`. `--continue` goes on |
+| `nothing_learned` | learning was stopped before its first generation was done: more time, or a smaller `--population` |
+| `nothing_to_continue`, `policy_differs` | `--continue` needs a file that `train` wrote, with the same `--axes`, `--observe`, `--hidden` and `--frames` |

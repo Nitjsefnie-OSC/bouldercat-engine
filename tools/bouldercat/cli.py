@@ -159,7 +159,9 @@ def parser() -> Parser:
     p.add_argument("--frames", type=count, default=1, help="frames of 1/60 s per decision (default 1)")
     p.add_argument("--max-steps", type=count, default=1000, help="decisions in one attempt (default 1000)")
     p.add_argument("--workers", type=int, default=0, help="games next to each other (default: one per processor thread that may be used)")
-    p.add_argument("--output", default="", help="default: <project>/policy.json")
+    p.add_argument("--output", default="", help="default: <project>/policy.json. Written after every generation")
+    p.add_argument("--continue", dest="go_on", action="store_true", help="go on from what is in that file, with the same --axes, --observe, --hidden and --frames")
+    p.add_argument("--limit", type=float, default=0.0, help="seconds after which it stops and keeps what it has (default: none)")
     for name in ("run", "shot", "bench", "play", "debug", "fuzz", "train"):
         commands.choices[name].add_argument("--scene", default="", help="res:// path (default: the main scene)")
     for name in ("run", "test", "shot", "bench", "play", "debug", "fuzz", "train"):
@@ -303,7 +305,7 @@ def execute(a: argparse.Namespace, result: Result) -> None:
         elif a.command == "train":
             from .train import train
 
-            train(result, path, str(folder), axes=words(a.axes), observe=words(a.observe), hidden=[int(n) for n in numbers(a.hidden, ordered=False)], population=max(5, a.population), generations=max(1, a.generations), episodes=max(1, a.episodes), goal=a.goal, frames=a.frames, max_steps=a.max_steps, workers=a.workers, seed=a.seed, scene=a.scene, output=a.output, timeout=a.timeout)
+            train(result, path, str(folder), axes=words(a.axes), observe=words(a.observe), hidden=[int(n) for n in numbers(a.hidden, ordered=False)], population=max(5, a.population), generations=max(1, a.generations), episodes=max(1, a.episodes), goal=a.goal, frames=a.frames, max_steps=a.max_steps, workers=a.workers, seed=a.seed, scene=a.scene, output=a.output, timeout=a.timeout, go_on=a.go_on, limit=a.limit)
 
 
 def words(text: str) -> list[str]:

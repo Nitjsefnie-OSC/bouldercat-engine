@@ -2125,6 +2125,25 @@ func _process(_delta: float) -> void:
         self.assertIn("played by policy.json", texts[0]["text"])
         self.assertTrue(run("test", path)["ok"])
 
+    def test_training_that_goes_on(self) -> None:
+        path = self.new("balance")
+        policy = Path(path, "policy.json")
+        options = ["train", path, "--axes", "move_left:move_right", "--observe", "x,speed,angle,spin", "--population", "6", "--generations", "1", "--episodes", "1", "--max-steps", "50", "--workers", "2"]
+        self.assertEqual(run(*options, "--hidden", "2", "--continue")["problems"][0]["code"], "nothing_to_continue")
+        self.assertEqual(run(*options, "--hidden", "2")["data"]["generations_in_all"], 1)
+        first = policy.read_bytes()
+        answer = run(*options, "--hidden", "2", "--continue")
+        self.assertEqual((answer["problems"], answer["data"]["generations"], answer["data"]["generations_in_all"]), ([], 1, 2))
+        second = policy.read_bytes()
+        self.assertNotEqual(first, second)
+        for other in (["--hidden", "3"], ["--hidden", "2", "--frames", "2"], ["--hidden", "2", "--axes", "move_right:move_left"]):
+            self.assertEqual(run(*options, *other, "--continue")["problems"][0]["code"], "policy_differs")
+        answer = run(*options, "--hidden", "2", "--population", "3000", "--limit", "1")
+        self.assertEqual((answer["problems"][0]["code"], answer["data"]["ended_by"]), ("nothing_learned", "limit"))
+        self.assertEqual(policy.read_bytes(), second)  # Nothing was learned, so nothing is lost.
+        self.assertEqual(Path(run(*options, "--hidden", "2")["data"]["before"]).read_bytes(), second)
+        self.assertEqual(sorted(p.name for p in Path(path).glob("policy.*")), ["policy.before.json", "policy.json"])
+
     def test_examples_in_the_documentation(self) -> None:
         path = Path(self.new("balance"))
         (path / "policy.json").write_text('{"layers": [{"weights": [[1, 1]], "bias": [0]}]}', encoding="utf-8")

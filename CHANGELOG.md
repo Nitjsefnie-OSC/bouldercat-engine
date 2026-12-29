@@ -29,6 +29,11 @@ Added for finding mistakes:
 - `debug` stops a game at a line, a function or a script error, and tells what every variable is there and who called it.
   `--when` waits for a condition, and `--trace` shows what each next line changes: `docs/debugging.md`.
 
+Added for learning:
+
+- `train` writes the network after every generation, `--continue` goes on from it, and `--limit` stops after some seconds:
+  `docs/neural-networks.md`.
+
 Added for every agent:
 
 - `connect` makes a game known to Claude Code, Codex, Cursor, VS Code, Copilot CLI, Gemini CLI, Antigravity, opencode, Kilo Code,

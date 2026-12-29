@@ -114,7 +114,7 @@ func test_what_is_better(t) -> void:
 	var search := BcSearch.new(guard).add(Vector3(1, 0, 0)).add(Vector3(5, 0, 0)).add(Vector3(9, 0, 0))
 	search.near(Vector3.ZERO, 1.0).far(Vector3.ZERO, 3.0).only(func(place: Vector3) -> bool: return place.x < 8.0, "x")
 	var found := search.run()
-	t.eq(found.map(func(one: BcSearch.Found) -> float: return one.place.x), [5.0, 1.0])
+	t.eq(found.map(func(one: BcSearch._Found) -> float: return one.place.x), [5.0, 1.0])
 	t.near(found[0].score, 2.0, 0.001)
 	t.eq(search.why.x, 1)
 	var asked: Array[int] = [0]

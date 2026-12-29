@@ -335,14 +335,14 @@ static func _read(file: String) -> Dictionary:
 		return {"steps": [] as Array[Dictionary], "places": {}, "used": {}, "set": {}, "lines": {}, "reached": {}, "problems": [{"code": "not_loaded", "severity": "error", "line": 0, "message": "%s is not there." % file, "hint": ""}] as Array[Dictionary]}
 	var text := FileAccess.get_file_as_string(file)
 	if not _files.has(file) or _files[file].text != text:
-		var reader := Reader.new()
+		var reader := _Reader.new()
 		reader.read(text)
 		_files[file] = {"text": text, "steps": reader.steps, "places": reader.places, "problems": reader.problems, "used": reader.used, "set": reader.set_names, "lines": reader.place_lines, "reached": reader.reached}
 	return _files[file]
 
 
 ## Makes steps of a text. A step is a Dictionary with "what", "line" and "place".
-class Reader:
+class _Reader:
 	extends RefCounted
 	var steps: Array[Dictionary] = []
 	var places := {} # The number of the first step of each.
@@ -455,7 +455,7 @@ class Reader:
 			step.with = []
 			if not _name.search(name):
 				_wrong("talk_wrong", line.line, "An event has a name of letters, numbers and _: event open_gate")
-			for part in Formula.parts(rest.substr(name.length())):
+			for part in _Formula.parts(rest.substr(name.length())):
 				step.with.append(_formula(part, line.line))
 		else:
 			_say(text, line.line)
@@ -597,10 +597,10 @@ class Reader:
 
 	## "if you go there" is a text, "if gold > 5" is not.
 	func _looks_like(text: String) -> bool:
-		return Formula.new().read(text.trim_suffix(":")).is_empty() or RegEx.create_from_string("[<>=]").search(text) != null
+		return _Formula.new().read(text.trim_suffix(":")).is_empty() or RegEx.create_from_string("[<>=]").search(text) != null
 
 	func _formula(text: String, line: int) -> Array:
-		var formula := Formula.new()
+		var formula := _Formula.new()
 		var error := formula.read(text)
 		if error:
 			_wrong("talk_wrong", line, "'%s' can't be read: %s" % [text.strip_edges(), error])
@@ -617,7 +617,7 @@ class Reader:
 
 
 ## Reads "gold >= 5 and not met_anna" into lists. It knows numbers, texts, names, visits(place) and these signs, no more.
-class Formula:
+class _Formula:
 	extends RefCounted
 	const LEVELS := [["or"], ["and"], ["==", "!=", "<=", ">=", "<", ">"], ["+", "-"], ["*", "/", "%"]]
 	var made := []

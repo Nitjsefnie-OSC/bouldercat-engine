@@ -35,11 +35,11 @@ const FASTEST := 12.0
 var ground := Callable()
 
 var _size := Vector2i.ZERO
-var _bands: Array[Band] = []
+var _bands: Array[_Band] = []
 var _tick := 1.0 / 60.0
 var _is_pushing := false # What the tasks do now: first the push from column to column, then the new heights.
 var _task := -1
-var _awake: Array[Band] = []
+var _awake: Array[_Band] = []
 var _pours: Array[Vector4] = []
 var _load := PackedFloat32Array()
 var _changed: Array[Rect2] = []
@@ -49,12 +49,12 @@ var _time := 0.0
 
 
 ## Some rows of columns. Its arrays are written by one thread at a time.
-class Band:
+class _Band:
 	extends RefCounted
 	var first := 0
 	var rows := 0
-	var before: Band
-	var after: Band
+	var before: _Band
+	var after: _Band
 	var floors := PackedFloat32Array()
 	var depths := PackedFloat32Array()
 	# What goes out of each column to each side, in cubic meters per second.
@@ -156,7 +156,7 @@ func _begin() -> void:
 	_size = Vector2i(maxi(2, roundi(area.size.x / square)), maxi(2, roundi(area.size.y / square)))
 	area.size = Vector2(_size) * square
 	for first in range(0, _size.y, ROWS):
-		var band := Band.new()
+		var band := _Band.new()
 		band.first = first
 		band.rows = mini(ROWS, _size.y - first)
 		for numbers: PackedFloat32Array in [band.floors, band.depths, band.left, band.right, band.back, band.front]:
@@ -173,7 +173,7 @@ func _begin() -> void:
 	_load = PackedFloat32Array()
 
 
-func _look_at_ground(band: Band, where: Rect2) -> void:
+func _look_at_ground(band: _Band, where: Rect2) -> void:
 	for row in band.rows:
 		var z := area.position.y + (band.first + row + 0.5) * square
 		if z < where.position.y or z > where.end.y:
@@ -307,7 +307,7 @@ func _sheet() -> ArrayMesh:
 # On other threads. Columns are joined by pipes: the difference in height speeds up what goes through them ("virtual pipes").
 
 ## Reads the heights of this band and those beside it, and writes only what goes out of this one.
-func _push(band: Band) -> void:
+func _push(band: _Band) -> void:
 	var wide := _size.x
 	var depths := band.depths
 	var floors := band.floors
@@ -373,7 +373,7 @@ static func _is_empty(depths: PackedFloat32Array) -> bool:
 
 
 ## Reads what goes out of this band and those beside it, and writes only the heights of this one.
-func _fill(band: Band) -> void:
+func _fill(band: _Band) -> void:
 	var wide := _size.x
 	var before := band.before
 	var after := band.after
@@ -427,7 +427,7 @@ func _fill(band: Band) -> void:
 
 
 ## The picture of a band in which nothing flows.
-func _publish(band: Band) -> void:
+func _publish(band: _Band) -> void:
 	var made := PackedFloat32Array()
 	made.resize(band.depths.size() * 4)
 	for i in band.depths.size():

@@ -40,7 +40,7 @@ var shape := Callable()
 ## it again before the first frame.
 var changes: Array[PackedFloat32Array] = []
 
-var _blocks: Dictionary[Vector3i, Block] = {}
+var _blocks: Dictionary[Vector3i, _Block] = {}
 var _begin := Vector3.ZERO # The corner of the first block.
 var _size := Vector3i.ZERO # How many blocks there are.
 var _inside := AABB() # What can be changed.
@@ -52,7 +52,7 @@ var _dirty: Dictionary[Vector3i, bool] = {}
 var _seen: Array[Vector3] = []
 
 
-class Block:
+class _Block:
 	extends RefCounted
 	var key := Vector3i.ZERO
 	var numbers := PackedFloat32Array() # Above 0 is ground, for ROW x ROW x ROW points.
@@ -167,7 +167,7 @@ func save_state() -> Dictionary:
 func load_state(state: Dictionary) -> void:
 	changes.assign(state.get("changes", []))
 	if _made: # Everything again.
-		for block: Block in _blocks.values():
+		for block: _Block in _blocks.values():
 			_finish(block)
 			block.task = WorkerThreadPool.add_task(_make.bind(block, changes.duplicate()), true, "BcCaves")
 		_dirty.clear()
@@ -218,7 +218,7 @@ func _make_all() -> void:
 	for z in _size.z:
 		for y in _size.y:
 			for x in _size.x:
-				var block := Block.new()
+				var block := _Block.new()
 				block.key = Vector3i(x, y, z)
 				_blocks[block.key] = block
 				block.task = WorkerThreadPool.add_task(_make.bind(block, until_now), true, "BcCaves")
@@ -240,7 +240,7 @@ func _physics_process(_delta: float) -> void:
 		moved = moved or places[i].distance_squared_to(_seen[i]) > 1.0
 	if moved:
 		_seen = places
-	for block: Block in _blocks.values():
+	for block: _Block in _blocks.values():
 		if block.task >= 0 and (first or _always_wait or WorkerThreadPool.is_task_completed(block.task)):
 			_finish(block)
 			_show(block)
@@ -249,7 +249,7 @@ func _physics_process(_delta: float) -> void:
 			_make_solid(block, false)
 
 
-func _show(block: Block) -> void:
+func _show(block: _Block) -> void:
 	if block.arrays.is_empty():
 		if block.drawn:
 			block.drawn.queue_free()
@@ -271,7 +271,7 @@ func _show(block: Block) -> void:
 	block.drawn.mesh = mesh
 
 
-func _make_solid(block: Block, again: bool) -> void:
+func _make_solid(block: _Block, again: bool) -> void:
 	var box := AABB(_corner(block), Vector3.ONE * CELLS * square)
 	var near := _seen.any(func(place: Vector3) -> bool: return place.clamp(box.position, box.end).distance_to(place) < collision_distance)
 	if block.body and (again or not near):
@@ -289,25 +289,25 @@ func _make_solid(block: Block, again: bool) -> void:
 		add_child(block.body)
 
 
-func _corner(block: Block) -> Vector3:
+func _corner(block: _Block) -> Vector3:
 	return _begin + Vector3(block.key * CELLS) * square
 
 
-func _finish(block: Block) -> void:
+func _finish(block: _Block) -> void:
 	if block.task >= 0:
 		WorkerThreadPool.wait_for_task_completion(block.task)
 		block.task = -1
 
 
 ## For whoever asks something of a block before it was shown. It is shown in the next frame.
-func _wait(block: Block) -> void:
+func _wait(block: _Block) -> void:
 	if block.task >= 0:
 		_finish(block)
 		_dirty[block.key] = true
 
 
 func _exit_tree() -> void:
-	for block: Block in _blocks.values():
+	for block: _Block in _blocks.values():
 		_finish(block)
 	if terrain and is_instance_valid(terrain) and not terrain.is_queued_for_deletion():
 		terrain.remove_caves(self)
@@ -319,7 +319,7 @@ static func _at(point: Vector3i) -> int:
 	return (point.z + 1) * ROW * ROW + (point.y + 1) * ROW + point.x + 1
 
 
-func _make(block: Block, until_now: Array[PackedFloat32Array]) -> void:
+func _make(block: _Block, until_now: Array[PackedFloat32Array]) -> void:
 	var corner := _corner(block)
 	block.numbers.resize(ROW * ROW * ROW)
 	var i := 0
@@ -333,7 +333,7 @@ func _make(block: Block, until_now: Array[PackedFloat32Array]) -> void:
 	_draw(block)
 
 
-func _apply(block: Block, change: PackedFloat32Array) -> void:
+func _apply(block: _Block, change: PackedFloat32Array) -> void:
 	var middle := Vector3(change[0], change[1], change[2])
 	var corner := _corner(block)
 	var reach := Vector3.ONE * (change[3] + square * 2.0)
@@ -352,7 +352,7 @@ func _apply(block: Block, change: PackedFloat32Array) -> void:
 
 ## Finds the surface: one point in every cell that it goes through, and a square wherever a line between two neighbors goes
 ## from ground to air ("surface nets").
-func _draw(block: Block) -> void:
+func _draw(block: _Block) -> void:
 	block.arrays = []
 	block.faces = PackedVector3Array()
 	var numbers := block.numbers

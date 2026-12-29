@@ -23,7 +23,7 @@ signal caves_changed(place: Vector3, radius: float)
 @export_range(8.0, 1024.0) var tile_size := 64.0
 ## Squares along one side of every piece, whatever its size. More is finer, and more work.
 @export_range(4, 128) var quads := 32
-## There is something to stand on this far around everything it follows. Keep it below tile_size.
+## There is something to stand on this far around everything it follows. Keep it below tile_size. 0: nothing to stand on.
 @export var collision_distance := 48.0
 ## Colors for flat ground from low to high, and for steep ground. Only used without a material of your own.
 @export var low_color := Color(0.3, 0.42, 0.18)
@@ -42,18 +42,20 @@ var _pixels_size := Vector2i.ZERO
 var _prepared := false
 var _triangles := PackedInt32Array()
 var _shown: Dictionary[Vector3i, MeshInstance3D] = {} # x, z and level. A level doubles the width of a piece.
-var _waiting: Dictionary[Vector3i, Piece] = {}
+var _waiting: Dictionary[Vector3i, _Piece] = {}
 var _wanted: Dictionary[Vector3i, bool] = {}
 var _solid: Dictionary[Vector2i, StaticBody3D] = {}
-var _coming: Dictionary[Vector2i, Piece] = {}
+var _coming: Dictionary[Vector2i, _Piece] = {}
 var _places: Array[Vector3] = []
 var _seen: Array[Vector3] = []
+var _high := PackedFloat32Array() # How far each of the places is above the ground, without the first tile_size meters.
 var _always_wait := false
 var _caves: Array[BcCaves] = []
+var _roads: Array[BcRoad] = []
 
 
 ## One piece of ground, made on another thread.
-class Piece:
+class _Piece:
 	extends RefCounted
 	var task := -1
 	var arrays := []
@@ -74,10 +76,22 @@ func _ready() -> void:
 	_always_wait = BcWorld.must_be_the_same()
 
 
-## The height of the ground. Works everywhere, also where nothing is drawn.
+## The height of the ground, with the roads over it. Works everywhere, also where nothing is drawn.
 func height_at(x: float, z: float) -> float:
 	if not _prepared:
 		_prepare()
+	return _natural_at(x, z) if _roads.is_empty() else height_before(_roads.size(), x, z)
+
+
+## The height with only the first so many roads. Where roads cross, the first one decides.
+func height_before(count: int, x: float, z: float) -> float:
+	var y := _natural_at(x, z)
+	for i in range(count - 1, -1, -1):
+		y = _roads[i].ground_at(x, z, y)
+	return y
+
+
+func _natural_at(x: float, z: float) -> float:
 	if shape.is_valid():
 		return shape.call(x, z)
 	if _pixels.is_empty():
@@ -109,8 +123,11 @@ func surface_at(x: float, z: float) -> float:
 	return height_at(x, z)
 
 
-## False where the mouth of a cave is, so that no tree stands there. What was dug later doesn't count.
+## False on a road and in the mouth of a cave, so that no tree stands there. What was dug later doesn't count.
 func is_ground(x: float, z: float) -> bool:
+	for road in _roads:
+		if road.covers(x, z, road.clear):
+			return false
 	for caves in _caves:
 		if caves.covers(x, z) and caves.density_at(Vector3(x, height_at(x, z) - caves.square, z)) < 0.0:
 			return false
@@ -141,6 +158,26 @@ func remove_caves(caves: BcCaves) -> void:
 		rebuild()
 
 
+## Makes the ground flat along a road. BcRoad calls it by itself.
+func add_road(road: BcRoad) -> void:
+	if not _roads.has(road):
+		_wait_for_all()
+		_roads.append(road)
+		rebuild()
+
+
+func remove_road(road: BcRoad) -> void:
+	if _roads.has(road):
+		_wait_for_all()
+		_roads.erase(road)
+		rebuild()
+
+
+## The roads that decide before the one with this number does.
+func roads_before(count: int) -> Array[BcRoad]:
+	return _roads.slice(0, count)
+
+
 ## Makes all the ground again, after shape, noise or a color was changed.
 func rebuild() -> void:
 	_wait_for_all()
@@ -150,6 +187,8 @@ func rebuild() -> void:
 	_solid.clear()
 	_seen.clear()
 	_prepared = false
+	for road in _roads:
+		road.forget()
 
 
 ## Makes everything around the places right now, for example after a jump to the other side of the world.
@@ -179,6 +218,8 @@ func _prepare() -> void:
 		_pixels_size = image.get_size()
 		_pixels = image.get_data().slice(0, _pixels_size.x * _pixels_size.y * 4).to_float32_array()
 	_triangles = _make_triangles()
+	for i in _roads.size():
+		_roads[i].work_out(i)
 	_prepared = true
 
 
@@ -241,10 +282,15 @@ func _choose() -> void:
 	_wanted.clear()
 	var top := maxi(0, ceili(log(view_distance / tile_size) / log(2.0)))
 	var width := tile_size * (1 << top)
+	_high.clear()
+	for place in _places:
+		_high.append(maxf(absf(place.y - height_at(place.x, place.z)) - tile_size, 0.0))
+	var done := {}
 	for place in _places:
 		for z in range(floori((place.z - view_distance) / width), floori((place.z + view_distance) / width) + 1):
 			for x in range(floori((place.x - view_distance) / width), floori((place.x + view_distance) / width) + 1):
-				if not _wanted.has(Vector3i(x, z, top)):
+				if not done.has(Vector2i(x, z)):
+					done[Vector2i(x, z)] = true
 					_cut(Vector3i(x, z, top))
 	for key: Vector3i in _waiting.keys():
 		if not _wanted.has(key) and WorkerThreadPool.is_task_completed(_waiting[key].task):
@@ -259,11 +305,11 @@ func _choose() -> void:
 func _cut(key: Vector3i) -> void:
 	var width := tile_size * (1 << key.z)
 	var nearest := INF
-	for place in _places:
+	for i in _places.size():
+		var place := _places[i]
 		var x := maxf(maxf(key.x * width - place.x, place.x - (key.x + 1) * width), 0.0)
 		var z := maxf(maxf(key.y * width - place.z, place.z - (key.y + 1) * width), 0.0)
-		var y := maxf(absf(place.y - height_at(place.x, place.z)) - tile_size, 0.0)
-		nearest = minf(nearest, Vector3(x, y, z).length())
+		nearest = minf(nearest, Vector3(x, _high[i], z).length())
 	if nearest > view_distance:
 		return
 	# Where caves leave a gap the ground is always fine, because the gap follows the smallest squares.
@@ -341,7 +387,7 @@ func _make_solid() -> void:
 			WorkerThreadPool.wait_for_task_completion(_coming[tile].task)
 			_coming.erase(tile)
 	var reach := collision_distance + tile_size
-	for place in _places:
+	for place in _places if collision_distance > 0.0 else []:
 		for z in range(floori((place.z - reach) / tile_size), floori((place.z + reach) / tile_size) + 1):
 			for x in range(floori((place.x - reach) / tile_size), floori((place.x + reach) / tile_size) + 1):
 				var tile := Vector2i(x, z)
@@ -376,13 +422,13 @@ func _tile_distance(tile: Vector2i) -> float:
 
 # On other threads.
 
-func _begin(key: Vector3i, solid: bool) -> Piece:
-	var piece := Piece.new()
+func _begin(key: Vector3i, solid: bool) -> _Piece:
+	var piece := _Piece.new()
 	piece.task = WorkerThreadPool.add_task(_make.bind(piece, key, solid), solid, "BcTerrain")
 	return piece
 
 
-func _make(piece: Piece, key: Vector3i, solid: bool) -> void:
+func _make(piece: _Piece, key: Vector3i, solid: bool) -> void:
 	var step := tile_size * (1 << key.z) / quads
 	var corner := Vector2(key.x, key.y) * step * quads
 	var wide := quads + 3 # One row more on each side, for the normals.
@@ -390,7 +436,7 @@ func _make(piece: Piece, key: Vector3i, solid: bool) -> void:
 	heights.resize(wide * wide)
 	for z in wide:
 		for x in wide:
-			heights[z * wide + x] = height_at(corner.x + (x - 1) * step, corner.y + (z - 1) * step)
+			heights[z * wide + x] = height_at(corner.x + (x - 1) * step, corner.y + (z - 1) * step) if solid or _roads.is_empty() else _drawn_at(corner.x + (x - 1) * step, corner.y + (z - 1) * step, step)
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
@@ -422,6 +468,17 @@ func _make(piece: Piece, key: Vector3i, solid: bool) -> void:
 	piece.arrays[Mesh.ARRAY_INDEX] = triangles
 
 
+# A bit below the roads, and flat over a wider strip where the squares are large. So the ground never comes through a road.
+func _drawn_at(x: float, z: float, squares: float) -> float:
+	var y := _natural_at(x, z)
+	var wider := minf((squares - step()) * 1.5, BcRoad.WIDEST)
+	for i in range(_roads.size() - 1, -1, -1):
+		y = _roads[i].ground_at(x, z, y, wider)
+	for road in _roads:
+		y = road.below(x, z, y, wider, squares * (0.02 + squares * 0.0015))
+	return y
+
+
 ## The triangles without the squares inside a gap, and without the strip below those.
 func _with_gap(triangles: PackedInt32Array, points: PackedVector3Array, corner: Vector2, gap: Rect2) -> PackedInt32Array:
 	var found := PackedInt32Array()
@@ -439,7 +496,7 @@ func _with_gap(triangles: PackedInt32Array, points: PackedVector3Array, corner: 
 
 
 func _wait_for_all() -> void:
-	for piece: Piece in _waiting.values() + _coming.values():
+	for piece: _Piece in _waiting.values() + _coming.values():
 		WorkerThreadPool.wait_for_task_completion(piece.task)
 	_waiting.clear()
 	_coming.clear()

@@ -16,11 +16,11 @@ static var upgrade := Callable()
 
 static var _files: Dictionary[String, Dictionary] = {} # For each scene file its nodes, and whether they have save_state().
 static var _next := {} # What is being loaded.
-static var _view := View.new()
+static var _view := _View.new()
 
 
 ## What is there while saving or loading. The path of a node is the same before and after.
-class View:
+class _View:
 	extends RefCounted
 	var paths: Dictionary[Node, String] = {}
 	var nodes: Dictionary[String, Node] = {}
@@ -121,7 +121,7 @@ static func node_at(path: String) -> Node:
 ## it is fresh. {"nodes": the state for each path, "made": the file for what isn't in the scene, "gone": what is missing}.
 static func states_of(top: Node, start := ".") -> Dictionary:
 	var before := _view
-	_view = View.new()
+	_view = _View.new()
 	_begin(top, start)
 	var gone: Array[String] = []
 	for path in _view.known:
@@ -138,7 +138,7 @@ static func states_of(top: Node, start := ".") -> Dictionary:
 
 static func put_states(top: Node, states: Dictionary, start := ".") -> void:
 	var before := _view
-	_view = View.new()
+	_view = _View.new()
 	_begin(top, start)
 	for path: String in states.gone:
 		_take_away(path)

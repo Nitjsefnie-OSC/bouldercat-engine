@@ -16,7 +16,7 @@ const DETAILS: Array[float] = [1.0, 0.75, 0.5, 0.25]
 
 
 ## One half of the computer. Knows how heavy each level is compared to the others, and which level fits the time.
-class Half:
+class _Half:
 	extends RefCounted
 	var costs: Array[float] = []
 	var level := 0
@@ -76,8 +76,8 @@ var limited_by := "nothing"
 var detail := 1.0
 var active := false
 
-var _gpu: Half
-var _cpu: Half
+var _gpu: _Half
+var _cpu: _Half
 var _scales: Array[float] = []
 var _own := {} # The settings of the game itself.
 var _key := ""
@@ -122,8 +122,8 @@ func _start() -> void:
 		costs.append(factor * factor)
 	costs.append(costs.back() * 0.8) # Smallest shadows; the resolution stays.
 	_scales.append(_scales.back())
-	_gpu = Half.new(costs)
-	_cpu = Half.new(DETAILS.duplicate())
+	_gpu = _Half.new(costs)
+	_cpu = _Half.new(DETAILS.duplicate())
 	_key = "%s, %s, %dx%d" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_current_rendering_method(), root.size.x, root.size.y]
 	var file := ConfigFile.new()
 	file.load(FILE) # An error only means that there is nothing yet.

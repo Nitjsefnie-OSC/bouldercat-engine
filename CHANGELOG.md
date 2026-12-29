@@ -125,6 +125,8 @@ Added for seeing:
 - `export --platform android` makes an `.apk` without Android Studio, Java or an account, from any computer. `--install` plays it
   on a phone or emulator and tells what happened: `docs/export.md`.
 - A finished game shows its own name, version, icon and description, taken from `project.godot`.
+- `export` tells what takes the room: the engine, each kind of file and the ten largest ones, and warns about a picture or sound that could be much
+  smaller: `docs/export.md`.
 
 Added for every computer:
 

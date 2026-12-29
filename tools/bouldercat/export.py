@@ -15,7 +15,7 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
-from . import android, browser, engine, project
+from . import android, browser, engine, project, sizes
 from .result import Result, Stop, TemporaryFolder
 
 PIN = json.loads((engine.ENGINE / "templates.json").read_text(encoding="utf-8"))
@@ -172,6 +172,7 @@ def export(result: Result, path: str, folder: Path, *, platform: str, output: st
         shutil.copytree(made, target, dirs_exist_ok=True)
     files = sorted(p for p in target.rglob("*") if p.is_file())
     result.data.update({"platform": platform, "game": str(file), "files": [p.relative_to(target).as_posix() for p in files], "megabytes": round(sum(p.stat().st_size for p in files) / 1e6, 1)})
+    sizes.tell(result, folder, file, sum(p.stat().st_size for p in files))
     if platform == engine.host() and (platform != "linux" or engine.machine() == "x86_64"):
         with TemporaryFolder() as place:
             if platform == "macos":

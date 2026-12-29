@@ -12,6 +12,7 @@ import os
 import re
 import shlex
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -19,7 +20,9 @@ import threading
 import time
 import unittest
 import unittest.mock
+import wave
 import zipfile
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from random import Random
@@ -1664,6 +1667,7 @@ print(json.dumps({{'type': 'result', 'usage': {{'input_tokens': 10 * number, 'ca
         self.assertIn('<meta name="description" content="Keep a &quot;pole&quot; upright">', page)
         self.assertRegex(page, "<title>\\w+</title>")
         self.assertTrue({"index.html", "index.pck", "index.wasm"} <= set(answer["data"]["files"]))
+        self.assertTrue({"res://main.gd", "res://addons/bouldercat/"} <= {one["file"] for one in answer["data"]["sizes"]["largest"]}, answer["data"]["sizes"])
         self.assertEqual(answer["data"]["tried"], bool(browser.find()), answer)
         if browser.find():
             self.assertEqual((answer["problems"], Path(answer["data"]["picture"]).read_bytes()[:4]), ([], b"\x89PNG"))
@@ -1680,6 +1684,38 @@ print(json.dumps({{'type': 'result', 'usage': {{'input_tokens': 10 * number, 'ca
         self.assertIn("script_error", codes(answer))
         self.assertNotIn("game", answer["data"])
 
+    def test_what_takes_the_room_in_a_finished_game(self) -> None:
+        def picture(wide: int, high: int) -> bytes:
+            chance = Random(wide)
+            parts = ((b"IHDR", struct.pack(">IIBBBBB", wide, high, 8, 2, 0, 0, 0)), (b"IDAT", zlib.compress(b"".join(b"\0" + chance.randbytes(wide * 3) for _ in range(high)))), (b"IEND", b""))
+            return b"\x89PNG\r\n\x1a\n" + b"".join(struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data)) for kind, data in parts)
+
+        nodes = """
+Main Node2D - script=ExtResource("1")
+Small Node2D . scale=Vector2(0.5, 0.5)
+A Sprite2D Small scale=Vector2(0.2, 0.2); texture=ExtResource("rock")
+B Sprite2D . scale=Vector2(0.8, 0.8); texture=ExtResource("large")
+C Sprite2D . scale=Vector2(0.1, 0.1); texture=ExtResource("loaded")
+"""
+        links = "".join(f'[ext_resource type="Texture2D" path="res://art/{name}.png" id="{name}"]\n' for name in ("rock", "large", "loaded"))
+        path = Path(self.write({**{f"{name}.gd": "extends Node\n" for name in ("player", "bullet", "child")}, "main.gd": 'extends Node2D\n\n\nfunc _ready() -> void:\n\t$C.texture = load("res://art/loaded.png")\n', "main.tscn": self.scene(nodes, links)}))
+        (path / "art").mkdir()
+        for name, wide in (("rock", 800), ("large", 820), ("loaded", 700)):
+            (path / "art" / f"{name}.png").write_bytes(picture(wide, 600))
+        with wave.open(str(path / "art" / "music.wav"), "wb") as sound:
+            sound.setparams((2, 2, 44100, 0, "NONE", ""))
+            sound.writeframes(Random(1).randbytes(44100 * 4 * 50))
+        answer = run("export", str(path))
+        self.assertEqual({p["code"]: (p["severity"], p["file"]) for p in answer["problems"]}, {"picture_larger_than_drawn": ("warning", "res://main.tscn"), "sound_takes_much_room": ("warning", "res://art/music.wav")}, answer)
+        self.assertIn("nothing draws it larger than 80x60", next(p["message"] for p in answer["problems"] if p["code"] == "picture_larger_than_drawn"))
+        sizes = answer["data"]["sizes"]
+        self.assertEqual([(one["file"], one.get("size")) for one in sizes["largest"][:4]], [("res://art/music.wav", None), ("res://art/large.png", "820x600"), ("res://art/rock.png", "800x600"), ("res://art/loaded.png", "700x600")])
+        self.assertAlmostEqual(sizes["engine"] + sizes["game"], answer["data"]["megabytes"], delta=0.2)
+        self.assertGreater(sizes["engine"], 20)
+        self.assertEqual(list(sizes["kinds"])[:2], ["pictures", "sounds"])
+        self.assertAlmostEqual(sum(sizes["kinds"].values()), sizes["game"], delta=0.01)
+        self.assertGreater(sizes["largest"][0]["before_import"], 2 * sizes["largest"][0]["megabytes"])
+
     def test_export_for_android(self) -> None:
         path, key = Path(self.new("2d")), self.folder / "keys" / "own.pem"
         project = path / "project.godot"
@@ -1691,6 +1727,7 @@ print(json.dumps({{'type': 'result', 'usage': {{'input_tokens': 10 * number, 'ca
         self.assertEqual((answer["ok"], answer["data"].get("tried"), sorted(codes(answer))), (True, False, ["no_icon", "phone_no_touch", "phone_orientation"]), answer)
         self.assertEqual((answer["data"]["id"], answer["data"]["key"], project.read_bytes()), ("com.example.tested", str(key.resolve()), before))
         made = Path(answer["data"]["game"])
+        self.assertGreater(answer["data"]["sizes"]["kinds"]["scripts"], 0)
         with zipfile.ZipFile(made) as archive:
             names, manifest = archive.namelist(), archive.read("AndroidManifest.xml")
             self.assertIsNone(archive.testzip())

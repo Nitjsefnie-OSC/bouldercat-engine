@@ -20,6 +20,20 @@ All scenes, scripts, pictures, sounds and other resources, and files that end in
 as the network of `train`. Anything else that the game reads itself has to be named: `--include '*.bin,levels/*'`. The folder `tests/`
 stays behind.
 
+## What takes the room
+
+```json
+{"sizes": {"engine": 32.4, "game": 4.608, "kinds": {"pictures": 4.321, "sounds": 0.286}, "largest": [
+ {"file": "res://rock.png", "megabytes": 1.44, "before_import": 1.441, "size": "800x600"}]}}
+```
+
+All in megabytes, as it is in the finished game: a sound or picture that was imported can take more or less there than its own file.
+`largest` has the ten files that take the most; an add-on counts as one. The engine takes the same in every game. Two warnings tell what can be smaller:
+
+- `picture_larger_than_drawn`: every node that shows this picture draws it at half its size or smaller. It says how large is enough.
+  Only for a `Sprite2D` in a scene, and not when a script uses the picture, a scale or the zoom of the camera.
+- `sound_takes_much_room`: more than one megabyte for a `.wav`. Music belongs in an `.ogg` file.
+
 ## Name, icon and version
 
 They come from `project.godot`. None of them is needed:

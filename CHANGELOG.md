@@ -37,7 +37,8 @@ Added for seeing:
 - `shot --describe`, and `"describe": true` in `play`: which nodes can be seen, where, how large and in which color, how the
   light is, and what would make it look better. `shot --baseline`: what changed since an earlier picture, and which node
   that was: `docs/playing.md`.
-- `shot` and `play` warn about texts that are hard to read: too little contrast, or letters that are too small.
+- `shot` and `play` warn about texts that are hard to read: too little contrast, or letters that are too small. They also warn,
+  as `test` does, about letters that the font doesn't have: those become empty boxes in a browser.
 - `shot --size 1280x720,390x844` looks at several sizes of the window and tells in which one something is wrong.
 - `--shapes` draws the collision shapes in pictures, with a color for what moves, stands still or only notices.
 - An observation of `play` lists the animations that run, and how far they are.

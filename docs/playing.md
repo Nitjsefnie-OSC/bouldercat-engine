@@ -241,6 +241,7 @@ This makes a picture for each, with the size in its name. A problem that isn't t
 | `layout_cut_off` | a text doesn't fit in its box, so a part isn't shown |
 | `layout_overlap` | two texts or buttons lie over each other |
 | `layout_button_covered` | something on top of a button catches the click |
+| `layout_missing_letters` | the font has no such letter, for example `→` or `中`. It may look right here, and be an empty box in a browser or on another computer |
 | `layout_contrast` | letters and what is behind them look too much alike |
 | `layout_small_text` | letters are too small for the size of the window |
 

@@ -148,3 +148,7 @@ func test_all_texts_are_in_dutch(t) -> void:
 			if text and node.auto_translate_mode != Node.AUTO_TRANSLATE_MODE_DISABLED and node.name != &"Score":
 				t.ok(dutch.get_message(text) != &"", "'%s' is in nl.po" % text)
 		main.free()
+	var panel: Script = load("res://settings_panel.gd")
+	for names: Array in panel.STICKS + [panel.PAD]:
+		for text: String in names:
+			t.ok(" " not in text or dutch.get_message(text) != &"", "'%s' is in nl.po" % text)

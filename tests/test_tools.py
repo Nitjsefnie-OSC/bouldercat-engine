@@ -1414,14 +1414,14 @@ func _ready() -> void:
         """Main/Far overlaps the box of another label, but not its text."""
         path = str(self.folder / "layout")
         shutil.copytree(REPO / "tests" / "projects" / "layout", path)
-        expected = [("layout_outside", "Main/Off"), ("layout_outside", "Main/Half"), ("layout_cut_off", "Main/Cut"), ("layout_button_covered", "Main/Play"), ("layout_overlap", "Main/A")]
+        expected = [("layout_outside", "Main/Off"), ("layout_outside", "Main/Half"), ("layout_cut_off", "Main/Cut"), ("layout_button_covered", "Main/Play"), ("layout_overlap", "Main/A"), ("layout_missing_letters", "The font has no → 中, for example in Main/Arrow")]
         answer = run("play", path, "--steps", '[{"layout": true}]')
         found = [(p["code"], next(node for _, node in expected if node + " " in p["message"])) for p in answer["problems"]]
         self.assertEqual(sorted(found), sorted(expected))
         self.assertTrue(answer["ok"], answer)
         answer = run("test", path)
         self.assertFalse(answer["ok"], answer)
-        self.assertEqual(len(answer["problems"]), 5, answer)
+        self.assertEqual(len(answer["problems"]), 6, answer)
 
     @unittest.skipUnless(has_screen() or shutil.which("xvfb-run"), "no screen")
     def test_texts_that_are_hard_to_read(self) -> None:

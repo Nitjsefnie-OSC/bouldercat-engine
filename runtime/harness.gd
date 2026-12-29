@@ -746,6 +746,7 @@ func layout_problems(picture: Image = null) -> Array[Dictionary]:
 	shown.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.order < b.order if a.layer == b.layer else a.layer < b.layer)
 	var screen := root.get_visible_rect()
 	var texts: Array[Dictionary] = []
+	var missing := {} # The letters that a font doesn't have, and in which texts.
 	for i in shown.size():
 		var item := shown[i]
 		var control: Control = item.control
@@ -756,6 +757,8 @@ func layout_problems(picture: Image = null) -> Array[Dictionary]:
 		var area: Rect2 = item.rect if control is BaseButton else _text_area(control, item)
 		if not area.has_area():
 			continue
+		for letter in _missing_letters(control):
+			missing.get_or_add(letter, []).append(name)
 		if not item.moves:
 			if not screen.intersects(area):
 				found.append({"code": "layout_outside", "message": "%s is outside the screen: %s." % [name, _rect_text(area)], "hint": "The screen is %d x %d. Hide it with visible = false if that is on purpose." % [screen.size.x, screen.size.y]})
@@ -772,6 +775,9 @@ func layout_problems(picture: Image = null) -> Array[Dictionary]:
 					found.append({"code": "layout_button_covered", "message": "%s can't be clicked: %s lies on top of it and catches the mouse." % [name, root.get_path_to(other)], "hint": "Set mouse_filter = 2 on what lies on top, or put the button after it in the tree."})
 					break
 		texts.append({"control": control, "name": name, "area": area, "at": i, "layer": item.layer})
+	if not missing.is_empty():
+		var first: Array = missing.values()[0]
+		found.append({"code": "layout_missing_letters", "message": "The font has no %s, for example in %s. Here another font of this computer may help out, but in a browser and on other computers these are empty boxes." % [" ".join(missing.keys().slice(0, 12)), first[0]], "hint": "Write it in words, use a picture, or give the game a font that has them."})
 	if picture and not picture.is_empty():
 		found.append_array(_eyes().hard_to_read(texts.filter(func(text: Dictionary) -> bool: return _text_of(text.control) and not _hidden_between(shown, text.at, shown.size() - 1, text.area)), picture))
 	for a in texts.size():
@@ -829,15 +835,34 @@ func _text_area(control: Control, item: Dictionary) -> Rect2:
 	return control.get_global_transform_with_canvas() * area
 
 
+func _font_of(control: Control) -> Font:
+	if control is Label and control.label_settings and control.label_settings.font:
+		return control.label_settings.font
+	return control.get_theme_font(&"normal_font" if control is RichTextLabel else &"font")
+
+
+func _missing_letters(control: Control) -> PackedStringArray:
+	var result := PackedStringArray()
+	var text := _text_of(control)
+	if text.is_empty() or control is RichTextLabel and "[font" in control.text:
+		return result
+	var font := _font_of(control)
+	for letter in (text if control is RichTextLabel else str(control.atr(text))).left(2000):
+		var code := letter.unicode_at(0)
+		# Not for what is never drawn: ends of lines, joiners, and signs that only change the one before.
+		if code > 126 and not font.has_char(code) and letter not in result and not (code < 160 or code in [0xAD, 0xFEFF, 0xFFFC] or code >= 0x200B and code <= 0x200F or code >= 0x2028 and code <= 0x202E or code >= 0x2060 and code <= 0x2064 or code >= 0xFE00 and code <= 0xFE0F):
+			result.append(letter)
+	return result
+
+
 func _is_cut_off(control: Control) -> bool:
 	if control is Label:
 		if control.max_lines_visible < 0 and control.visible_ratio >= 1.0 and control.get_visible_line_count() < control.get_line_count():
 			return true
 		if control.autowrap_mode == TextServer.AUTOWRAP_OFF and (control.clip_text or control.text_overrun_behavior != TextServer.OVERRUN_NO_TRIMMING):
 			var settings: LabelSettings = control.label_settings
-			var font: Font = settings.font if settings and settings.font else control.get_theme_font("font")
 			var size: int = settings.font_size if settings else control.get_theme_font_size("font_size")
-			return font.get_multiline_string_size(control.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > control.size.x + 1.0
+			return _font_of(control).get_multiline_string_size(control.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > control.size.x + 1.0
 	elif control is Button and control.text and control.autowrap_mode == TextServer.AUTOWRAP_OFF and (control.clip_text or control.text_overrun_behavior != TextServer.OVERRUN_NO_TRIMMING):
 		return control.get_theme_font("font").get_string_size(control.text, HORIZONTAL_ALIGNMENT_LEFT, -1, control.get_theme_font_size("font_size")).x > control.size.x + 1.0
 	elif control is RichTextLabel:

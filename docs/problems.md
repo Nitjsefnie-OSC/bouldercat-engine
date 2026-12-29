@@ -51,6 +51,7 @@ About a file of `BcTalk`: `docs/gameplay.md`.
 | `no_focus` | `type` was used while no field had the focus. Click on it first in the same step |
 | `state_twice` | two nodes of the group `agent` give the same name in `agent_state()`. Only the first counts |
 | `layout_outside`, `layout_cut_off`, `layout_overlap`, `layout_button_covered` | a text or button is off the screen, doesn't fit, lies over another, or can't be clicked |
+| `layout_missing_letters` | a text has letters or signs that the font doesn't have. Another font of this computer helps out here, but not everywhere: write it in words, or give the game a font that has them |
 | `layout_contrast`, `layout_small_text` | a text is hard to read: too much like what is behind it, or too small |
 | `other_window_size` | the window became another size than `--size` |
 | `plain_picture` | the picture has one color. Is there a current camera, a light, and something to see? |

@@ -97,3 +97,39 @@ msgstr "Nog een keer"
 
 msgid "To the menu"
 msgstr "Naar het menu"
+
+msgid "D-pad up"
+msgstr "D-pad omhoog"
+
+msgid "D-pad down"
+msgstr "D-pad omlaag"
+
+msgid "D-pad left"
+msgstr "D-pad links"
+
+msgid "D-pad right"
+msgstr "D-pad rechts"
+
+msgid "Stick up"
+msgstr "Stick omhoog"
+
+msgid "Stick down"
+msgstr "Stick omlaag"
+
+msgid "Stick left"
+msgstr "Stick links"
+
+msgid "Stick right"
+msgstr "Stick rechts"
+
+msgid "R-stick up"
+msgstr "R-stick omhoog"
+
+msgid "R-stick down"
+msgstr "R-stick omlaag"
+
+msgid "R-stick left"
+msgstr "R-stick links"
+
+msgid "R-stick right"
+msgstr "R-stick rechts"

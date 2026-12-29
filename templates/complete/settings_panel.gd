@@ -10,7 +10,8 @@ const NAMES := { # Of the actions in Settings.CONTROLS.
 	"move_right": "Right",
 	"pause": "Pause",
 }
-const PAD := ["A", "B", "X", "Y", "Back", "Guide", "Start", "L3", "R3", "LB", "RB", "D-pad ↑", "D-pad ↓", "D-pad ←", "D-pad →"]
+const PAD := ["A", "B", "X", "Y", "Back", "Guide", "Start", "L3", "R3", "LB", "RB", "D-pad up", "D-pad down", "D-pad left", "D-pad right"]
+const STICKS := [["Stick left", "Stick right"], ["Stick up", "Stick down"], ["R-stick left", "R-stick right"], ["R-stick up", "R-stick down"], ["LT", "LT"], ["RT", "RT"]]
 
 var _waits_for := "" # The action that gets another key.
 var _waits_for_key := true
@@ -70,13 +71,13 @@ func _show_values() -> void:
 func name_of(event: InputEvent) -> String:
 	if event is InputEventKey:
 		var code: Key = event.physical_keycode
-		if DisplayServer.get_name() != "headless": # Where W is on this keyboard there may be a Z.
+		if DisplayServer.get_name() in ["Windows", "macOS", "X11", "Wayland"]: # Where W is on this keyboard there may be a Z.
 			code = DisplayServer.keyboard_get_keycode_from_physical(code)
 		return OS.get_keycode_string(code)
 	if event is InputEventJoypadButton:
-		return PAD[event.button_index] if event.button_index < PAD.size() else tr("Button %d") % event.button_index
+		return tr(PAD[event.button_index]) if event.button_index < PAD.size() else tr("Button %d") % event.button_index
 	if event is InputEventJoypadMotion:
-		return tr("Stick %d") % (event.axis / 2 + 1) + (["←", "→"] if event.axis % 2 == 0 else ["↑", "↓"])[int(event.axis_value > 0.0)]
+		return tr(STICKS[event.axis][int(event.axis_value > 0.0)]) if event.axis < STICKS.size() else tr("Stick %d") % event.axis
 	return "-"
 
 

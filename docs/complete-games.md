@@ -22,7 +22,7 @@ on a wide screen and on a phone held upright, in English and Dutch. It needs no 
 
 1. Make your game in `level.tscn`, and keep the node `Pause` in it.
 2. Give what has to be saved `save_state()`, see "Saving and loading a game" in `docs/gameplay.md`. "Save and stop" and closing
-   the window save the game. "Continue" is only there when there is something to go on with.
+   the window save the game; closing a page in a browser doesn't. "Continue" is only there when there is something to go on with.
 3. Call `BcSave.remove("game")` when the game is over, as `_finish()` in `level.gd` does.
 4. Write your names in `MADE_BY` in `credits.gd`.
 5. Run `test`. The tests go through all menus as a player does, so they fail when a page can't be left any more.

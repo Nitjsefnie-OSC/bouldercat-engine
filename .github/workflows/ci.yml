@@ -31,12 +31,9 @@ jobs:
           - label: Ubuntu
             os: ubuntu-latest
             python: ""
-          - label: Ubuntu, Python 3.10
-            os: ubuntu-latest
-            python: "3.10"
-          - label: Ubuntu, ARM
+          - label: Ubuntu on ARM, Python 3.10
             os: ubuntu-24.04-arm
-            python: ""
+            python: "3.10"
           - label: Windows
             os: windows-latest
             python: ""

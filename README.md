@@ -91,7 +91,7 @@ codex mcp add bouldercat -- npx -y bouldercat mcp --root .
 | `input` | list and write input actions: keys, mouse and gamepad |
 | `move` | move or rename a file or folder, and repair every path that leads to it |
 | `run` | run the game and report every error |
-| `test` | run `test_*` functions, and games that were kept as a test |
+| `test` | run `test_*` functions and games that were kept as a test, with one seed or many, and with a report for CI |
 | `shot` | make pictures, tell in words what is in them, find what changed since an earlier one, and texts and buttons that are off screen, cut off or covered |
 | `play` | control the game step by step |
 | `fuzz` | play at random to find mistakes, and keep the shortest way to each one as a test |

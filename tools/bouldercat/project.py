@@ -75,7 +75,7 @@ class Log:
         self.result, self.project = result, project
         self.open: dict[str, Any] | None = None
         self.seen: dict[tuple[Any, ...], dict[str, Any]] = {}
-        self.current_file = ""
+        self.current_file = self.current_test = ""
         self.tail: list[str] = []
         self.script_errors = 0
 
@@ -86,7 +86,7 @@ class Log:
         if at >= 0:
             self.close()
             try:
-                message = json.loads(line[at + len(MARK):])
+                message = json.loads(line[at + len(MARK):], strict=False)  # Godot writes a bell and the like as they are.
             except ValueError:
                 return None
             if not isinstance(message, dict):
@@ -151,7 +151,7 @@ class Log:
             self.seen[key]["count"] = self.seen[key].get("count", 1) + 1
             return
         if len(self.seen) < 200:
-            self.result.problem(code, message, severity=severity, file=file, line=line, hint=hint)
+            self.result.problem(code, message, severity=severity, file=file, line=line, hint=hint, test=self.current_test)
             self.seen[key] = self.result.problems[-1]
 
 
@@ -309,10 +309,11 @@ class Game:
                 answer = message
             elif message.get("event") == "test":
                 running, errors = message, self.log.script_errors
+                self.log.current_test = f"{message['file']}:{message['name']}"
             elif message.get("event") == "tested":
                 # A script error ends a test halfway, so the checks after it were never made.
                 tests.append({**message["test"], "ok": message["test"]["ok"] and self.log.script_errors == errors})
-                running = {}
+                running, self.log.current_test = {}, ""
             elif message.get("event") == "quit":
                 if message["mode"] == "run":  # Nothing wrong with that, but the rest was not seen.
                     answer = {"frames": message["frames"], "quit": True}
@@ -321,7 +322,7 @@ class Game:
                 raise Stop("harness_failed", message["message"])
         self._ended(bool(answer))
         if running and not answer:  # The one that never ended.
-            self.result.problems[-1].update({"message": f"{running['name']}: {self.result.problems[-1]['message']}", "file": running["file"]})
+            self.result.problems[-1].update({"message": f"{running['name']}: {self.result.problems[-1]['message']}", "file": running["file"], "test": self.log.current_test})
         if tests:
             answer = {"tests": tests, "passed": sum(t["ok"] for t in tests), "failed": sum(not t["ok"] for t in tests)}
         answer.pop("event", None)
@@ -447,16 +448,6 @@ def check(result: Result, engine: str, project: Path, timeout: float) -> None:
 def run(result: Result, engine: str, project: Path, *, seconds: float, scene: str, seed: int, window: bool, timeout: float) -> None:
     ensure_imported(engine, project, timeout)
     result.data.update(Game(engine, project, {"mode": "run", "frames": max(1, int(seconds * FPS)), "scene": scene, "seed": seed}, result, window=window).finish(timeout))
-
-
-def test(result: Result, engine: str, project: Path, *, filter: str, seed: int, timeout: float) -> None:
-    ensure_imported(engine, project, timeout)
-    result.data.update(Game(engine, project, {"mode": "test", "filter": filter, "seed": seed}, result).finish(timeout))
-    from .recording import test as test_recordings
-
-    test_recordings(result, engine, project, filter=filter, timeout=timeout)
-    if result.ok and not result.data.get("tests"):
-        result.problem("no_tests", "There are no tests.", hint="Make res://tests/test_something.gd with functions that begin with test_ and take one argument, or save a game you played. See docs/testing.md.")
 
 
 def shot(result: Result, engine: str, project: Path, *, moments: list[float], strip: bool = False, describe: bool = False, baseline: str = "", tolerance: float = 0.1, output: str, size: str, scene: str, seed: int, renderer: str, timeout: float) -> None:

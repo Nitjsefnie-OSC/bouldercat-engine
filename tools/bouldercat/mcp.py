@@ -67,7 +67,7 @@ TOOLS: list[dict[str, Any]] = [
     {"name": "move", "description": "Move or rename a file or folder, and repair every path that leads to it.", "inputSchema": _schema(["source", "target"], project=PROJECT, source={"type": "string"}, target={"type": "string"}, dry_run={"type": "boolean"})},
     {"name": "check", "description": "Load every script, scene and resource of a project. Returns errors with file and line. Do this after each change.", "inputSchema": _schema(project=PROJECT)},
     {"name": "run", "description": "Run the game without a window for some seconds and return every error.", "inputSchema": _schema(project=PROJECT, seconds=SECONDS, scene=SCENE, seed=SEED)},
-    {"name": "test", "description": "Run the tests of a project.", "inputSchema": _schema(project=PROJECT, filter={"type": "string"}, seed=SEED)},
+    {"name": "test", "description": "Run the tests of a project.", "inputSchema": _schema(project=PROJECT, filter={"type": "string"}, seed=SEED, seeds={"type": "integer", "minimum": 1, "maximum": 1000, "description": "Run each test with this many seeds."})},
     {"name": "shot", "description": "Pictures of the game at the given moments.", "inputSchema": _schema(project=PROJECT, at={"type": "array", "items": {"type": "number", "minimum": 0, "maximum": 600}, "maxItems": 8, "description": "Seconds. Default [1]."}, strip={"type": "boolean", "description": "All in one picture, to see movement."}, describe={"type": "boolean", "description": "Also tell in words which nodes can be seen, where, how large, in which color, and what would look better."}, baseline={"type": "string", "description": "An earlier picture: tells what changed since."}, scene=SCENE, seed=SEED)},
     {"name": "fuzz", "description": "Play the game at random to find mistakes. Each becomes a test with the shortest way to it.", "inputSchema": _schema(project=PROJECT, minutes={"type": "number", "exclusiveMinimum": 0, "maximum": 60, "description": "Of game time, which passes much faster than a clock. Default 5."}, scene=SCENE, seed=SEED)},
     {"name": "export", "description": "Make a finished game that runs on its own. Returns where it is.", "inputSchema": _schema(project=PROJECT, platform={"enum": ["windows", "linux", "web"], "description": "Default: this computer."})},
@@ -142,7 +142,7 @@ class Server:
         options = [name]
         if self.engine_path:
             options.append(f"--engine={self.engine_path}")
-        for key in ("seconds", "scene", "seed", "filter", "rounds", "compare", "platform", "minutes"):
+        for key in ("seconds", "scene", "seed", "seeds", "filter", "rounds", "compare", "platform", "minutes"):
             if key in a:
                 options.append(f"--{key}={a[key]}")
         if "at" in a:

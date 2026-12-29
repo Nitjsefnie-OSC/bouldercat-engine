@@ -100,6 +100,8 @@ def parser() -> Parser:
     p.add_argument("--window", action="store_true", help="with drawing, so that shaders are checked too")
     p = add("test", "Run the test_* functions in test_*.gd.", True)
     p.add_argument("--filter", default="", help="only tests with this text in 'file:function'")
+    p.add_argument("--seeds", type=count, default=1, metavar="NUMBER", help="run every test with this many seeds, beginning at --seed, and tell which ones fail")
+    p.add_argument("--junit", default="", metavar="FILE", help="also write a report in the XML that GitHub and other CI programs read")
     p = add("shot", "Make pictures of the game.", True)
     p.add_argument("--at", default="1", help="moments in seconds, separated by commas (default 1)")
     p.add_argument("--strip", action="store_true", help="put all moments in one picture, to see movement")
@@ -258,7 +260,9 @@ def execute(a: argparse.Namespace, result: Result) -> None:
         elif a.command == "run":
             project.run(result, path, folder, seconds=a.seconds, scene=a.scene, seed=a.seed, window=a.window, timeout=a.timeout)
         elif a.command == "test":
-            project.test(result, path, folder, filter=a.filter, seed=a.seed, timeout=a.timeout)
+            from .testing import test
+
+            test(result, path, folder, filter=a.filter, seed=a.seed, seeds=a.seeds, junit=a.junit, timeout=a.timeout)
         elif a.command == "shot":
             project.shot(result, path, folder, moments=moments(a.at), strip=a.strip, describe=a.describe, baseline=a.baseline, tolerance=a.tolerance, output=a.output, size=a.size, scene=a.scene, seed=a.seed, renderer=a.renderer, timeout=a.timeout)
         elif a.command == "bench":

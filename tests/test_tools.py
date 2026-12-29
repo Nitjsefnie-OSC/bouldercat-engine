@@ -17,6 +17,7 @@ import unittest
 import unittest.mock
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from xml.etree import ElementTree
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "tools"))
@@ -675,6 +676,51 @@ func _ready() -> void:
         path = self.write({"main.gd": "extends Node2D\n", "test_a.gd": "extends RefCounted\n\n\nfunc test_good(t) -> void:\n\tt.ok(true)\n\n\nfunc test_ends(t) -> void:\n\tt.ok(true)\n\tvar nothing: Variant = null\n\tnothing.call_it()\n\tt.ok(false)\n"})
         data = run("test", path)["data"]
         self.assertEqual(([t["ok"] for t in data["tests"]], data["passed"], data["failed"]), ([True, False], 1, 1))
+
+    def test_many_seeds_and_a_report(self) -> None:
+        path = self.write({"main.gd": "extends Node2D\n", "tests/test_a.gd": """extends RefCounted
+
+
+func test_good(t) -> void:
+	t.eq(randi_range(1, 4) * 0, 0)
+
+
+func test_luck(t) -> void:
+	var number := randi_range(1, 4)
+	t.ok(number != 2, "a two after %d µs" % Time.get_ticks_usec())
+
+
+func test_always_wrong(t) -> void:
+	t.fail("a bell \\u0007, <b> & \\"quote\\"")
+
+
+func test_ends(t) -> void:
+	t.ok(true)
+	var nothing: Variant = null
+	nothing.call_it()
+""", "tests/test_b.gd": "extends RefCounted\n\n\nfunc test_b(t) -> void:\n\tt.ok(nothing)\n", "tests/kept.play.json": '{"steps": [{"frames": 2, "expect": {"score": 1}}]}'})
+        report = Path(path) / "out" / "report.xml"
+        answer = run("test", path, "--seeds", "6", "--junit", str(report))
+        tests = {t["name"]: t for t in answer["data"]["tests"]}
+        self.assertEqual({n: t["ok"] for n, t in tests.items()}, {"test_good": True, "test_luck": False, "test_always_wrong": False, "test_ends": False, "kept": False}, answer)
+        self.assertEqual((answer["data"]["seeds"], answer["data"]["passed"], answer["data"]["failed"]), ([1, 6], 1, 4))
+        self.assertEqual((tests["test_luck"]["failed_with"], tests["test_always_wrong"]["failed_with"]), ([1, 4, 5], [1, 2, 3, 4, 5, 6]))
+        luck = [p for p in answer["problems"] if p.get("test") == "res://tests/test_a.gd:test_luck"]
+        self.assertEqual(len(luck), 1, luck)
+        self.assertIn("(with seed 1, 4, 5, not with the others)", luck[0]["message"])
+        # The seed is for each test, so one that runs alone goes the same way.
+        for seed, ok in (("4", False), ("2", True)):
+            self.assertEqual(run("test", path, "--seed", seed, "--filter", "test_a.gd:test_luck")["data"]["tests"][0]["ok"], ok)
+        self.assertIn("--seed 1 --filter test_a.gd:test_luck", answer["next"][0])
+        top = ElementTree.parse(report).getroot()
+        self.assertEqual((top.get("failures"), top.get("tests")), ("4", str(5 + int(top.get("errors")))))
+        cases = {c.get("name"): c for c in top.iter("testcase")}
+        self.assertEqual(len(cases["test_good"]), 0)
+        self.assertEqual((cases["test_luck"].get("file"), cases["test_luck"].get("line")), ("tests/test_a.gd", "10"))
+        self.assertEqual(cases["test_always_wrong"][0].get("message"), 'test_always_wrong: a bell \ufffd, <b> & "quote"')
+        self.assertIn("call_it", cases["test_ends"][0].get("message"))
+        self.assertIn("score", cases["kept"][0].get("message"))
+        self.assertIn("tests/test_b.gd", {c.get("file") for c in top.iter("testcase") if c.find("error") is not None})
 
     def test_check_without_the_folder_of_the_user(self) -> None:
         """The sandbox of an agent on Windows closes it."""

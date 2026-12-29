@@ -74,7 +74,7 @@ class Result:
     next: list[str] = field(default_factory=list)
     exit_code: int | None = None
 
-    def problem(self, code: str, message: str, *, severity: str = "error", file: str = "", line: int = 0, hint: str = "", count: int = 1) -> None:
+    def problem(self, code: str, message: str, *, severity: str = "error", file: str = "", line: int = 0, hint: str = "", count: int = 1, test: str = "") -> None:
         entry: dict[str, Any] = {"severity": severity, "code": code, "message": message}
         if file:
             entry["file"] = file
@@ -84,6 +84,8 @@ class Result:
             entry["hint"] = as_called(hint)
         if count > 1:
             entry["count"] = count
+        if test:
+            entry["test"] = test
         self.problems.append(entry)
 
     @property

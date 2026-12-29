@@ -20,6 +20,11 @@ Added for finding mistakes:
 
 - `agent_rules()`: what must hold in every frame of a game, checked by `run`, `test`, `shot`, `play` and `fuzz`: `docs/testing.md`.
 - `fuzz` plays a game at random, makes the way to each mistake as short as possible, and keeps it as a test.
+- `test --seeds 20` runs every test with that many seeds and tells which ones fail. `test --junit report.xml` writes a report
+  that GitHub and other CI programs can read. A problem names the test it belongs to, and every test begins with the seed
+  anew: `docs/testing.md`.
+
+Added for writing:
 
 - `move` moves or renames a file or folder of a game, and repairs every path that leads to it: `docs/writing-games.md`.
 

@@ -567,6 +567,7 @@ func _test() -> void:
 				continue
 			tester = Tester.new()
 			tester.tree = self
+			seed(int(job.get("seed", 1))) # So that a test does the same when it runs alone.
 			var object: Object = script.new()
 			if object is Node:
 				root.add_child(object)

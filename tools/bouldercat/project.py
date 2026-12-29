@@ -130,7 +130,7 @@ class Log:
             self.result.problems.remove(self.seen.pop(key))
         if "switching to OpenGL 3" in message:
             self.add("warning", "no_graphics_card", message, "", 0, "It worked, but with a simpler renderer than the one of the project, so 3D can look different. See 'Without a graphics card' in docs/playing.md.")
-        else:
+        elif "switching to ANGLE" not in message:  # That draws the same, through Direct3D.
             self.add("warning", "engine_warning", message, "", 0, "")
 
     def add(self, severity: str, code: str, message: str, file: str, line: int, hint: str) -> None:

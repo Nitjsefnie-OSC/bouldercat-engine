@@ -118,7 +118,7 @@ class Log:
     def close(self) -> None:
         if self.open is not None:
             p, self.open = self.open, None
-            if "seem not to support" in p["message"] and "switching to" in p["message"]:
+            if re.search("seem not to support.*switching to|switching to ANGLE", p["message"]):  # The second also in a virtual Mac.
                 self._other_driver(p["message"])
             elif p["message"] == "Shader compilation failed." and any(key[0] == "shader_error" for key in self.seen):
                 pass  # The error itself has been reported.
@@ -131,7 +131,7 @@ class Log:
             self.result.problems.remove(self.seen.pop(key))
         if "switching to OpenGL 3" in message:
             self.add("warning", "no_graphics_card", message, "", 0, "It worked, but with a simpler renderer than the one of the project, so 3D can look different. See 'Without a graphics card' in docs/playing.md.")
-        elif "switching to ANGLE" not in message:  # That draws the same, through Direct3D.
+        elif "switching to ANGLE" not in message:  # That draws the same, through Direct3D or Metal.
             self.add("warning", "engine_warning", message, "", 0, "")
 
     def add(self, severity: str, code: str, message: str, file: str, line: int, hint: str) -> None:

@@ -25,7 +25,7 @@ You need Python 3.10 or newer. With Node.js:
 
 ```sh
 npx bouldercat setup                        # the official Godot 4.8, checked by checksum
-npx bouldercat new my_game --template 3d    # or 2d, platformer, complete, world, balance
+npx bouldercat new my_game --template 3d    # or 2d, platformer, racing, complete, world, balance
 npx bouldercat test my_game
 ```
 
@@ -134,12 +134,18 @@ shadows to the refresh rate of the screen. It works in the official Godot too. [
 
 `new my_game --template platformer` gives a [platform game](docs/platform-games.md) in which jumping already feels good, with a level that is
 written as text. In the picture a test plays it to the end, from text alone. [Play it yourself](https://laaielichter.github.io/bouldercat-engine/platformer/).
+
+<a href="https://laaielichter.github.io/bouldercat-engine/racing/"><img src="site/img/racing.webp" alt="A red car slides through hairpins on an island and passes its rivals, in the afternoon, at sunset and at night" width="560"></a>
+
+`new my_game --template racing` gives a [race](docs/racing-games.md): three laps around an island against five rivals, from the afternoon
+into the night. Its track is a list of places, and there is no model, picture or sound file in it. [Drive it yourself](https://laaielichter.github.io/bouldercat-engine/racing/).
+
 `complete` has [everything around a game](docs/complete-games.md): a start menu, settings that are kept, other keys, a pause,
 saving, an end and credits, in two languages. The other templates are `2d`, `3d`, `world` and `balance`.
 
 ## Large worlds, and what Unreal has
 
-Every game made with `new` has building blocks that official Godot lacks: endless ground, caves you can dig in, forests by rules, a sea and flowing water,
+Every game made with `new` has building blocks that official Godot lacks: endless ground, roads over hills, caves you can dig in, forests by rules, a sea and flowing water,
 crowds, a sky with weather and a time of day, and a world that is loaded in cells ([more](docs/open-worlds.md)); things that break, abilities, behavior, natural movement, conversations, cameras, and saving a whole game ([more](docs/gameplay.md)).
 
 [Coming from Unreal Engine 5](docs/unreal.md) lists its functions, with what to use here and what is still missing.

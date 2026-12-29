@@ -7,7 +7,7 @@ First version, experimental.
 - Engine: Godot 4.8 with changes for shadows, MultiMesh, shaders, motion, processors and NVIDIA RTX. See
   `docs/engine/overview.md`.
 - `./bouldercat`: doctor, setup, build, new, check, run, test, shot, bench, play, train, features, docs and mcp.
-- Templates: 2d, platformer, complete, 3d, world and balance.
+- Templates: 2d, platformer, racing, complete, 3d, world and balance.
 - A game made with `new` starts with the logo of Bouldercat, also on the official Godot. See `docs/writing-games.md`.
 
 - An example, `examples/downhill`: a finished game made by an agent, with a script that plays it. It can be played on the website.
@@ -15,6 +15,8 @@ First version, experimental.
 
 - Template `platformer`: a game from the side with jumping that feels good, enemies, coins, lanterns and a finish. Its level is
   text in a script, and `agent_state()` gives the part around the player as text too: `docs/platform-games.md`.
+- Template `racing`: three laps around an island against five rivals, with slides that give a boost, from the afternoon into the
+  night. Its track is a list of places: `docs/racing-games.md`.
 
 Added for finding mistakes:
 
@@ -79,6 +81,12 @@ Added for large games:
   place, no more jolts between clips, clips play up to 1.2 times as fast to reach a speed, and looking for a moment is faster.
 - `BcSky`: a sky with sun, moon, stars, clouds, fog, rain, snow and lightning, and a time of day. The ground gets wet and white,
   and it stays dry under a roof: `docs/open-worlds.md`. The `world` template uses it.
+- `BcRoad`: roads along a list of places, over hills and across each other. The ground becomes flat along them and trees stay
+  away. With a depth it is the bed of a river: `docs/open-worlds.md`.
+- A game can have classes of its own called `Cell`, `Map`, `Block`, `Piece` or `View`. With one of these names a script of the
+  add-on didn't load anymore.
+- `BcSky` no longer uses ambient occlusion in the Compatibility renderer, where it drew stripes at a lower resolution.
+- `BcTerrain` begins faster when it follows many things.
 - What to use for each function of Unreal Engine 5, and what is missing: `docs/unreal.md`.
 
 Working on Bouldercat itself:

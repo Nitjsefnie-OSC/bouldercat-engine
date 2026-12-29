@@ -46,8 +46,8 @@ var velocity := Vector3.ZERO
 ## How fast it turns around y, in radians per second.
 var turn := 0.0
 
-var _clips: Array[Clip] = []
-var _data: Data
+var _clips: Array[_Clip] = []
+var _data: _Data
 var _clip := 0
 var _time := 0.0
 var _next_look := 0.0
@@ -71,7 +71,7 @@ var _cost := 0.0
 static var _shared: Dictionary = {} # Characters with the same clips share what was computed.
 
 
-class Clip:
+class _Clip:
 	extends RefCounted
 	var name: StringName
 	var animation: Animation
@@ -83,7 +83,7 @@ class Clip:
 
 
 ## All moments of all clips, in a tree: moments that look like each other stand together, so most can be passed over.
-class Data:
+class _Data:
 	extends RefCounted
 	var numbers := PackedFloat32Array()
 	var scales := PackedFloat32Array()
@@ -129,7 +129,7 @@ func _prepare() -> String:
 			return "the skeleton has no bone '%s'." % bone
 	forward = Vector3(forward.x, 0.0, forward.z).normalized()
 	for which in library.get_animation_list():
-		var clip := Clip.new()
+		var clip := _Clip.new()
 		clip.name = which
 		clip.animation = library.get_animation(which)
 		clip.loop = clip.animation.loop_mode != Animation.LOOP_NONE
@@ -158,7 +158,7 @@ func _prepare() -> String:
 	_last_places = _places.duplicate()
 	_next_look = randf() * 0.1 # Not all characters in the same frame.
 	var key := hash([library.get_instance_id(), root_bone, left_foot, right_foot, forward, on_the_spot, actions, skeleton.get_concatenated_bone_names()])
-	var known: Data = _shared[key].get_ref() if _shared.has(key) else null
+	var known: _Data = _shared[key].get_ref() if _shared.has(key) else null
 	_data = known if known else _measure()
 	_shared[key] = weakref(_data)
 	if _data.clips.is_empty():
@@ -171,7 +171,7 @@ func _prepare() -> String:
 # The place and direction of the body on the ground is called "ground" here: a transform that only turns around y and moves
 # over x and z. What is left of the hips after taking that away is the pose.
 
-func _hips(clip: Clip, time: float) -> Transform3D:
+func _hips(clip: _Clip, time: float) -> Transform3D:
 	var bone := skeleton.find_bone(root_bone)
 	return _above(bone) * _bone(clip, bone, time)
 
@@ -182,7 +182,7 @@ func _above(bone: int) -> Transform3D:
 	return skeleton.get_bone_global_rest(parent) if parent >= 0 else Transform3D.IDENTITY
 
 
-func _bone(clip: Clip, bone: int, time: float) -> Transform3D:
+func _bone(clip: _Clip, bone: int, time: float) -> Transform3D:
 	var rest := skeleton.get_bone_rest(bone)
 	if clip.turns[bone] >= 0:
 		rest.basis = Basis(clip.animation.rotation_track_interpolate(clip.turns[bone], time))
@@ -191,7 +191,7 @@ func _bone(clip: Clip, bone: int, time: float) -> Transform3D:
 	return rest
 
 
-func _ground(clip: Clip, time: float, rounds := true) -> Transform3D:
+func _ground(clip: _Clip, time: float, rounds := true) -> Transform3D:
 	var length := clip.animation.length
 	var done := Transform3D.IDENTITY
 	if rounds and clip.loop:
@@ -208,7 +208,7 @@ func _ground(clip: Clip, time: float, rounds := true) -> Transform3D:
 
 
 ## Where a bone is, seen from the ground under the body.
-func _seen(clip: Clip, bone: int, time: float) -> Vector3:
+func _seen(clip: _Clip, bone: int, time: float) -> Vector3:
 	var inside := fposmod(time, clip.animation.length) if clip.loop else clampf(time, 0.0, clip.animation.length)
 	var root := skeleton.find_bone(root_bone)
 	var place := Transform3D.IDENTITY
@@ -221,7 +221,7 @@ func _seen(clip: Clip, bone: int, time: float) -> Vector3:
 
 
 ## One moment as numbers: the way ahead, where it looks then, the feet, their speed, and the speed of the body.
-func _describe(clip: Clip, time: float) -> PackedFloat32Array:
+func _describe(clip: _Clip, time: float) -> PackedFloat32Array:
 	var found := PackedFloat32Array()
 	var back := _ground(clip, time).affine_inverse()
 	var looks := PackedFloat32Array()
@@ -248,8 +248,8 @@ func _describe(clip: Clip, time: float) -> PackedFloat32Array:
 	return found
 
 
-func _measure() -> Data:
-	var data := Data.new()
+func _measure() -> _Data:
+	var data := _Data.new()
 	for i in _clips.size():
 		var clip := _clips[i]
 		if actions.has(clip.name):
@@ -280,7 +280,7 @@ func _measure() -> Data:
 
 
 ## Puts the moments in a tree: every branch is split in two halves by the number that differs most in it.
-func _plant(data: Data) -> void:
+func _plant(data: _Data) -> void:
 	var count := data.clips.size()
 	var order := PackedInt32Array(range(count))
 	data.firsts = [0]
@@ -466,7 +466,7 @@ func _axis(of: Quaternion) -> Vector3:
 	return of.get_axis() * of.get_angle() if of.w < 0.9999999 else Vector3.ZERO
 
 
-func _pose(clip: Clip, bone: int, time: float) -> Transform3D:
+func _pose(clip: _Clip, bone: int, time: float) -> Transform3D:
 	var inside := fposmod(time, clip.animation.length) if clip.loop else clampf(time, 0.0, clip.animation.length)
 	if bone != skeleton.find_bone(root_bone):
 		return _bone(clip, bone, inside)
@@ -527,7 +527,7 @@ func _physics_process(delta: float) -> void:
 
 ## A foot has to go over the ground as it does in the clip. Blending, turn_help and hurry make it go otherwise. That difference
 ## is collected here, and given back while the foot is in the air, where nobody sees it.
-func _plant_feet(clip: Clip, moved: Transform3D, ran: float, delta: float) -> void:
+func _plant_feet(clip: _Clip, moved: Transform3D, ran: float, delta: float) -> void:
 	var into := skeleton.global_basis.inverse()
 	var back := Transform3D(Basis(Vector3.UP, turn * delta), into * velocity * delta).affine_inverse()
 	for side in 2:

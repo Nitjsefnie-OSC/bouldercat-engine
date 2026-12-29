@@ -83,7 +83,7 @@ func test_the_triangles_look_to_the_air_and_have_no_cracks(t) -> void:
 	var wrong := 0
 	var count := 0
 	var sides := {}
-	for block: BcCaves.Block in caves._blocks.values():
+	for block: BcCaves._Block in caves._blocks.values():
 		var corner := caves._corner(block)
 		for i in range(0, block.faces.size(), 3):
 			var a := block.faces[i]

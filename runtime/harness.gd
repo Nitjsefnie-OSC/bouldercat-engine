@@ -42,12 +42,12 @@ var told_twice := {} # Names in agent_state() that were reported already.
 var eyes: RefCounted # runtime/eyes.gd, once it is needed.
 var strip: Array[Image] = []
 var strip_frames := []
-var tester: Tester # While a test runs. What goes wrong with its input is its failure.
+var tester: _Tester # While a test runs. What goes wrong with its input is its failure.
 var players := {} # Every node that can play sound, with the last sound it began.
 var sounds := [] # That began since the step did.
 
 ## On a virtual screen the pointer moves along, for games that ask where it is. The events that gives would be double.
-class OnlyOurMouse:
+class _OnlyOurMouse:
 	extends Node
 	var harness: SceneTree
 
@@ -108,7 +108,7 @@ func _start() -> void:
 		process_frame.connect(_bench_begins)
 		RenderingServer.frame_pre_draw.connect(_bench_draws)
 	if mode == "play" and job.get("virtual_screen", false):
-		var filter := OnlyOurMouse.new()
+		var filter := _OnlyOurMouse.new()
 		filter.harness = self
 		root.add_child(filter)
 	last_usec = Time.get_ticks_usec()
@@ -361,7 +361,7 @@ func _property_types(list: Array[Dictionary]) -> Dictionary:
 #region test
 
 ## What a test function gets as its argument.
-class Tester:
+class _Tester:
 	extends RefCounted
 	var tree: SceneTree
 	var failures := []
@@ -543,7 +543,7 @@ class Tester:
 
 
 ## Tells whether a script gave an error, which ends a function halfway.
-class ScriptErrors:
+class _ScriptErrors:
 	extends Logger
 	var count := 0
 
@@ -559,7 +559,7 @@ func _test() -> void:
 	var passed := 0
 	var tests := []
 	var normal_speed := Engine.time_scale
-	var errors := ScriptErrors.new()
+	var errors := _ScriptErrors.new()
 	OS.add_logger(errors)
 	for path in files:
 		if not path.get_file().begins_with("test_"):
@@ -574,7 +574,7 @@ func _test() -> void:
 		for name: String in takes:
 			if not name.begins_with("test_") or (filter and not (path + ":" + name).contains(filter)):
 				continue
-			tester = Tester.new()
+			tester = _Tester.new()
 			tester.tree = self
 			seed(int(job.get("seed", 1))) # So that a test does the same when it runs alone.
 			var object: Object = script.new()

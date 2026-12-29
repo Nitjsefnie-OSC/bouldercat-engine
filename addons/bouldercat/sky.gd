@@ -112,7 +112,8 @@ func _ready() -> void:
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	environment.fog_enabled = true
 	environment.fog_sky_affect = 0.0
-	environment.ssao_enabled = true
+	# Not in Compatibility: at a lower resolution it draws stripes on the ground there, and phones have no time for it.
+	environment.ssao_enabled = RenderingServer.get_current_rendering_method() == "forward_plus"
 	environment.ssao_intensity = 1.5
 	environment.glow_enabled = true
 	environment.glow_bloom = 0.02

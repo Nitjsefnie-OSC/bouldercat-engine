@@ -17,13 +17,13 @@ var eye_height := 1.0
 var why: Dictionary[String, int] = {}
 
 var _actor: Node3D
-var _found: Array[Found] = []
+var _found: Array[_Found] = []
 var _rules: Array[Callable] = []
 var _names: PackedStringArray = []
 var _without_ground := 0
 
 
-class Found:
+class _Found:
 	extends RefCounted
 	var place := Vector3.ZERO
 	## Higher is better. Only to compare with others of the same search.
@@ -78,7 +78,7 @@ func spots(kind: StringName, within := INF) -> BcSearch:
 ## Moves each place so far down or up to the ground, and drops those without ground within "reach" meters or on a slope
 ## steeper than "steepest" degrees. One ray for each place. Do this before asking what is better.
 func on_ground(reach := 5.0, steepest := 45.0) -> BcSearch:
-	var kept: Array[Found] = []
+	var kept: Array[_Found] = []
 	for found in _found:
 		var hit := _ray(found.place + Vector3.UP * reach, found.place + Vector3.DOWN * reach)
 		if hit and (hit.normal as Vector3).y >= cos(deg_to_rad(steepest)):
@@ -179,13 +179,13 @@ func _is_reachable(place: Vector3, close: float) -> bool:
 # The answer.
 
 ## The best place that is allowed, or null.
-func best() -> Found:
+func best() -> _Found:
 	var found := run(1)
 	return found[0] if found else null
 
 
 ## The best places that are allowed, the best one first.
-func run(how_many := 1000000) -> Array[Found]:
+func run(how_many := 1000000) -> Array[_Found]:
 	why = {"places": _found.size() + _without_ground}
 	if _without_ground:
 		why["on_ground"] = _without_ground
@@ -193,9 +193,9 @@ func run(how_many := 1000000) -> Array[Found]:
 		_found[i]._number = i
 	# Equal scores keep their order, so the same search always gives the same answer.
 	var order := _found.duplicate()
-	order.sort_custom(func(a: Found, b: Found) -> bool: return a.score > b.score or a.score == b.score and a._number < b._number)
-	var good: Array[Found] = []
-	for found: Found in order:
+	order.sort_custom(func(a: _Found, b: _Found) -> bool: return a.score > b.score or a.score == b.score and a._number < b._number)
+	var good: Array[_Found] = []
+	for found: _Found in order:
 		if good.size() >= how_many:
 			break
 		if _allowed(found):
@@ -203,7 +203,7 @@ func run(how_many := 1000000) -> Array[Found]:
 	return good
 
 
-func _allowed(found: Found) -> bool:
+func _allowed(found: _Found) -> bool:
 	for i in _rules.size():
 		if not _rules[i].call(found.place):
 			_dropped(_names[i], 1)
@@ -215,8 +215,8 @@ func _dropped(name: String, count: int) -> void:
 	why[name] = why.get(name, 0) + count
 
 
-func _add(place: Vector3) -> Found:
-	var found := Found.new()
+func _add(place: Vector3) -> _Found:
+	var found := _Found.new()
 	found.place = place
 	_found.append(found)
 	return found

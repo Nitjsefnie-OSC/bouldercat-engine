@@ -85,6 +85,14 @@ class Repository(unittest.TestCase):
         explained = set().union(*(re.findall(r"`([a-z_]+)`", path.read_text(encoding="utf-8")) for path in (REPO / "docs").glob("*.md")))
         self.assertEqual(sorted(codes - explained - {"file", "line"}), [])  # Those are no codes.
 
+    def test_classes_inside_our_scripts_have_names_of_their_own(self) -> None:
+        """A game with `class_name Cell` would break a script of the add-on that has a class Cell inside."""
+        for path in [*(REPO / "addons").rglob("*.gd"), *(REPO / "runtime").glob("*.gd")]:
+            for name in re.findall(r"^class (\w+)", path.read_text(encoding="utf-8"), re.MULTILINE):
+                self.assertTrue(name.startswith("_"), f"{path.name}: call it _{name}")
+            for name in re.findall(r"^class_name (\w+)", path.read_text(encoding="utf-8"), re.MULTILINE):
+                self.assertTrue(name.startswith("Bc"), f"{path.name}: {name}")
+
     def test_shared_results(self) -> None:
         for path in (REPO / "results").glob("*.json"):
             result = json.loads(path.read_text(encoding="utf-8"))

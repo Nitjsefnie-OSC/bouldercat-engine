@@ -29,8 +29,8 @@ npx bouldercat new my_game --template 3d    # or 2d, platformer, racing, world, 
 npx bouldercat test my_game
 ```
 
-npm still has version 0.1.0, which has the templates `2d`, `3d`, `world` and `balance`. This page describes the newest version: for
-`platformer`, `racing` and the newest commands, use Git until 0.2.0 is on npm.
+This page describes the newest version. `npx bouldercat --version` tells which one you have: 0.1.0 has only the templates `2d`, `3d`,
+`world` and `balance`, and not the newest commands.
 
 Or with Git, and `./bouldercat` instead of `npx bouldercat` (on Windows `py bouldercat`):
 

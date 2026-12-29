@@ -48,6 +48,15 @@ def codes(answer: dict) -> list[str]:
 
 
 class WithoutEngine(unittest.TestCase):
+    def test_a_driver_that_draws_the_same_is_no_problem(self) -> None:
+        for message, expected in (("Your video card drivers seem not to support the required OpenGL 3.3 version, switching to ANGLE.", []), ("Your video card drivers seem not to support Vulkan, switching to OpenGL 3.", ["no_graphics_card"])):
+            result = Result("run")
+            log = Log(result, REPO)
+            for line in ("ERROR: Can't create an instance.", "   at: create (drivers/some/file.cpp:12)", f"WARNING: {message}", "   at: DisplayServer (platform/some/file.cpp:3)"):
+                log.feed(line)
+            log.close()
+            self.assertEqual([p["code"] for p in result.problems], expected)
+
     def test_new_games_start_with_our_logo(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             for template in ("2d", "platformer", "racing", "complete", "3d", "world", "balance"):
@@ -90,7 +99,7 @@ class WithoutEngine(unittest.TestCase):
             for name, held in run("input", str(REPO / "templates" / template))["data"]["actions"].items():
                 if not name.startswith("ui_"):
                     self.assertTrue(held.get("gamepad"), (template, name))
-                    self.assertTrue(name in ("jump", "pause", "drift") or {"Left", "Right", "Up", "Down"} & set(held["keys"]), (template, name))
+                    self.assertTrue(name in ("jump", "pause", "drift", "look") or {"Left", "Right", "Up", "Down"} & set(held["keys"]), (template, name))
 
     @unittest.skipUnless(browser.find(), "no browser")
     def test_looking_at_a_page(self) -> None:

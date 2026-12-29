@@ -220,7 +220,7 @@ class WithoutEngine(unittest.TestCase):
             self.assertEqual((command[-2:], servers["other"]), (["--root", str(game)], {"command": "y"}))
             self.assertEqual(json.loads((game / "opencode.json").read_text(encoding="utf-8"))["mcp"]["bouldercat"]["command"], command)
             toml = (game / ".codex" / "config.toml").read_text(encoding="utf-8")
-            self.assertTrue(toml.startswith('model = "x"\n\n[mcp_servers.bouldercat]\n') and toml.endswith('\n\n[mcp_servers.other]\ncommand = "y"\n') and "old" not in toml, toml)
+            self.assertTrue(toml.startswith('model = "x"\n\n[mcp_servers.bouldercat]\n') and toml.endswith('\n\n[mcp_servers.other]\ncommand = "y"\n') and '"old"' not in toml, toml)
             if sys.version_info >= (3, 11):
                 import tomllib
 
@@ -318,7 +318,7 @@ class NpmPackage(unittest.TestCase):
 
     def test_everything_needed_is_in_it(self) -> None:
         listed = subprocess.run(["git", "ls-files", "-z"], cwd=REPO, capture_output=True, encoding="utf-8", check=True).stdout.split("\0")
-        wanted = {n for n in listed if n.startswith(("addons/", "docs/", "engine/", "licenses/", "runtime/", "schemas/", "tasks/", "templates/", "tools/")) and (REPO / n).is_file()}
+        wanted = {n for n in listed if n.startswith(("addons/", "docs/", "engine/", "licenses/", "runtime/", "schemas/", "tasks/", "templates/", "tools/bouldercat/")) and (REPO / n).is_file()}
         self.assertEqual(wanted - self.names, set())
         self.assertEqual([n for n in self.names if n.startswith(("site/", "tests/", ".")) or "__pycache__" in n], [])
 

@@ -6,6 +6,7 @@ extends SceneTree
 ## behind the marker below. This script never evaluates text from the project or from an agent as code.
 
 const MARK := "@@BC "
+const MOST_VALUES := 24 # Variables that are told with an error.
 const SKIP_FOLDERS := [".godot", ".git", ".bouldercat"]
 
 var job: Dictionary
@@ -21,6 +22,8 @@ var work_began := 0
 var frame_times := PackedFloat32Array()
 var cpu_times := PackedFloat32Array()
 var gpu_times := PackedFloat32Array()
+var process_began := 0
+var parts := {"physics": 0.0, "process": 0.0, "drawing": 0.0} # Milliseconds of the processor, of all frames together.
 var peaks := {}
 var counted := {} # Of what can make a frame slow, how much there was in the frame before.
 var came := {"shaders": [], "nodes": [], "resources": []} # And how much came in each frame.
@@ -42,6 +45,7 @@ var told_twice := {} # Names in agent_state() that were reported already.
 var eyes: RefCounted # runtime/eyes.gd, once it is needed.
 var strip: Array[Image] = []
 var strip_frames := []
+var script_errors := _ScriptErrors.new()
 var tester: _Tester # While a test runs. What goes wrong with its input is its failure.
 var players := {} # Every node that can play sound, with the last sound it began.
 var sounds := [] # That began since the step did.
@@ -66,6 +70,9 @@ func _initialize() -> void:
 	job = parsed
 	mode = str(job.get("mode", ""))
 	seed(int(job.get("seed", 1)))
+	if mode not in ["check", "facts", "bench"]:
+		script_errors.harness = self
+		OS.add_logger(script_errors)
 	if job.get("touch", false):
 		Input.emulate_touch_from_mouse = true # Now DisplayServer.is_touchscreen_available() says yes.
 	_start.call_deferred()
@@ -105,7 +112,7 @@ func _start() -> void:
 		OS.low_processor_usage_mode_sleep_usec = 1
 		RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
 		physics_frame.connect(_bench_begins)
-		process_frame.connect(_bench_begins)
+		process_frame.connect(_bench_processes)
 		RenderingServer.frame_pre_draw.connect(_bench_draws)
 	if mode == "play" and job.get("virtual_screen", false):
 		var filter := _OnlyOurMouse.new()
@@ -162,6 +169,8 @@ func _check_rules() -> void:
 
 # The engine is about to stop. Without a result it was the game that asked for it.
 func _finalize() -> void:
+	if script_errors.harness:
+		OS.remove_logger(script_errors)
 	if not answered:
 		_send({"event": "quit", "mode": mode, "frames": frame})
 
@@ -448,7 +457,7 @@ class _Tester:
 
 	func fail(message: String) -> void:
 		var where := _where()
-		failures.append({"message": message, "file": where.get("source", ""), "line": where.get("line", 0)})
+		failures.append({"message": message, "file": where.get("source", ""), "line": where.get("line", 0), "values": tree.moment().get("values", {})})
 
 	# The line of the test. After an await it can't be known any more, so whoever waits asks before.
 	func _where() -> Dictionary:
@@ -542,14 +551,113 @@ class _Tester:
 		return why
 
 
-## Tells whether a script gave an error, which ends a function halfway.
+## Counts the errors of scripts, because each ends a function halfway. And tells what the variables held at that moment.
 class _ScriptErrors:
 	extends Logger
+	var harness: SceneTree
 	var count := 0
+	var told := {} # Places in scripts. An error often comes back in every frame.
+	var one_at_a_time := Mutex.new()
 
-	func _log_error(_function: String, _file: String, _line: int, _code: String, _rationale: String, _editor_notify: bool, error_type: int, _backtraces: Array[ScriptBacktrace]) -> void:
-		if error_type == Logger.ERROR_TYPE_SCRIPT:
-			count += 1
+	func _log_error(_function: String, file: String, line: int, _code: String, _rationale: String, _editor_notify: bool, error_type: int, _backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type != Logger.ERROR_TYPE_SCRIPT:
+			return
+		one_at_a_time.lock()
+		count += 1
+		var place := "%s:%d" % [file, line]
+		if place not in told:
+			told[place] = true
+			var moment: Dictionary = harness.moment()
+			if not moment.is_empty():
+				harness._send({"event": "values", "file": file, "line": line, "moment": moment})
+		one_at_a_time.unlock()
+
+
+## Where the script of the game is now: what its variables hold, and who called it. Only the variables that this function uses.
+func moment() -> Dictionary:
+	var calls := PackedStringArray()
+	var values := {}
+	for trace in Engine.capture_script_backtraces(true):
+		for i in trace.get_frame_count():
+			var file := trace.get_frame_file(i)
+			if file == (get_script() as Script).resource_path:
+				if calls.is_empty():
+					continue
+				break
+			if calls.is_empty():
+				for k in trace.get_local_variable_count(i):
+					var name := trace.get_local_variable_name(i, k)
+					if not name.begins_with("@") and not is_same(trace.get_local_variable_value(i, k), tester):
+						values[name] = _shown(trace.get_local_variable_value(i, k))
+				var used := _words_of_function(file, trace.get_frame_line(i))
+				for k in trace.get_member_variable_count(i):
+					var name := trace.get_member_variable_name(i, k)
+					if name in used:
+						values["self." + name if name in values else name] = _shown(trace.get_member_variable_value(i, k))
+			calls.append("%s (%s:%d)" % [trace.get_frame_function(i), file, trace.get_frame_line(i)])
+	if calls.is_empty():
+		return {}
+	for name: String in values.keys().slice(MOST_VALUES):
+		values.erase(name)
+	return {"values": values, "called_from": calls.slice(1, 7)}
+
+
+func _words_of_function(path: String, line: int) -> Dictionary:
+	var lines := FileAccess.get_file_as_string(path).split("\n")
+	var words := {}
+	if line < 1 or line > lines.size():
+		return words
+	var first := line - 1
+	while first > 0 and not lines[first].strip_edges().trim_prefix("static ").begins_with("func "):
+		first -= 1
+	var depth := lines[first].length() - lines[first].strip_edges(true, false).length()
+	var word := RegEx.create_from_string("[^\\W\\d]\\w*")
+	for i in range(first, lines.size()):
+		var text := lines[i].strip_edges(true, false)
+		if i > first and text and not text.begins_with("#") and lines[i].length() - text.length() <= depth:
+			break
+		for found in word.search_all(text):
+			words[found.get_string()] = true
+	return words
+
+
+# A value in a few words. Never calls a script of the game.
+func _shown(value: Variant, inside := false) -> Variant:
+	match typeof(value):
+		TYPE_OBJECT:
+			if not is_instance_valid(value):
+				return null if str(value) == "<null>" else "freed"
+			if value is Node:
+				return "%s (%s)" % [value.get_path(), value.get_class()] if value.is_inside_tree() else "%s (%s), not in the tree" % [value.name, value.get_class()]
+			if value is Resource and value.resource_path:
+				return "%s (%s)" % [value.resource_path, value.get_class()]
+			var script := value.get_script() as Script
+			return "%s (%s)" % [script.get_global_name(), value.get_class()] if script and script.get_global_name() else value.get_class()
+		TYPE_FLOAT:
+			return snappedf(value, 0.0001) if is_finite(value) else str(value) # "nan" and "inf" say what is wrong.
+		TYPE_STRING, TYPE_STRING_NAME, TYPE_NODE_PATH:
+			return str(value) if str(value).length() <= 100 else "%s... (%d letters)" % [str(value).left(100), str(value).length()]
+		TYPE_DICTIONARY:
+			if inside:
+				return "%d entries" % value.size()
+			var some := {}
+			for key: Variant in value.keys().slice(0, 8):
+				some[str(_shown(key, true))] = _shown(value[key], true)
+			if value.size() > 8:
+				some["..."] = "%d more" % (value.size() - 8)
+			return some
+		TYPE_BOOL, TYPE_NIL, TYPE_INT, TYPE_VECTOR2, TYPE_VECTOR2I, TYPE_VECTOR3, TYPE_VECTOR3I, TYPE_VECTOR4, TYPE_VECTOR4I, TYPE_QUATERNION, TYPE_COLOR:
+			return _plain(value)
+	if typeof(value) >= TYPE_ARRAY:
+		if inside:
+			return "%d items" % value.size()
+		var some := []
+		for i in mini(value.size(), 8):
+			some.append(_shown(value[i], true))
+		if value.size() > 8:
+			some.append("... %d more" % (value.size() - 8))
+		return some
+	return str(value).left(100)
 
 
 func _test() -> void:
@@ -559,8 +667,6 @@ func _test() -> void:
 	var passed := 0
 	var tests := []
 	var normal_speed := Engine.time_scale
-	var errors := _ScriptErrors.new()
-	OS.add_logger(errors)
 	for path in files:
 		if not path.get_file().begins_with("test_"):
 			continue
@@ -582,12 +688,13 @@ func _test() -> void:
 				root.add_child(object)
 			_send({"event": "test", "file": path, "name": name})
 			var skipped := false
-			var before := errors.count
+			var before := script_errors.count
+			script_errors.told.clear()
 			for step: String in ["before_each", name, "after_each"]:
 				if step in takes and not (skipped and step == name):
 					await object.callv(step, [tester] if takes[step] > 0 else [])
 				if step == "before_each":
-					skipped = errors.count > before or not tester.failures.is_empty()
+					skipped = script_errors.count > before or not tester.failures.is_empty()
 			begin_step({})
 			mouse_position = Vector2.ZERO
 			for node in tester.opened:
@@ -604,7 +711,7 @@ func _test() -> void:
 			Engine.time_scale = normal_speed
 			await process_frame
 			for failure: Dictionary in tester.failures:
-				_send({"event": "problem", "code": "test_failed", "message": "%s: %s" % [name, failure.message], "file": failure.file if failure.file else path, "line": failure.line})
+				_send({"event": "problem", "code": "test_failed", "message": "%s: %s" % [name, failure.message], "file": failure.file if failure.file else path, "line": failure.line, "moment": {"values": failure.values}})
 			if skipped:
 				_send({"event": "problem", "code": "test_skipped", "message": "%s wasn't run, because before_each went wrong." % name, "file": path})
 			elif tester.checks == 0 and tester.failures.is_empty():
@@ -614,7 +721,6 @@ func _test() -> void:
 			tests.append({"file": path, "name": name, "ok": good, "checks": tester.checks})
 			_send({"event": "tested", "test": tests.back()})
 			tester = null
-	OS.remove_logger(errors)
 	_finish({"tests": tests, "passed": passed, "failed": tests.size() - passed})
 
 #endregion
@@ -897,11 +1003,21 @@ func _bench_begins() -> void:
 		work_began = Time.get_ticks_usec()
 
 
+func _bench_processes() -> void:
+	_bench_begins()
+	process_began = Time.get_ticks_usec()
+
+
 # What the processor did for this frame, without waiting for the graphics card. That one's time is of a few frames ago.
 func _bench_draws() -> void:
 	var viewport := root.get_viewport_rid()
 	if work_began and not frame_times.is_empty():
-		cpu_times.append((Time.get_ticks_usec() - work_began) / 1000.0 + RenderingServer.viewport_get_measured_render_time_cpu(viewport) + RenderingServer.get_frame_setup_time_cpu())
+		var now := Time.get_ticks_usec()
+		var drawing := RenderingServer.viewport_get_measured_render_time_cpu(viewport) + RenderingServer.get_frame_setup_time_cpu()
+		parts.physics += (process_began - work_began) / 1000.0
+		parts.process += (now - process_began) / 1000.0
+		parts.drawing += drawing
+		cpu_times.append((now - work_began) / 1000.0 + drawing)
 		gpu_times.append(RenderingServer.viewport_get_measured_render_time_gpu(viewport))
 	work_began = 0
 
@@ -942,6 +1058,9 @@ func _bench_frame() -> void:
 	counted = counts
 	if clock < warmup:
 		return
+	if job.get("profile") and frame_times.is_empty():
+		_send({"event": "measuring"})
+		EngineDebugger.profiler_enable("scripts", true)
 	frame_times.append(elapsed)
 	for name: String in came:
 		came[name].append(int(counts[name] - before.get(name, counts[name])))
@@ -951,7 +1070,11 @@ func _bench_frame() -> void:
 			value /= 1048576.0
 		peaks[item[0]] = maxf(peaks.get(item[0], 0.0), value)
 	if clock >= warmup + seconds:
-		_finish({"frame_ms": Array(frame_times), "peaks": peaks, "renderer": RenderingServer.get_current_rendering_method(), "driver": RenderingServer.get_current_rendering_driver_name(), "gpu": RenderingServer.get_video_adapter_name(), "size": [root.size.x, root.size.y], "gpu_type": RenderingServer.get_video_adapter_type(), "processor": OS.get_processor_name(), "threads": OS.get_processor_count(), "cpu_ms": Array(cpu_times), "gpu_ms": Array(gpu_times), "adapt": _adapted(), "came": came})
+		if job.get("profile"):
+			EngineDebugger.profiler_enable("scripts", false) # This prints what it found.
+		for part: String in parts:
+			parts[part] /= maxi(1, cpu_times.size())
+		_finish({"cpu_parts_ms": parts, "frame_ms": Array(frame_times), "peaks": peaks, "renderer": RenderingServer.get_current_rendering_method(), "driver": RenderingServer.get_current_rendering_driver_name(), "gpu": RenderingServer.get_video_adapter_name(), "size": [root.size.x, root.size.y], "gpu_type": RenderingServer.get_video_adapter_type(), "processor": OS.get_processor_name(), "threads": OS.get_processor_count(), "cpu_ms": Array(cpu_times), "gpu_ms": Array(gpu_times), "adapt": _adapted(), "came": came})
 
 #endregion
 #region play
@@ -1507,6 +1630,7 @@ func _command(command: Dictionary) -> void:
 		"step":
 			command["frames"] = clampi(int(command.get("frames", 600 if command.has("until") else 1)), 1, 36000)
 			job["current"] = command
+			script_errors.told.clear()
 			begin_step(command)
 			frames_left = command.frames
 			strip.clear()
@@ -1517,6 +1641,7 @@ func _command(command: Dictionary) -> void:
 			job["seed"] = int(command.get("seed", job.get("seed", 1)))
 			job["current"] = command
 			rules_broken.clear()
+			script_errors.told.clear()
 			seed(int(job.seed))
 			begin_step({})
 			if command.get("reload", _agents("agent_reset").is_empty()):

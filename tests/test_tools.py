@@ -769,6 +769,85 @@ func _ready() -> void:
         data = run("test", path)["data"]
         self.assertEqual(([t["ok"] for t in data["tests"]], data["passed"], data["failed"]), ([True, False], 1, 1))
 
+    def test_an_error_tells_what_the_variables_held(self) -> None:
+        path = self.write({"main.gd": """extends Node2D
+
+var health := 3
+var unused := "not in the function"
+var target: Node2D
+var long := range(100)
+
+
+func _ready() -> void:
+	if not OS.has_feature("never"):
+		hit(2, "slime")
+
+
+func hit(amount: int, who: String) -> void:
+	var left := health - amount
+	var none := 0.0 / 0.0
+	var gone := Node.new()
+	gone.free()
+	for i in long.size():
+		if i == 5:
+			target.position = Vector2(left, 0.5)
+
+
+func _process(_delta: float) -> void:
+	breakpoint
+	target.position.x += 1
+""", "tests/test_a.gd": """extends RefCounted
+
+
+func test_sum(t) -> void:
+	var sum := 0
+	for i in 4:
+		sum += i
+	t.eq(sum, 5)
+"""})
+        first, second = [p for p in run("run", path)["problems"] if p["code"] == "script_error"]
+        self.assertEqual((first["line"], first["called_from"]), (21, ["_ready (res://main.gd:11)"]))
+        self.assertEqual(first["values"], {"amount": 2, "who": "slime", "left": 1, "none": "nan", "gone": "freed", "i": 5, "health": 3, "target": None, "long": [*range(8), "... 92 more"]})
+        self.assertEqual((second["line"], second["values"], second["count"] > 10, "called_from" in second), (26, {"_delta": 0.0167, "target": None}, True, False))
+        self.assertEqual([(p["code"], p["values"]) for p in run("test", path)["problems"]], [("test_failed", {"sum": 6})])
+        found = run("play", path, "--steps", '[{"frames": 1}, {"frames": 1}]')["problems"]  # Told again in each step.
+        self.assertEqual([p["step"] for p in found if p["line"] == 26 and p.get("values")], [0, 1, 2], found)
+        self.assertIn('"left": 1', call(["run", path])[0].as_text())
+
+    def test_what_takes_the_time(self) -> None:
+        path = self.write({"main.gd": """extends Node2D
+
+
+func _process(_delta: float) -> void:
+	for i in 4:
+		slow()
+	quick()
+
+
+func slow() -> float:
+	var sum := 0.0
+	for i in 20000:
+		sum += sqrt(i)
+	return sum
+
+
+func quick() -> void:
+	pass
+"""})
+        answer = run("bench", path, "--headless", "--seconds", "1", "--warmup", "0.3", "--profile")
+        self.assertTrue(answer["ok"], answer)
+        found = answer["data"]["profile"]
+        slow, by_name = found["functions"][0], {f["function"]: f for f in found["functions"]}
+        self.assertEqual((slow["function"], slow["file"], slow["line"], round(slow["calls"])), ("slow", "res://main.gd", 10, 4))
+        self.assertGreater(by_name["_process"]["ms_with_calls"], by_name["_process"]["ms"] + 0.9 * slow["ms"])
+        self.assertLess(slow["ms"], 1.5 * found["frame_ms_median"] + 1)
+        self.assertEqual(codes(run("bench", path, "--profile", "--counts")), ["usage"])
+        if has_screen() or shutil.which("xvfb-run"):
+            found = run("bench", path, "--size", "160x90", "--seconds", "3", "--warmup", "1", "--profile")["data"]
+            self.assertEqual(found["profile"]["functions"][0]["function"], "slow")
+            self.assertGreater(found["cpu_parts_ms"]["process"], found["cpu_parts_ms"]["physics"])
+            self.assertTrue(all(p["gpu_ms"] >= 0 and not p["pass"].startswith("vp_") for p in found["profile"]["passes"]), found)
+
     def test_many_seeds_and_a_report(self) -> None:
         path = self.write({"main.gd": "extends Node2D\n", "tests/test_a.gd": """extends RefCounted
 

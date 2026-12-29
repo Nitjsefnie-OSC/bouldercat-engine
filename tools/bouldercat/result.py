@@ -109,6 +109,10 @@ class Result:
         for p in self.problems:
             place = f"{p['file']}:{p.get('line', 0)}: " if p.get("file") else ""
             lines.append(f"  {p['severity']}: {place}{p['message']} [{p['code']}]")
+            if p.get("called_from"):
+                lines.append(f"    called from: {', '.join(p['called_from'])}")
+            if p.get("values"):
+                lines.append(f"    values: {json.dumps(p['values'], ensure_ascii=False)}")
             if p.get("hint"):
                 lines.append(f"    hint: {p['hint']}")
         for key, value in self.data.items():

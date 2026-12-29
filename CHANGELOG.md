@@ -20,6 +20,10 @@ First version, experimental.
 
 Added for finding mistakes:
 
+- An error in a script tells what the variables held at that moment and who called the function, and a failed check in a
+  test does too: `docs/problems.md`.
+- `bench --profile` finds the functions of scripts and the passes of the graphics card that take the most time:
+  `docs/measuring.md`.
 - `agent_rules()`: what must hold in every frame of a game, checked by `run`, `test`, `shot`, `play` and `fuzz`: `docs/testing.md`.
 - `fuzz` plays a game at random, makes the way to each mistake as short as possible, and keeps it as a test.
 - `test --seeds 20` runs every test with that many seeds and tells which ones fail. `test --junit report.xml` writes a report

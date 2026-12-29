@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import collections
 import hashlib
 import itertools
 import json
@@ -68,6 +69,10 @@ _IGNORE = ("ObjectDB instances leaked at exit", "resources still in use at exit"
 _IGNORE_FROM = ("at: is_cmdline_mode (", "drivers/alsa/", "drivers/pulseaudio/", "drivers/wasapi/", "audio_driver.cpp")  # And a computer without sound.
 
 
+# Warnings of the compiler about taste: a parameter that every _process() has, and "as", which is there to give null.
+_NO_MISTAKE = re.compile(r'^The parameter ".*" is never used|^"as" will silently return')
+
+
 class Log:
     """Turns the output of the engine into problems, and passes on what the harness sends."""
 
@@ -77,7 +82,9 @@ class Log:
         self.seen: dict[tuple[Any, ...], dict[str, Any]] = {}
         self.current_file = self.current_test = ""
         self.tail: list[str] = []
+        self.printed: list[str] | None = None  # Everything, from the moment that this is a list.
         self.script_errors = 0
+        self.advice = False
 
     def feed(self, line: str) -> dict[str, Any] | None:
         """Returns the message if this line comes from the harness."""
@@ -95,9 +102,20 @@ class Log:
                 self.current_file = message["path"]
                 return None
             if message.get("event") == "problem":
-                self.add(message.get("severity", "error"), message["code"], message["message"], message.get("file", ""), int(message.get("line", 0) or 0), message.get("hint", ""))
+                self.add(message.get("severity", "error"), message["code"], message["message"], message.get("file", ""), int(message.get("line", 0) or 0), message.get("hint", ""), message.get("moment"))
+                return None
+            if message.get("event") == "values":  # They come right after the error itself.
+                for p in reversed(self.result.problems):
+                    if (p["code"], p.get("file"), p.get("line")) == ("script_error", message["file"], message["line"]):
+                        p.update({k: v for k, v in message["moment"].items() if v})
+                        break
+                return None
+            if message.get("event") == "measuring":
+                self.printed = []
                 return None
             return message
+        if self.printed is not None:
+            self.printed.append(line)
         self.tail = (self.tail + [line])[-60:]
         head = _HEAD.match(line)
         if head:
@@ -106,7 +124,13 @@ class Log:
             self.open = {"severity": "error" if head[2] == "ERROR" else "warning", "code": _CODE.get(kind, "engine_error" if head[2] == "ERROR" else "engine_warning"), "message": head[3], "file": "", "line": 0}
         elif self.open is not None:
             place = _PLACE.search(line)
-            if place and not self.open["line"]:
+            if "at: GDScript::reload (" in line and self.open["severity"] == "warning":
+                # The compiler says this with --debug. Only 'check' passes it on, and nothing about the harness, which has no place.
+                if place and self.advice and not _NO_MISTAKE.search(self.open["message"]):
+                    self.open.update(code="script_warning", file=place["file"] or "", line=int(place["line"]))
+                else:
+                    self.open = None
+            elif place and not self.open["line"]:
                 self.open["file"], self.open["line"] = place["file"] or "", int(place["line"])
             elif any(text in line for text in _IGNORE_FROM):
                 self.open = None
@@ -133,7 +157,7 @@ class Log:
         else:
             self.add("warning", "engine_warning", message, "", 0, "")
 
-    def add(self, severity: str, code: str, message: str, file: str, line: int, hint: str) -> None:
+    def add(self, severity: str, code: str, message: str, file: str, line: int, hint: str, moment: dict[str, Any] | None = None) -> None:
         self.script_errors += code in ("script_error", "rule_broken")
         inside = _PLACE_IN_TEXT.match(message)
         if inside:
@@ -153,6 +177,7 @@ class Log:
         if len(self.seen) < 200:
             self.result.problem(code, message, severity=severity, file=file, line=line, hint=hint, test=self.current_test)
             self.seen[key] = self.result.problems[-1]
+            self.seen[key].update({k: v for k, v in (moment or {}).items() if v})
 
 
 # --------------------------------------------------------------------------------------------------------------------------
@@ -218,8 +243,11 @@ class Game:
             command += ["--fixed-fps", str(fixed), "--audio-driver", "Dummy"]
         if renderer:
             command += ["--rendering-method", renderer]
+        if job["mode"] not in ("bench", "facts"):
+            command += ["--debug", "--ignore-error-breaks"]  # Without --debug the engine forgets the names of local variables. Nothing waits for a person.
         command += arguments or []
         self.result, self.log = result, Log(result, project)
+        self.log.advice = job["mode"] == "check"
         self.saves = Saves(project, window)
         self.process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={**os.environ, **(environment or {}), Saves.VARIABLE: self.saves.folder.name, "BOULDERCAT_JOB": json.dumps(job)}, start_new_session=os.name != "nt")
         # With a limit, so that a game that never stops printing waits for us instead of filling the memory.
@@ -563,6 +591,9 @@ def _measure(result: Result, engine: str, project: Path, *, seconds: float, warm
     job = {"mode": "bench", "seconds": seconds, "warmup": warmup, "scene": scene, "seed": seed, "counts": counts, "step": 1 / COUNTS_FPS}
     answer = Game(engine, project, job, result, window=window, size=size, renderer=renderer, fixed=COUNTS_FPS if counts else 0, environment={**environment, "BOULDERCAT_ADAPT": "1" if adapt else "0"}).finish(timeout + seconds + warmup)
     times = answer.pop("frame_ms", [])
+    parts = answer.pop("cpu_parts_ms", {})
+    if window and not counts:
+        answer["cpu_parts_ms"] = {part: round(ms, 3) for part, ms in parts.items()}
     if not times:
         raise Stop("no_measurement", "No frames were measured.", "Try './bouldercat run' first; its problems tell why.", 1)
     answer["measured"] = summarize(times)
@@ -608,12 +639,53 @@ def _find_limit(answer: dict[str, Any], window: bool) -> None:
     answer["limited_by"] = None if not middle["gpu"] or not answer["graphics_card"] or waiting else max(middle, key=lambda name: middle[name])
 
 
-def bench(result: Result, engine: str, project: Path, *, rounds: int, compare: str, output: str, baseline: str, tolerance: float, most: str, **options: Any) -> None:
+def _lines_of(path: Path) -> list[str]:
+    try:
+        return path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return []
+
+
+def _profile(engine: str, project: Path, *, seconds: float, warmup: float, scene: str, size: str, renderer: str, window: bool, seed: int, adapt: bool, timeout: float, **_: Any) -> dict[str, Any]:
+    """What takes the time. In a run of its own, because looking takes time too."""
+    job = {"mode": "bench", "profile": True, "seconds": seconds, "warmup": warmup, "scene": scene, "seed": seed}
+    looking = ["--debug", "--ignore-error-breaks", *(["--gpu-profile"] if window else [])]
+    game = Game(engine, project, job, Result("bench"), window=window, size=size, renderer=renderer, fixed=0, arguments=looking, environment={"BOULDERCAT_ADAPT": "1" if adapt else "0"})
+    times = game.finish(timeout + seconds + warmup).get("frame_ms", [])
+    if not times:
+        raise Stop("no_measurement", "The game ran, but not a second time to find what takes the time.", exit_code=1)
+    lines = game.log.printed or []
+    functions, passes, blocks, total = [], collections.defaultdict(float), 0, False
+    for line, after in itertools.pairwise([*lines, ""]):
+        total = total or line.startswith("ACCUMULATED:")  # Before that come lines about one frame in each second.
+        name = re.match(r"\d+:(.*)::(\d+)::(.+)$", line)
+        spent = re.match(r"\s*total: ([\d.]+)/.*self: ([\d.]+)/.*calls: (\d+)", after)
+        if total and name and spent and name[1].startswith("res://") and float(spent[2]) > 0:
+            functions.append({"function": name[3], "file": name[1], "line": int(name[2]), "ms": round(float(spent[2]) * 1000 / len(times), 4), "ms_with_calls": round(float(spent[1]) * 1000 / len(times), 4), "calls": round(int(spent[3]) / len(times), 2)})
+        blocks += line.startswith("GPU PROFILE")
+        drawn = re.match(r"\s+-(.+): ([\d.]+)ms$", line)
+        if drawn and blocks > 1 and not drawn[1].startswith("vp_"):  # The first one began in the warmup. And those only say where a viewport ends.
+            passes[drawn[1]] += float(drawn[2])
+    functions.sort(key=lambda f: -f["ms"])
+    for function in functions[:10]:  # The engine tells the first line inside it.
+        lines = _lines_of(project / function["file"].removeprefix("res://"))
+        above = [i for i, text in enumerate(lines[:function["line"]], 1) if re.search(r"\bfunc\b", text)]
+        function["line"] = above[-1] if above else function["line"]
+    found: dict[str, Any] = {"scripts_ms": round(sum(f["ms"] for f in functions), 3), "functions": functions[:10]}
+    if window:
+        found["passes"] = [{"pass": name, "gpu_ms": round(ms / (blocks - 1), 3)} for name, ms in sorted(passes.items(), key=lambda item: -item[1])[:12]]
+    found["frame_ms_median"] = summarize(times)["frame_ms_median"]
+    return found
+
+
+def bench(result: Result, engine: str, project: Path, *, rounds: int, compare: str, output: str, baseline: str, tolerance: float, most: str, profile: bool = False, **options: Any) -> None:
     """Measures frame times. With --compare, one switch of the engine is measured on and off in turns."""
     if compare and baseline:
         raise Stop("usage", "--compare and --baseline don't go together.", exit_code=2)
     if options["counts"] and (compare or options["adapt"] or not options["window"]):
         raise Stop("usage", "--counts looks at the same moments on every computer, so it doesn't go together with --compare, --adapt or --headless.", exit_code=2)
+    if profile and (compare or options["counts"]):
+        raise Stop("usage", "--profile doesn't go together with --compare or --counts.", exit_code=2)
     before = read_baseline(baseline) if baseline else None
     limits = read_limits(most)
     if compare:
@@ -645,6 +717,8 @@ def bench(result: Result, engine: str, project: Path, *, rounds: int, compare: s
     result.data.update(best)
     if rounds > 1:
         result.data["runs"] = [r["measured"] for r in runs]
+    if profile:
+        result.data["profile"] = _profile(engine, project, **options)
     path = Path(output).expanduser().resolve() if output else output_folder(project) / ("bench.json" if options["window"] else "bench_headless.json")
     if before:
         compare_with(result, before, tolerance)

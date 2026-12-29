@@ -74,7 +74,7 @@ TOOLS: list[dict[str, Any]] = [
     {"name": "shot", "description": "Pictures of the game at the given moments.", "inputSchema": _schema(project=PROJECT, at={"type": "array", "items": {"type": "number", "minimum": 0, "maximum": 600}, "maxItems": 8, "description": "Seconds. Default [1]."}, strip={"type": "boolean", "description": "All in one picture, to see movement."}, size={"type": "string", "description": "Such as 390x844. Several with commas: a problem tells its size. Default 1280x720."}, shapes={"type": "boolean", "description": "Also draw the collision shapes."}, touch=TOUCH, describe={"type": "boolean", "description": "Also tell in words which nodes can be seen, where, how large, in which color, and what would look better."}, baseline={"type": "string", "description": "An earlier picture: tells what changed since."}, scene=SCENE, seed=SEED, timeout=TIMEOUT)},
     {"name": "fuzz", "description": "Play the game at random to find mistakes. Each becomes a test with the shortest way to it.", "inputSchema": _schema(project=PROJECT, minutes={"type": "number", "exclusiveMinimum": 0, "maximum": 60, "description": "Of game time, which passes much faster than a clock. Default 5."}, scene=SCENE, seed=SEED)},
     {"name": "export", "description": "Make a finished game. Returns where it is.", "inputSchema": _schema(project=PROJECT, platform={"enum": ["windows", "linux", "macos", "web"], "description": "Default: this computer."}, timeout=TIMEOUT)},
-    {"name": "bench", "description": "Measure frame times, with an earlier bench.json as baseline or with one engine switch on and off.", "inputSchema": _schema(project=PROJECT, seconds=SECONDS, rounds={"type": "integer", "minimum": 1, "maximum": 10}, compare={"type": "string", "description": "Name of a switch."}, baseline={"type": "string"}, adapt={"type": "boolean", "description": "Let the game fit itself to this computer."}, scene=SCENE, timeout=TIMEOUT)},
+    {"name": "bench", "description": "Measure frame times.", "inputSchema": _schema(project=PROJECT, seconds=SECONDS, rounds={"type": "integer", "minimum": 1, "maximum": 10}, compare={"type": "string", "description": "An engine switch, on and off."}, baseline={"type": "string", "description": "An earlier bench.json."}, profile={"type": "boolean", "description": "Also what takes the time."}, adapt={"type": "boolean", "description": "Let the game fit this computer."}, scene=SCENE, timeout=TIMEOUT)},
     {"name": "play_start", "description": "Start a game that stands still until the next step. Returns the first observation and the names of the input actions.", "inputSchema": _schema(project=PROJECT, scene=SCENE, seed=SEED, window={"type": "boolean", "description": "Needed for pictures."}, size={"type": "string", "description": "Of the window, such as 640x360."}, image_width={"type": "integer", "minimum": 0, "description": "Makes pictures smaller, for fewer tokens."}, shapes={"type": "boolean", "description": "Collision shapes in pictures."}, touch=TOUCH, timeout={"type": "number", "exclusiveMinimum": 0, "maximum": 3600, "description": "Seconds, for each step too. Default 60."})},
     {"name": "play_step", "description": "Hold input, let time pass, and look at the result.", "inputSchema": _schema(["session"], session={"type": "string"}, **STEP["properties"])},
     {"name": "play_stop", "description": "End a game that was started with play_start.", "inputSchema": _schema(["session"], session={"type": "string"})},
@@ -150,9 +150,7 @@ class Server:
                 options.append(f"--{key}={a[key]}")
         if "at" in a:
             options.append("--at=" + ",".join(str(float(x)) for x in a["at"]))
-        if a.get("adapt"):
-            options.append("--adapt")
-        for key in ("strip", "shapes", "touch", "describe"):
+        for key in ("strip", "shapes", "touch", "describe", "adapt", "profile"):
             if a.get(key):
                 options.append(f"--{key}")
         if a.get("baseline"):

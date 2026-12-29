@@ -14,7 +14,7 @@ during a collision or a name of Godot 3, the hint explains it in plain words.
 
 | Code | What it means, and what to do |
 |---|---|
-| `script_error` | a mistake in a script. The rest of that function is skipped |
+| `script_error` | a mistake in a script. The rest of that function is skipped. `values` and `called_from` tell more, see below |
 | `engine_error`, `engine_warning` | the engine refused something. The place is the line of the script that asked for it, if there is one |
 | `push_error`, `push_warning` | the game said so itself, with `push_error()` or `push_warning()` |
 | `shader_error` | a mistake in a shader. It is found when something is drawn, so by `check`, `shot` and `run --window` |
@@ -27,6 +27,21 @@ during a collision or a name of Godot 3, the hint explains it in plain words.
 | `crash_when_quitting` | all work was done, and then the engine crashed. Often a thread that still runs |
 | `harness_failed` | the part of Bouldercat inside the game couldn't do its work. The message says why |
 | `no_graphics_card` | drawn with a simpler renderer, so 3D can look different: `docs/playing.md` |
+
+## What the variables held
+
+An error in a script comes with what a person would look up in a debugger:
+
+```json
+{"code": "script_error", "message": "Invalid assignment of property or key 'position' ... on a base object of type 'Nil'.",
+ "file": "res://enemy.gd", "line": 20, "called_from": ["_ready (res://enemy.gd:27)"],
+ "values": {"amount": 2, "left": 1, "target": null, "health": 3}}
+```
+
+`values` has the arguments and local variables of the function, and the variables of the script that it uses, at the moment it went
+wrong. `"freed"` is an object that is gone, and `"nan"` a number that is none. Long lists and texts are cut short. With an
+error that comes back, they are of the first time. A failed check in a test has the `values` of that test. So there is no need to add
+`print()` and run again. `bench` leaves them out, because looking takes time.
 
 ## Conversations
 

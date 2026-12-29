@@ -5,10 +5,13 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from .project import Session, wrong_step
 from .result import Result, Stop
+
+if TYPE_CHECKING:
+    from .coverage import Coverage
 
 ENDING = ".play.json"
 SKIP = {".godot", ".git", ".bouldercat"}
@@ -33,9 +36,9 @@ def _read(path: Path) -> dict[str, Any]:
     return found
 
 
-def _play(engine: str, project: Path, recording: dict[str, Any], timeout: float) -> list[dict[str, Any]]:
+def _play(engine: str, project: Path, recording: dict[str, Any], timeout: float, coverage: Coverage | None = None) -> list[dict[str, Any]]:
     """Plays it from the start, up to the first step that goes wrong. Returns the problems, with the step."""
-    session = Session(engine, project, timeout=timeout, **{k: recording[k] for k in ("scene", "seed", "size", "touch") if k in recording})
+    session = Session(engine, project, timeout=timeout, coverage=coverage, **{k: recording[k] for k in ("scene", "seed", "size", "touch") if k in recording})
     problems: list[dict[str, Any]] = []
     try:
         answer = session.first
@@ -98,7 +101,7 @@ def save(session: Session, name: str, replace: bool) -> dict[str, Any]:
     return answer
 
 
-def test(result: Result, engine: str, project: Path, *, filter: str, timeout: float) -> None:
+def test(result: Result, engine: str, project: Path, *, filter: str, timeout: float, coverage: Coverage | None = None) -> None:
     """Plays every recording of the project, each in a game of its own."""
     for path in sorted(project.rglob("*" + ENDING)):
         place = path.relative_to(project)
@@ -109,7 +112,7 @@ def test(result: Result, engine: str, project: Path, *, filter: str, timeout: fl
         try:
             recording = _read(path)
             checks = _checks(recording)
-            problems = _play(engine, project, recording, timeout)
+            problems = _play(engine, project, recording, timeout, coverage)
         except ValueError as e:
             problems = [{"severity": "error", "code": "recording_not_loaded", "message": str(e)}]
         except Stop as stop:

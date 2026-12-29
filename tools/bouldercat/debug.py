@@ -6,7 +6,6 @@ Uses the debugger that Godot has on standard input and output (--debug), so no e
 from __future__ import annotations
 
 import json
-import os
 import queue
 import re
 import time
@@ -19,7 +18,6 @@ from .result import EXIT_USAGE, Result, Stop
 MOST_CHARACTERS = 200  # Of one value.
 MOST_NAMES = 40  # Of one object or function.
 MOST_CALLS = 8  # Of the stack.
-_READS = 1024  # The engine reads a command in a piece of this many bytes.
 MOST_EXPRESSION = 900  # Bytes, so that it fits in there with what is put around it.
 _END = "@@"  # No command of the debugger. What it answers to that ends the answer before it.
 _WRONG = 'Error: Invalid command, enter "help" for assistance.'
@@ -155,16 +153,7 @@ class Debugger:
             return "stop", "\n".join(why).removesuffix("'")
 
     def write(self, *commands: str) -> None:
-        assert self.game.process.stdin
-        try:
-            for command in commands:
-                data = command.encode()
-                # On Windows the engine takes everything that is waiting as one command. When each fills a whole piece, it gets
-                # them one by one. It takes the spaces off itself.
-                self.game.process.stdin.write((data.ljust(_READS - 1) if os.name == "nt" else data) + b"\n")
-            self.game.process.stdin.flush()
-        except (OSError, ValueError):
-            pass  # It has stopped; wait() finds out.
+        self.game.tell(*commands)
 
     def ask(self, *commands: str) -> list[list[str]]:
         """What the debugger says to each command, while the game stands still."""

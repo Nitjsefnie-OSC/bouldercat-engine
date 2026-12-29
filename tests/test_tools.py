@@ -1361,6 +1361,133 @@ func quick() -> void:
             self.assertGreater(found["cpu_parts_ms"]["process"], found["cpu_parts_ms"]["physics"])
             self.assertTrue(all(p["gpu_ms"] >= 0 and not p["pass"].startswith("vp_") for p in found["profile"]["passes"]), found)
 
+    def test_what_no_test_ever_runs(self) -> None:
+        # Every way in which a line can begin. The engine itself says which of them it reaches.
+        main = """extends Node2D
+
+var plain := 4
+var health := 5:
+	set(value):
+		health = value
+		plain += 1
+	get:
+		return health
+var other: int:
+	get = _other
+
+
+class Inner:
+	var a := 1
+
+	func inside() -> int:
+		return a
+
+	func forgotten() -> void: a = 2
+
+
+static func _twice(x: int) -> int: return x * 2
+
+
+func _other() -> int:
+	return 1
+
+
+func _ready() -> void:
+	const LOCAL = 5
+	@warning_ignore("unused_variable")
+	var something := 5
+	if plain == 100: # Never.
+		print("no")
+		print("no")
+	elif (plain == 4 and
+			LOCAL == 5):
+		plain += (
+			1 +
+			2
+		)
+	else:
+		print("no")
+	for i in [
+		1,
+		2,
+	]:
+		if i == 1:
+			continue
+		plain += _twice(i)
+	while plain < 20:
+		plain += 1
+	match plain:
+		1, 2:
+			print("no")
+		20:
+			plain = 16
+		_:
+			print("no")
+	var dict := {
+		"a": 1,
+		"b": func() -> int:
+			var y := 5
+			return y,
+		"c": [func(): return 3, func():
+			print("no")
+			return 4],
+	}
+	dict.b.call()
+	dict.c[0].call()
+	[1, 2].map(func(z: int) -> int:
+		z += 1
+		return z)
+	health = 3
+	var text := \"\"\"
+	if a: # No line of the script.
+	b\"\"\"
+	print(text, health, other, Inner.new().inside())
+	var thread := Thread.new()
+	thread.start(_work)
+	thread.wait_to_finish()
+	await get_tree().process_frame
+	if plain == 17:
+		return
+	print("never")
+	print("never")
+
+
+func _work() -> void:
+	for i in 500:
+		plain += 0
+
+
+func _process(_delta: float) -> void:
+	if Input.is_action_pressed("ui_accept"):
+		plain = 77
+
+
+func agent_state() -> Dictionary:
+	return {"plain": plain}
+"""
+        kept = '{"steps": [{"frames": 3, "actions": ["ui_accept"], "expect": {"plain": 77}}]}'
+        other = "extends Node\n\n\nfunc _init() -> void:\n\tprint(1)\n\n\nstatic func never() -> void:\n\tpass\n"
+        path = self.write({
+            "main.gd": main, "my things/a b.gd": other, "main.tscn": '[gd_scene format=3]\n\n[ext_resource type="Script" path="res://main.gd" id="1"]\n\n[node name="Main" type="Node2D" groups=["agent"]]\nscript = ExtResource("1")\n',
+            "tests/test_a.gd": 'extends RefCounted\n\n\nfunc test_a(t) -> void:\n\tvar main: Node = await t.scene("res://main.tscn")\n\tawait t.frames(3)\n\tt.eq(main.plain, 17)\n\tvar other: Node = load("res://my things/a b.gd").new()\n\tother.free()\n',
+        })
+        answer = run("test", path, "--coverage")
+        self.assertEqual(answer["problems"], [])
+        found = answer["data"]["coverage"]
+        lines = main.splitlines()
+        self.assertEqual([(f["function"], f["lines"]) for f in found["never_called"]], [("Inner.forgotten", 1), ("agent_state", 1), ("never", 1)])
+        self.assertEqual([(p["function"], lines[p["line"] - 1].strip(), p["lines"], p.get("behind", p.get("after"))) for p in found["not_reached"]], [
+            ("_ready", 'print("no")', 2, "if plain == 100:"), ("_ready", 'print("no")', 2, '"c": [func(): return 3, func():'), ("_ready", 'print("never")', 2, "if plain == 17:"),
+            ("_ready", 'print("no")', 1, "else: after elif (plain == 4 and"), ("_ready", 'print("no")', 1, "1, 2:"), ("_ready", 'print("no")', 1, "_:"), ("_process", "plain = 77", 1, 'if Input.is_action_pressed("ui_accept"):'),
+        ])
+        self.assertEqual(found["lines"] - found["reached"], 13)
+        Path(path, "tests", "kept.play.json").write_text(kept, encoding="utf-8")
+        again = run("test", path, "--coverage")
+        self.assertEqual((again["problems"], again["data"]["coverage"]["reached"]), ([], found["reached"] + 2))  # Also agent_state().
+        self.assertEqual(codes(run("test", path, "--coverage", "--seeds", "2")), ["usage"])
+        whole = Server(Path(path), None).answer({"id": 1, "method": "tools/call", "params": {"name": "test", "arguments": {"coverage": True, "filter": "test_a"}}})
+        self.assertEqual(whole["result"]["structuredContent"]["data"]["coverage"], found)
+
     def test_many_seeds_and_a_report(self) -> None:
         path = self.write({"main.gd": "extends Node2D\n", "tests/test_a.gd": """extends RefCounted
 

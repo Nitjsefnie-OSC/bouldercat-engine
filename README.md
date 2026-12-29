@@ -120,7 +120,7 @@ Line 13 never lets the health drop below 1. The answer also has every variable a
 | `move` | move or rename a file or folder, and repair every path that leads to it |
 | `rename` | give a function, variable or signal another name, everywhere: in scripts, scenes and animations. The compiler says what belongs to it |
 | `run` | run the game and report every error, and in a longer run what is never freed |
-| `test` | run `test_*` functions and games that were kept as a test, with one seed or many, and with a report for CI |
+| `test` | run `test_*` functions and games that were kept as a test, with one seed or many, with what no test ever runs, and with a report for CI |
 | `shot` | make pictures, in one size of the window or several; tell in words what is in them, find what changed since an earlier one, and find texts and buttons that are off screen, cut off, covered or hard to read |
 | `play` | control the game step by step, with keys, mouse, gamepad or fingers |
 | `debug` | which line changes a value, how a value goes in time, and at any line or script error: every variable, who called it, and what the next lines change |

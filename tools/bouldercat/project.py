@@ -17,7 +17,7 @@ import threading
 import time
 import zlib
 from pathlib import Path
-from typing import Any, Iterator
+from typing import TYPE_CHECKING, Any, Iterator
 
 from . import hints
 from .engine import USER_FOLDER, work
@@ -25,7 +25,12 @@ from .members import unknown
 from .result import REPO, Result, Stop, TemporaryFolder, together
 from .scenes import Scenes
 
+if TYPE_CHECKING:
+    from .coverage import Coverage
+
 HARNESS = REPO / "runtime" / "harness.gd"
+_PROMPT = re.compile("^(?:debug> )+")  # Of the debugger, which writes it before whatever comes next.
+_READS = 1024  # The engine reads a command for its debugger in a piece of this many bytes.
 MARK = "@@BC "
 SPLASH = "res://addons/bouldercat/splash.png"
 FPS = 60  # The clock in every mode except bench: each frame is 1/60 s, however long it takes to compute.
@@ -234,7 +239,7 @@ class Saves:
 class Game:
     """One run of the engine with the harness."""
 
-    def __init__(self, engine: str, project: Path, job: dict[str, Any], result: Result, *, window: bool = False, size: str = "", fixed: int = FPS, renderer: str = "", arguments: list[str] | None = None, environment: dict[str, str] | None = None):
+    def __init__(self, engine: str, project: Path, job: dict[str, Any], result: Result, *, window: bool = False, size: str = "", fixed: int = FPS, renderer: str = "", arguments: list[str] | None = None, environment: dict[str, str] | None = None, coverage: Coverage | None = None):
         size = size or own_size(project)
         if not re.fullmatch(r"[1-9]\d{0,4}x[1-9]\d{0,4}", size):
             raise Stop("usage", f"Expected a size such as 1280x720, found '{size}'.", exit_code=2)
@@ -259,7 +264,8 @@ class Game:
         self.result, self.log = result, Log(result, project)
         self.log.advice = job["mode"] == "check"
         self.saves = Saves(project, window)
-        self.process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={**os.environ, **(environment or {}), Saves.VARIABLE: self.saves.folder.name, "BOULDERCAT_JOB": json.dumps(job)}, start_new_session=os.name != "nt")
+        self.coverage = coverage
+        self.process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={**os.environ, **(environment or {}), **(coverage.environment() if coverage else {}), Saves.VARIABLE: self.saves.folder.name, "BOULDERCAT_JOB": json.dumps(job)}, start_new_session=os.name != "nt")
         # With a limit, so that a game that never stops printing waits for us instead of filling the memory.
         self.lines: queue.Queue[str | None] = queue.Queue(maxsize=10000)
         self.reader = threading.Thread(target=self._read, daemon=True)
@@ -288,13 +294,24 @@ class Game:
             if line is None:
                 self.log.close()
                 return
-            if "Debugger Break, Reason:" in line:
-                self._write(b"c")  # Go on. With --debug a stack overflow still waits for a person, whatever else was asked.
+            line = _PROMPT.sub("", line)
+            if line.startswith("Debugger Break, Reason:"):
                 self.log.close()
+                if not self.coverage:
+                    self.tell("c")  # Go on. With --debug a stack overflow still waits for a person, whatever else was asked.
                 continue
-            message = self.log.feed(line.replace("debug> ", "", 1) if line.startswith("debug> ") else line)
+            if self.coverage and self.coverage.took(line, self.tell):
+                continue
+            message = self.log.feed(line)
             if message is not None:
                 yield message
+
+    def tell(self, *commands: str) -> None:
+        """Says something to the debugger, while the game stands still."""
+        for command in commands:
+            # On Windows the engine takes everything that is waiting as one command. When each fills a whole piece, it gets
+            # them one by one. It takes the spaces off itself.
+            self._write(command.encode().ljust(_READS - 1) if os.name == "nt" else command.encode())
 
     def send(self, command: dict[str, Any]) -> None:
         self._write(json.dumps(command).encode())
@@ -910,7 +927,7 @@ def only_changes(old: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
 class Session:
     """A game that stands still until it gets the next command."""
 
-    def __init__(self, engine: str, project: Path, *, window: bool = False, size: str = "", scene: str = "", seed: int = 1, renderer: str = "", image_width: int = 0, shapes: bool = False, touch: bool = False, timeout: float = 60.0, environment: dict[str, str] | None = None):
+    def __init__(self, engine: str, project: Path, *, window: bool = False, size: str = "", scene: str = "", seed: int = 1, renderer: str = "", image_width: int = 0, shapes: bool = False, touch: bool = False, timeout: float = 60.0, environment: dict[str, str] | None = None, coverage: Coverage | None = None):
         ensure_imported(engine, project, timeout)
         self.result, self.timeout = Result("play"), timeout
         self.engine, self.project = engine, project
@@ -920,7 +937,7 @@ class Session:
         self.went_wrong = ""
         self.told: dict[str, Any] = {}  # The last observation, for "changes".
         job = {"mode": "play", "scene": scene, "seed": seed, "output": str(output_folder(project) / "play_%d.png"), "image_width": image_width, "touch": touch}
-        self.game = Game(engine, project, job, self.result, window=window, size=size, renderer=renderer, arguments=_SHAPES if shapes else None, environment=environment)
+        self.game = Game(engine, project, job, self.result, window=window, size=size, renderer=renderer, arguments=_SHAPES if shapes else None, environment=environment, coverage=coverage)
         try:
             self.first = self.told = self._answer()
             self.frame = int(self.first.get("frame", 0))

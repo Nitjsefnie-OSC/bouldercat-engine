@@ -153,6 +153,7 @@ def parser() -> Parser:
     p = add("test", "Run the test_* functions in test_*.gd.", True)
     p.add_argument("--filter", default="", help="only tests with this text in 'file:function'")
     p.add_argument("--seeds", type=count, default=1, metavar="NUMBER", help="run every test with this many seeds, beginning at --seed, and tell which ones fail")
+    p.add_argument("--coverage", action="store_true", help="also tell which functions no test ever called, and which lines never ran")
     p.add_argument("--junit", default="", metavar="FILE", help="also write a report in the XML that GitHub and other CI programs read")
     p = add("shot", "Make pictures of the game.", True)
     p.add_argument("--at", default="1", help="moments in seconds, separated by commas (default 1)")
@@ -391,7 +392,7 @@ def execute(a: argparse.Namespace, result: Result) -> None:
         elif a.command == "test":
             from .testing import test
 
-            test(result, path, folder, filter=a.filter, seed=a.seed, seeds=a.seeds, junit=a.junit, timeout=a.timeout)
+            test(result, path, folder, filter=a.filter, seed=a.seed, seeds=a.seeds, junit=a.junit, coverage=a.coverage, timeout=a.timeout)
         elif a.command == "shot":
             project.shot(result, path, folder, moments=moments(a.at), strip=a.strip, shapes=a.shapes, touch=a.touch, describe=a.describe, baseline=a.baseline, tolerance=a.tolerance, output=a.output, size=a.size, scene=a.scene, seed=a.seed, renderer=a.renderer, timeout=a.timeout)
         elif a.command == "bench":

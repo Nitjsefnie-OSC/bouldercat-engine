@@ -73,6 +73,8 @@ Added for finding mistakes:
   `docs/measuring.md`.
 - `agent_rules()`: what must hold in every frame of a game, checked by `run`, `test`, `shot`, `play` and `fuzz`: `docs/testing.md`.
 - `fuzz` plays a game at random, makes the way to each mistake as short as possible, and keeps it as a test.
+- `test --coverage` tells which functions no test ever calls, and which lines never ran, with the condition that never held:
+  `docs/testing.md`.
 - `test --seeds 20` runs every test with that many seeds and tells which ones fail. `test --junit report.xml` writes a report
   that GitHub and other CI programs can read. A problem names the test it belongs to, and every test begins with the seed
   anew: `docs/testing.md`.

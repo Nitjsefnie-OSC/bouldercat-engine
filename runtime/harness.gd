@@ -65,6 +65,22 @@ class _OnlyOurMouse:
 			get_viewport().set_input_as_handled()
 
 
+func _init() -> void:
+	# For test --coverage. The autoloads of the game are made before _initialize().
+	var lines: Variant = JSON.parse_string(FileAccess.get_file_as_string(OS.get_environment("BOULDERCAT_COVERAGE"))) if OS.has_environment("BOULDERCAT_COVERAGE") else null
+	if lines is Dictionary:
+		printerr("BOULDERCAT_COVERAGE %d" % get_instance_id())
+		for file: String in lines:
+			for line: float in lines[file]:
+				EngineDebugger.insert_breakpoint(int(line), file)
+
+
+## The debugger asks this for a script with a space in its path.
+func forget_line(file: String, line: int) -> String:
+	EngineDebugger.remove_breakpoint(line, file)
+	return "Removed breakpoint at %s:%d" % [file, line] # As its command delete says it.
+
+
 func _initialize() -> void:
 	var parsed: Variant = JSON.parse_string(OS.get_environment("BOULDERCAT_JOB"))
 	if not parsed is Dictionary:

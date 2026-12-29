@@ -34,6 +34,9 @@ jobs:
           - label: Ubuntu, Python 3.10
             os: ubuntu-latest
             python: "3.10"
+          - label: Ubuntu, ARM
+            os: ubuntu-24.04-arm
+            python: ""
           - label: Windows
             os: windows-latest
             python: ""
@@ -49,12 +52,11 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: runner.os != 'macOS'
         with:
           path: |
             .bouldercat/godot
             .bouldercat/templates
-          key: godot-${{ runner.os }}-${{ hashFiles('engine/upstream.json', 'engine/templates.json') }}
+          key: godot-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('engine/upstream.json', 'engine/templates.json') }}
       - name: Virtual screen
         if: runner.os == 'Linux'
         run: | # Now and then a server of Ubuntu stops answering, and then this would wait until the job ends.
@@ -63,12 +65,7 @@ jobs:
             sudo dpkg --configure -a
           done
           exit 1
-      - name: Skip engine setup on macOS
-        if: runner.os == 'macOS'
-        run: |
-          echo "Skipping bouldercat setup on macOS: engine/upstream.json does not pin a macOS Godot build yet; engine tests skip automatically."
-      - if: runner.os != 'macOS'
-        run: python bouldercat setup --text
+      - run: ${{ runner.os == 'macOS' && 'python3' || 'python' }} bouldercat setup --text
       - run: ${{ runner.os == 'macOS' && 'python3' || 'python' }} -m unittest discover -s tests -v
 
   source:

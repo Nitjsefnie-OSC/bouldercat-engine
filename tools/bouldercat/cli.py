@@ -136,7 +136,7 @@ def parser() -> Parser:
     p = add("fuzz", "Play the game at random to find mistakes, and keep the shortest way to each one as a test.", True)
     p.add_argument("--minutes", type=above_zero, default=5.0, help="of game time, which passes faster than a clock (default 5)")
     p.add_argument("--no-keep", action="store_true", help="put what is found in .bouldercat/found instead of tests")
-    p = add("export", "Make a finished game that runs on its own, for Windows, Linux or a web page.", True)
+    p = add("export", "Make a finished game that runs on its own, for Windows, Linux, macOS or a web page.", True)
     p.add_argument("--platform", default="", choices=["", *export.PLATFORMS], help="default: this computer")
     p.add_argument("--output", default="", help="a new folder (default <project>/.bouldercat/export/<platform>)")
     p.add_argument("--include", default="", help="more files to take along, such as '*.bin,levels/*'; json, txt, csv and cfg go along by themselves")

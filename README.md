@@ -83,7 +83,7 @@ codex mcp add bouldercat -- npx -y bouldercat mcp --root .
 | | |
 |---|---|
 | `doctor` | what is there and what is missing |
-| `setup` | download the official Godot 4.8 |
+| `setup` | download the official Godot 4.8, for Windows, Linux or a Mac |
 | `new` | make a project: `2d`, `3d`, `world` with endless ground and forests, or `balance` to learn in |
 | `check` | load every script, scene, shader and resource, and find what Godot leaves out of a scene in silence |
 | `tree` | show the nodes of a scene in a few lines, or everything of one node |
@@ -95,7 +95,7 @@ codex mcp add bouldercat -- npx -y bouldercat mcp --root .
 | `shot` | make pictures, in one size of the window or several; tell in words what is in them, find what changed since an earlier one, and find texts and buttons that are off screen, cut off, covered or hard to read |
 | `play` | control the game step by step |
 | `fuzz` | play at random to find mistakes, and keep the shortest way to each one as a test |
-| `export` | make a finished game for Windows, Linux or a web page |
+| `export` | make a finished game for Windows, Linux, macOS or a web page |
 | `train` | let a small neural network learn to play |
 | `bench` | measure frame times, tell whether the processor or the graphics card is the slow one, what made a frame stutter, and what got worse since an earlier measurement |
 | `docs` | search the documentation |

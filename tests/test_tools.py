@@ -3,6 +3,8 @@
 They use whatever engine `./bouldercat doctor` finds and are skipped when there is none.
 """
 
+import hashlib
+import io
 import json
 import os
 import re
@@ -15,6 +17,7 @@ import threading
 import time
 import unittest
 import unittest.mock
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from xml.etree import ElementTree
@@ -205,6 +208,26 @@ class WithoutEngine(unittest.TestCase):
                 unittest.mock.patch.object(engine, "host", return_value="linux"), unittest.mock.patch("platform.machine", return_value="x86_64"):  # Not every computer has a pinned download.
             self.assertEqual(codes(run("setup")), ["download_failed"])
             self.assertEqual([p for p in Path(folder).rglob("*") if p.is_file()], [])
+
+    def test_setup_takes_the_download_for_this_computer(self) -> None:
+        for system, machine, program in (("Linux", "aarch64", "linux.arm64"), ("Windows", "AMD64", "win64.exe"), ("Darwin", "arm64", "Godot.app/Contents/MacOS/Godot"), ("Darwin", "x86_64", "Godot.app/Contents/MacOS/Godot")):
+            packed = io.BytesIO()
+            with zipfile.ZipFile(packed, "w") as archive:
+                entry = zipfile.ZipInfo(program if system == "Darwin" else f"Godot_v4.8-stable_{program}")
+                entry.create_system, entry.external_attr = 3, 0o100755 << 16
+                archive.writestr(entry, "engine")
+            pins = {name: {**pin, "sha512": hashlib.sha512(packed.getvalue()).hexdigest()} for name, pin in engine.UPSTREAM["godot"]["downloads"].items()}
+            with self.subTest(system=system, machine=machine), tempfile.TemporaryDirectory() as folder, unittest.mock.patch.object(engine, "STATE", Path(folder)), \
+                    unittest.mock.patch.dict(engine.UPSTREAM["godot"], {"downloads": pins}), unittest.mock.patch("platform.system", return_value=system), \
+                    unittest.mock.patch("platform.machine", return_value=machine), unittest.mock.patch.object(engine, "version", return_value="4.8"), \
+                    unittest.mock.patch("urllib.request.urlopen", return_value=io.BytesIO(packed.getvalue())) as asked:
+                answer = run("setup")
+                self.assertTrue(answer["ok"], answer)
+                made = Path(answer["data"]["engine"]["path"])
+                self.assertTrue(made.as_posix().endswith(program), made)
+                self.assertIn({"Linux": "linux.arm64", "Windows": "win64", "Darwin": f"macos.{machine}"}[system], asked.call_args[0][0])
+                self.assertTrue(os.name == "nt" or os.access(made, os.X_OK))
+                self.assertEqual([p.name for p in (Path(folder) / "godot").iterdir()], [made.relative_to(Path(folder) / "godot").parts[0]])
 
     def test_an_engine_that_does_not_start_is_explained(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
@@ -905,8 +928,14 @@ print(json.dumps({{'type': 'result', 'usage': {{'input_tokens': 10 * number, 'ca
         run("check", str(path))  # This makes the .import files.
         before = files()
         answer = run("export", str(path))
-        self.assertEqual((answer["problems"], answer["data"].get("tried")), ([], True), answer)
-        self.assertIn(b"policy.json", Path(answer["data"]["game"]).read_bytes())
+        starts_here = engine.host() != "linux" or engine.machine() == "x86_64"
+        self.assertEqual((answer["problems"], answer["data"].get("tried")), ([], starts_here), answer)
+        made = Path(answer["data"]["game"])
+        if made.suffix == ".zip":  # On a Mac a game is a folder.
+            with zipfile.ZipFile(made) as archive:
+                self.assertIn(b"policy.json", archive.read(next(name for name in archive.namelist() if name.endswith(".pck"))))
+        else:
+            self.assertIn(b"policy.json", made.read_bytes())
         self.assertEqual(files(), before)
         answer = run("export", str(path), "--platform", "web", "--output", str(self.folder / "web"))
         self.assertTrue(answer["ok"], answer)
@@ -921,7 +950,7 @@ print(json.dumps({{'type': 'result', 'usage': {{'input_tokens': 10 * number, 'ca
         main = path / "main.gd"
         text = main.read_text(encoding="utf-8")
         main.write_text(text + '\n\nfunc _enter_tree() -> void:\n\tif not OS.has_feature("editor"):\n\t\tget_node("Nobody")\n', encoding="utf-8")
-        self.assertFalse(run("export", str(path))["ok"])
+        self.assertEqual(run("export", str(path))["ok"], not starts_here)
         main.write_text(text + "\nvar wrong: int = nothing_here\n", encoding="utf-8")
         answer = run("export", str(path))
         self.assertIn("script_error", codes(answer))

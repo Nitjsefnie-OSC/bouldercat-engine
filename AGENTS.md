@@ -50,7 +50,7 @@ For people there is `--text`.
 | Tests | `docs/testing.md` |
 | What a problem code means | `docs/problems.md` |
 | Seeing and controlling a game | `docs/playing.md` |
-| A finished game for Windows, Linux or the web | `docs/export.md` |
+| A finished game for Windows, Linux, macOS or the web | `docs/export.md` |
 | A game from the side with running and jumping | `docs/platform-games.md` |
 | Start menu, settings, other keys, pause, saving, credits, languages | `docs/complete-games.md` |
 | Large open worlds: ground, caves, forests, water, crowds, sky and weather, loading in cells | `docs/open-worlds.md` |

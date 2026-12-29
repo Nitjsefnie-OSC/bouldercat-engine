@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
-from . import api
+from . import api, csharp
 from .move import _BINARY, _COMPRESSED, _inside
 from .project import Game, ensure_imported, output_folder
 from .result import EXIT_USAGE, Result, Stop
@@ -126,6 +126,7 @@ class Code:
     name: str = ""  # Its class_name.
     base: str = ""  # What it extends: a path, or a class of the engine.
     members: dict[str, tuple[str, int]] = None  # type: ignore[assignment]  # Name: kind and line.
+    in_csharp: bool = False
 
 
 _CLASS = re.compile(r"^(?:@\w+(?:\([^)\n]*\))?\s*)*class_name\s+(\w+)", re.M)
@@ -133,7 +134,7 @@ _EXTENDS = re.compile(r"^(?:class_name\s+\w+\s+)?extends\s+(?:[\"']([^\"'\n]+)[\
 _MEMBER = re.compile(r"^(?:@\w+(?:\([^\n]*?\))?[ \t]+)*(?:static[ \t]+)?(func|var|signal|const|enum)[ \t]+(\w+)", re.M)
 
 
-def _codes(project: Path) -> dict[str, Code]:
+def _codes(project: Path, in_csharp: bool = False) -> dict[str, Code]:
     codes = {}
     for path in _walk(project):
         if path.suffix == ".gd":
@@ -144,6 +145,9 @@ def _codes(project: Path) -> dict[str, Code]:
             named, base = _CLASS.search(text), _EXTENDS.search(text)
             members = {m[2]: (m[1], text.count("\n", 0, m.start(2)) + 1) for m in _MEMBER.finditer(text)}
             codes["res://" + path.relative_to(project).as_posix()] = Code(text, named[1] if named else "", (base[1] or base[2]) if base else "RefCounted", members)
+        elif path.suffix == ".cs" and in_csharp:
+            text = path.read_text(encoding="utf-8-sig", errors="replace")
+            codes["res://" + path.relative_to(project).as_posix()] = Code(text, *csharp.of_class(text), {name: (kind, line) for kind, name, line, _, _ in csharp.members(text)}, True)
     names = {code.name: file for file, code in codes.items() if code.name}
     for file, code in codes.items():
         if code.base.startswith("uid://"):
@@ -443,6 +447,8 @@ def _node_path(value: str | None) -> str:
 
 def rename(result: Result, engine: str, project: Path, source: str, old: str, new: str, *, dry_run: bool, timeout: float) -> None:
     path = _inside(project, source)
+    if path.suffix == ".cs" and path.is_file():
+        raise Stop("usage", "rename knows GDScript, and this is C#.", "Change the name yourself. Then check names every place that still has the old one: the compiler does so for scripts, and check itself for scenes.", EXIT_USAGE)
     if path.suffix != ".gd" or not path.is_file():
         scripts = [p.relative_to(project).as_posix() for p in _walk(project) if p.suffix == ".gd"]
         raise Stop("file_not_found", f"There is no script {source} in this project.", Scenes.meant(near(source, scripts)) or "Give the script that has the name, such as actors/player.gd.", EXIT_USAGE)

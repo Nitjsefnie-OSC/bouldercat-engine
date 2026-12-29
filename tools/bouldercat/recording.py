@@ -116,7 +116,7 @@ def test(result: Result, engine: str, project: Path, *, filter: str, timeout: fl
         except ValueError as e:
             problems = [{"severity": "error", "code": "recording_not_loaded", "message": str(e)}]
         except Stop as stop:
-            problems = [{"severity": "error", "code": stop.code, "message": stop.message, "hint": stop.hint}]
+            problems = stop.problems
         good = not any(p["severity"] == "error" for p in problems)
         if good and not checks:
             problems.append(_checks_nothing(file))

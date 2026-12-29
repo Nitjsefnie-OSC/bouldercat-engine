@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterator
 
 from . import hints
+from .csharp import compile, inside, used
 from .engine import USER_FOLDER, work
 from .members import unknown
 from .result import REPO, Result, Stop, TemporaryFolder, together
@@ -66,6 +67,9 @@ def output_folder(project: Path) -> Path:
 
 _HEAD = re.compile(r"^(USER |SCRIPT |SHADER )?(ERROR|WARNING): ?(.*)$")
 _PLACE = re.compile(r"\((?P<file>(?:res|user)://[^()]*?)?:(?P<line>\d+)\)")
+# A line of the call stack of C#, as .NET writes it and as the engine does.
+_FRAME = re.compile(r"^\s+(?:at|\[\d+\]) (?P<function>.+) (?:in (?P<file>.+):line (?P<line>\d+)|\((?P<file2>[^()]+\.cs):(?P<line2>\d+)\))$")
+_EXCEPTION = re.compile(r"(?:[A-Za-z_]\w*\.)*\w*Exception: ")
 _PLACE_IN_TEXT = re.compile(r"^(?P<file>res://.+?):(?P<line>\d+) - (?P<message>.+)$")
 _CODE = {"SCRIPT ERROR": "script_error", "SHADER ERROR": "shader_error", "USER ERROR": "push_error", "USER WARNING": "push_warning"}
 # Remarks of the engine that say nothing about the project.
@@ -133,8 +137,12 @@ class Log:
             self.open = {"severity": "error" if head[2] == "ERROR" else "warning", "code": _CODE.get(kind, "engine_error" if head[2] == "ERROR" else "engine_warning"), "message": head[3], "file": "", "line": 0}
             if self.tail[-2:-1] and self.tail[-2].startswith("While attempting to print an error, another"):
                 self.open = None  # Of the editor's own list of errors, which isn't there yet.
+        elif self.open is not None and (frame := _FRAME.match(line)):
+            self._called(frame)
         elif self.open is not None:
             place = _PLACE.search(line)
+            if place and (place["file"] or "").endswith(".cs") and not self.open["line"]:
+                self.open["code"] = "push_error" if self.open["severity"] == "error" else "push_warning"  # The engine's own errors have a place in C++.
             if "at: GDScript::reload (" in line and self.open["severity"] == "warning":
                 # The compiler says this with --debug. Only 'check' passes it on, and nothing about the harness, which has no place.
                 if place and self.advice and not _NO_MISTAKE.search(self.open["message"]):
@@ -149,15 +157,29 @@ class Log:
                 self.close()
         return None
 
+    def _called(self, frame: re.Match[str]) -> None:
+        """Only what is in the game itself: around that are the engine and what the compiler made."""
+        assert self.open is not None
+        file, line = inside(frame["file"] or frame["file2"], self.project), int(frame["line"] or frame["line2"])
+        if not file:
+            return
+        if self.open["line"]:
+            if (file, line) != (self.open["file"], self.open["line"]):
+                self.open.setdefault("called_from", []).append(f"{re.sub(r'^.* (?=[^ ]+[(])', '', frame['function']).partition('(')[0]} ({file}:{line})")
+        else:
+            self.open["file"], self.open["line"] = file, line
+
     def close(self) -> None:
         if self.open is not None:
             p, self.open = self.open, None
+            if _EXCEPTION.match(p["message"]):
+                p["code"] = "script_error"
             if re.search("seem not to support.*switching to|switching to ANGLE", p["message"]):  # The second also in a virtual Mac.
                 self._other_driver(p["message"])
             elif p["message"] == "Shader compilation failed." and any(key[0] == "shader_error" for key in self.seen):
                 pass  # The error itself has been reported.
             elif not any(text in p["message"] for text in _IGNORE):
-                self.add(p["severity"], p["code"], p["message"], p["file"] or "", p["line"], "")
+                self.add(p["severity"], p["code"], p["message"], p["file"] or "", p["line"], "", {"called_from": p.get("called_from")})
 
     def _other_driver(self, message: str) -> None:
         """The engine found no Vulkan and goes on in another way. The errors before it are not of the project."""
@@ -260,7 +282,9 @@ class Game:
             command += ["--fixed-fps", str(fixed), "--audio-driver", "Dummy"]
         if renderer:
             command += ["--rendering-method", renderer]
-        if job["mode"] not in ("bench", "facts") and "--debug" not in (arguments or []):
+        # With --debug an exception in C# goes to the debugger, and only the place where .NET threw it is printed.
+        silent = job["mode"] in ("bench", "facts") or job["mode"] != "check" and not coverage and used(project)
+        if not silent and "--debug" not in (arguments or []):
             command += ["--debug", "--ignore-error-breaks"]  # Without --debug the engine forgets the names of local variables. Nothing waits for a person.
         command += arguments or []
         self.result, self.log = result, Log(result, project)
@@ -406,6 +430,7 @@ class Game:
 def import_project(engine: str, project: Path, result: Result, timeout: float) -> None:
     """Imports pictures, sounds and models, and makes the list of class names. Quick when nothing changed."""
     log = Log(result, project)
+    sources = compile(engine, project, result, timeout, whole=result.command == "check") if used(project) else None
     command = [engine, "--headless", "--path", str(project), "--import"]
     try:
         done = work(command, timeout)
@@ -416,6 +441,8 @@ def import_project(engine: str, project: Path, result: Result, timeout: float) -
     for line in (done.stdout + done.stderr).decode("utf-8", "replace").splitlines():
         log.feed(line)
     log.close()
+    if sources and sources[0].read_bytes() != sources[1]:  # The engine brought a .csproj of an older version up to date.
+        compile(engine, project, Result("build"), timeout)
     # The translations of project.godot are asked for before the import makes them out of a .csv file.
     made = {p["file"] for p in result.problems if p["message"].startswith("Cannot open file 'res://") and (project / p["file"][6:]).is_file()}
     result.problems = [p for p in result.problems if p.get("file") not in made or not p["message"].startswith(("Cannot open file", "Failed loading resource"))]
@@ -507,6 +534,9 @@ def check(result: Result, engine: str, project: Path, timeout: float) -> None:
     if facts:
         for p in scenes.compare(facts):
             result.problem(**p)
+        # The engine says this one without a file and a line.
+        signals = {m[1] for p in result.problems if p["code"] == "scene_unknown_signal" and (m := re.search(r'has no signal "(.+?)"', p["message"]))}
+        result.problems = [p for p in result.problems if not ((m := re.search(r"connect nonexistent signal '(.+?)'", p["message"])) and m[1] in signals)]
         wrong = {(p.get("file"), p.get("line")) for p in result.problems}
         for p in unknown(scenes, scenes.texts or {}, engine):
             if (p["file"], p["line"]) not in wrong:

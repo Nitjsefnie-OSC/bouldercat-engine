@@ -59,11 +59,16 @@ class TemporaryFolder:
 
 
 class Stop(Exception):
-    """Ends a command with a single problem."""
+    """Ends a command, mostly with a single problem."""
 
-    def __init__(self, code: str, message: str, hint: str = "", exit_code: int = EXIT_MISSING):
+    def __init__(self, code: str, message: str, hint: str = "", exit_code: int = EXIT_MISSING, problems: list[dict[str, Any]] | None = None):
         super().__init__(message)
         self.code, self.message, self.hint, self.exit_code = code, message, as_called(hint), exit_code
+        self.several = problems or []
+
+    @property
+    def problems(self) -> list[dict[str, Any]]:
+        return self.several or [{"severity": "error", "code": self.code, "message": self.message, **({"hint": self.hint} if self.hint else {})}]
 
 
 @dataclass

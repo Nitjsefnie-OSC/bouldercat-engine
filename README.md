@@ -106,7 +106,7 @@ Line 13 never lets the health drop below 1. The answer also has every variable a
 | | |
 |---|---|
 | `doctor` | what is there and what is missing |
-| `setup` | download the official Godot 4.8, for Windows, Linux or a Mac |
+| `setup` | download the official Godot 4.8, for Windows, Linux or a Mac; with `--dotnet` the version for [games in C#](docs/csharp.md) |
 | `new` | make a project from one of eight templates: [games to start from](#games-to-start-from) |
 | `check` | load every script, scene, shader and resource, and find what Godot leaves out of a scene in silence; with `--fix` it repairs what can only have been meant in one way, with `--unused` it lists the files that nothing uses |
 | `format` | give all scripts one style, without changing what they do |

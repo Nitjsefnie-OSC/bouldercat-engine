@@ -274,6 +274,7 @@ def api(result: Result, engine: str, asked: str, limit: int) -> None:
     classes = load(engine)
     asked = re.sub(r"[(<].*", "", asked.strip()).strip()
     by_case = {name.lower(): name for name in classes}
+    every = {n for one in classes.values() for i in one["items"] for n in (i["name"], *i.get("also", []))}
     if not asked:
         raise Stop("usage", "Name a class, a function, or some words.", "./bouldercat api CharacterBody2D.move_and_slide", 2)
     if asked.lower() in by_case and asked not in OLD:
@@ -297,6 +298,8 @@ def api(result: Result, engine: str, asked: str, limit: int) -> None:
         if asked in classes:
             result.data["class"] = _overview(classes, asked)
             return
+    if asked not in every and (here := ".".join(part if part.lower() in by_case else others.snake(part) for part in asked.split("."))) != asked and here.rpartition(".")[2] in every:
+        asked = here  # MoveAndSlide, as C# calls it.
     owner, _, member = asked.replace("#", ".").replace(" ", ".").partition(".")
     if owner.lower() in by_case and re.fullmatch(r"@?\w+", member):
         owner = by_case[owner.lower()]

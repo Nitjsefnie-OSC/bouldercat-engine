@@ -9,7 +9,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any, Iterator
 
-from . import edit
+from . import csharp, edit
 from .rename import _MEMBER, Code, _codes, _read
 from .result import Result, Stop
 from .scenes import Scenes, near, plain_text
@@ -61,6 +61,8 @@ def _first(text: str) -> str:
 def _head(code: Code) -> str:
     """What the comment of the script itself says."""
     found: list[str] = []
+    if code.in_csharp:
+        return ""
     for text in code.text.split("\n"):
         if text.startswith("##"):
             found.append(text.lstrip("# \t"))
@@ -71,6 +73,9 @@ def _head(code: Code) -> str:
 
 def _members(code: Code) -> Iterator[tuple[str, str, int, str, str]]:
     """Of a script: kind, name, line, how it is written, and what the comment above it says. An exported variable has the kind export."""
+    if code.in_csharp:
+        yield from csharp.members(code.text)
+        return
     lines = code.text.split("\n")
     for m in _MEMBER.finditer(code.text):
         line = code.text.count("\n", 0, m.start(2)) + 1
@@ -83,6 +88,10 @@ def _members(code: Code) -> Iterator[tuple[str, str, int, str, str]]:
         if kind in ("var", "export"):  # Without the setter that can follow.
             written = re.sub(r"\s*:$", "", written)
         yield kind, m[2], line, written if len(written) <= 140 else written[:137] + "...", _about(lines, line)
+
+
+def _is(code: Code, base: str) -> str:
+    return " ".join(part for part in (code.name, f"extends {base}" if base else "") if part)
 
 
 def _path(project: Path, given: str) -> str:
@@ -144,7 +153,7 @@ def _all(result: Result, scenes: Scenes, codes: dict[str, Code]) -> None:
     for file, code in sorted(codes.items()):
         if _of_somebody_else(file) or posixpath.basename(file).startswith("test_"):
             continue
-        told: dict[str, Any] = {"is": f"{code.name + ' ' if code.name else ''}extends {names.get(code.base, code.base)}"}
+        told: dict[str, Any] = {"is": _is(code, names.get(code.base, code.base))}
         if head := _head(code):
             told["about"] = head
         members = list(_members(code))
@@ -157,7 +166,7 @@ def _all(result: Result, scenes: Scenes, codes: dict[str, Code]) -> None:
     if tests := [f for f in sorted(codes) if posixpath.basename(f).startswith("test_") and not _of_somebody_else(f)]:
         data["tests"] = tests
     rest = Counter(posixpath.splitext(f)[1] for f in scenes.all_files() if not _of_somebody_else(f))
-    for known in (".gd", ".tscn", ".godot", ".import", ".uid", ".md", ""):
+    for known in (".gd", ".cs", ".csproj", ".sln", ".tscn", ".godot", ".import", ".uid", ".md", ""):
         rest.pop(known, None)
     if rest:
         data["other_files"] = dict(rest.most_common(12))
@@ -173,13 +182,13 @@ def _one(result: Result, scenes: Scenes, codes: dict[str, Code], file: str) -> N
     data["file"] = file
     if file in codes:
         code = codes[file]
-        data["is"] = f"{code.name + ' ' if code.name else ''}extends {codes[code.base].name or code.base if code.base in codes else code.base}"
+        data["is"] = _is(code, codes[code.base].name or code.base if code.base in codes else code.base)
         if head := _head(code):
             data["about"] = head
         for label, kind in (("signals", "signal"), ("enums", "enum"), ("constants", "const"), ("exports", "export"), ("variables", "var"), ("functions", "func")):
             if found := [f"{line}: {written}{f'  # {about}' if about else ''}" for k, _, line, written, about in _members(code) if k == kind]:
                 data[label] = found
-        inner = list(_INNER.finditer(code.text))
+        inner = [] if code.in_csharp else list(_INNER.finditer(code.text))
         if inner:
             data["classes"] = [f"{code.text.count(chr(10), 0, m.start()) + 1}: {m[1]}{f' extends {m[2]}' if m[2] else ''}" for m in inner]
         data["on_nodes"] = [f"{f[6:]}: {_node(path)}" for f in sorted(scenes.files) if f.endswith(".tscn") for path, node in scenes.tree(f).items() if node.script == file][:_MOST]
@@ -198,7 +207,7 @@ def _one(result: Result, scenes: Scenes, codes: dict[str, Code], file: str) -> N
 
 
 def outline(result: Result, project: Path, given: str) -> None:
-    scenes, codes = Scenes(project), _codes(project)
+    scenes, codes = Scenes(project), _codes(project, True)
     if not given:
         _all(result, scenes, codes)
         return
@@ -258,7 +267,7 @@ def _function_at(code: Code, line: int) -> str:
 
 
 def find(result: Result, project: Path, name: str) -> None:
-    scenes, codes = Scenes(project), _codes(project)
+    scenes, codes = Scenes(project), _codes(project, True)
     settings = _settings(scenes)
     made: list[dict[str, Any]] = []
     used: list[dict[str, Any]] = []
@@ -280,12 +289,12 @@ def find(result: Result, project: Path, name: str) -> None:
         lines = code.text.split("\n")
         if code.name == name:
             files.add(path)
-            made.append({"file": path, "line": next((i for i, text in enumerate(lines, 1) if f"class_name {name}" in text), 1), "what": "class", "text": f"class_name {name}", "about": _head(code)})
+            made.append({"file": path, "line": next((i for i, text in enumerate(lines, 1) if f"class{'' if code.in_csharp else '_name'} {name}" in text), 1), "what": "class", "text": f"class {name}" if code.in_csharp else f"class_name {name}", "about": _head(code)})
         for kind, member, line, written, about in _members(code):
             if member == name:
                 makers += 1
-                made.append({"file": path, "line": line, "what": _KIND.get(kind, "variable"), "text": f"{'@export var' if kind == 'export' else kind} {written}", "about": about})
-        for m in (*_INNER.finditer(code.text), *_INSIDE.finditer(code.text)):
+                made.append({"file": path, "line": line, "what": _KIND.get(kind, "variable"), "text": written if code.in_csharp else f"{'@export var' if kind == 'export' else kind} {written}", "about": about})
+        for m in () if code.in_csharp else (*_INNER.finditer(code.text), *_INSIDE.finditer(code.text)):
             inside = m.re is _INSIDE
             if m[3 if inside else 1] == name and (not inside or m[2] in ("func", "signal", "enum") and "\nclass " in "\n" + code.text[:m.start()]):
                 line = code.text.count("\n", 0, m.start(m.lastindex if not inside else 3)) + 1
@@ -294,11 +303,14 @@ def find(result: Result, project: Path, name: str) -> None:
     known = {(one["file"], one.get("line")) for one in made}
     for path, code in codes.items():
         lines = code.text.split("\n")
-        places = {p.line: p.kind for p in reversed(_read(code.text, name)) if p.kind != "declared"} if re.fullmatch(r"\w+", name) else {}
+        if code.in_csharp:
+            places = {line: "own" for _, value, line in csharp.tokens(code.text) if value == name}
+        else:
+            places = {p.line: p.kind for p in reversed(_read(code.text, name)) if p.kind != "declared"} if re.fullmatch(r"\w+", name) else {}
         if not places and (file or not re.fullmatch(r"\w+", name)):
             places = {i: "text" for i, text in enumerate(lines, 1) if word.search(text.partition(" #")[0]) and not text.lstrip().startswith("#")}
         if name in nodes or name in actions:
-            script = read(code.text)
+            script = (csharp.read if code.in_csharp else read)(code.text)
             for leads, line in script.nodes:
                 if name in leads.lstrip("%").split("/"):
                     places[line] = "node"
@@ -339,5 +351,5 @@ def find(result: Result, project: Path, name: str) -> None:
             result.data[f"{label}_more"] = len(places) - _MOST
     if not made:
         result.next.append(f"The game only uses it. ./bouldercat api {name}")
-    elif any(one["what"] in _KIND.values() for one in made):
+    elif any(one["what"] in _KIND.values() and one["file"].endswith(".gd") for one in made):
         result.next.append(f"./bouldercat rename <project> <script> {name} <new name> changes it everywhere")

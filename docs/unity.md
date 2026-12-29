@@ -18,6 +18,11 @@ Technologies, and there is no connection with them. Nothing of theirs is in this
 - `Assets/` doesn't exist. Every file has a path from `res://`. There are no `.meta` files; `.uid` and `.import` files do that job, and
   belong in Git.
 
+## Staying with C#
+
+That can: `./bouldercat setup --dotnet`, and every command works for scripts in C# too: `docs/csharp.md`. The names are still those of
+Godot, so the lists below count for both languages. What follows here is GDScript.
+
 ## A script side by side
 
 What is a class with `Start` and `Update` in Unity:
@@ -122,7 +127,7 @@ func _shoot() -> void:
 
 | Unity | Here | State |
 |---|---|---|
-| C# | GDScript. C# only with the .NET version of Godot, and `check` and `test` don't look at C# | Partly |
+| C# | GDScript, or C# with the .NET version of Godot: `docs/csharp.md`. Not on the web | There |
 | UnityEvent, C# events | `signal`, `emit()` and `connect()` | There |
 | ScriptableObject | a script that extends `Resource`, with a `class_name` | There |
 | Input System | input actions: `./bouldercat input`. No chords or combos | Partly |

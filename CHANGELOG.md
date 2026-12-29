@@ -56,6 +56,9 @@ Added for finding mistakes:
 - `check` finds `foe.hrut(3)` also when the compiler can't know what `foe` is: `script_unknown_member`.
 - `check` tells which texts a language lacks, which no language has, and which are filled in before they are translated. Also when `%d`
   got lost in a translation: `docs/complete-games.md`.
+- Games in C#: `setup --dotnet` gets the .NET version of Godot, and every command works. `check` compiles and gives the mistakes with file
+  and line, and compares scenes with scripts in C# too. `export` makes them for Windows, Linux and macOS: `docs/csharp.md`.
+- `api MoveAndSlide` finds `move_and_slide()`.
 - `why` answers what no error message tells: why a node can't be seen, clicked or heard, why its script doesn't run, and why two things
   never touch. It asks the running game, and gives the repair: `docs/debugging.md`.
 - `debug --changes Player:health` tells which line changes a value and who called that, or which animation, tween or physics did it. With

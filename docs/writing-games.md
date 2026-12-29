@@ -6,7 +6,7 @@ Everything in a Godot project is text, so no editor is needed. `./bouldercat che
 
 - `project.godot`: name, main scene, input actions, window size, autoloads.
 - `*.tscn`: a scene, a tree of nodes.
-- `*.gd`: a script in GDScript, attached to a node.
+- `*.gd`: a script in GDScript, attached to a node. C# can too: `docs/csharp.md`.
 - `*.gdshader`: a shader.
 
 Paths begin with `res://`, the folder of the project. Files the player writes go to `user://`.

@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
 _TEXT = r'"(?:[^"\\\n]|\\.)*"|\'(?:[^\'\\\n]|\\.)*\''
 _TOKEN = re.compile(rf'(?P<skip>#[^\n]*|"""(?:[^\\]|\\.)*?"""|\'\'\'(?:[^\\]|\\.)*?\'\'\')|(?P<node>\$(?:{_TEXT}|%?\w+(?:/%?\w+)*))|(?P<unique>%(?:{_TEXT}|[A-Za-z_]\w*))|(?P<text>[&^r]?(?:{_TEXT}))|(?P<word>[A-Za-z_]\w*)|(?P<sign>[^\s])', re.S)
-_ACTIONS = {"is_action": 1, "is_action_pressed": 1, "is_action_just_pressed": 1, "is_action_released": 1, "is_action_just_released": 1, "get_action_strength": 1, "get_action_raw_strength": 1, "action_press": 1, "action_release": 1, "get_axis": 2, "get_vector": 4}
+ACTIONS = {"is_action": 1, "is_action_pressed": 1, "is_action_just_pressed": 1, "is_action_released": 1, "is_action_just_released": 1, "get_action_strength": 1, "get_action_raw_strength": 1, "action_press": 1, "action_release": 1, "get_axis": 2, "get_vector": 4}
 _LOADS = {"load", "load_threaded_request", "change_scene_to_file"}
 _BEFORE_A_VALUE = {"", "return", "in", "and", "or", "not", "if", "elif", "else", "while", "await", "is", "as", "match"} | set("=([,:{!<>+-*/|&~;")
 
@@ -96,9 +96,9 @@ def read(text: str) -> Script:
                 if tokens[i + 2][0] == "text" and tokens[i + 3][1] in (",", ")"):
                     script.loads.append((_plain(tokens[i + 2][1]), line))
                     used.add(i + 2)
-            elif tokens[i + 1][1] == "(" and (value in _ACTIONS or value in ("get_node", "add_action")):
+            elif tokens[i + 1][1] == "(" and (value in ACTIONS or value in ("get_node", "add_action")):
                 own = tokens[i - 1][1] != "." or tokens[i - 2][1] == "self" and tokens[i - 3][1] != "."
-                for n in range(_ACTIONS.get(value, 1)):
+                for n in range(ACTIONS.get(value, 1)):
                     at = i + 2 + 2 * n
                     if tokens[at][0] != "text" or tokens[at + 1][1] not in (",", ")"):  # Something that is put together.
                         if value == "add_action":
@@ -142,10 +142,14 @@ _THEIRS = {_plain_name(name).removeprefix("on"): name for name in (*others.UNREA
 
 def _never_called(scenes: Scenes, texts: dict[str, Script], virtuals: dict[str, list[str]]) -> Iterator[tuple[str, int, str, str]]:
     """Functions that look like one the engine calls, and are not: Update(), ready() or _phisics_process()."""
+    from .csharp import pascal
+
     used: set[str] | None = None
     for file, script in texts.items():
-        real = [*virtuals.get(scenes.scripts.get(file, {}).get("base", ""), []), "_init", "_static_init"]
-        if len(real) == 2 or file.startswith("res://addons/"):
+        there = virtuals.get(scenes.scripts.get(file, {}).get("base", ""), [])
+        in_csharp = file.endswith(".cs")
+        real = [pascal(name) for name in there] if in_csharp else [*there, "_init", "_static_init"]
+        if not there or file.startswith("res://addons/"):
             continue
         plain = {_plain_name(name): name for name in real}
         for name, line in script.functions.items():
@@ -163,6 +167,8 @@ def _never_called(scenes: Scenes, texts: dict[str, Script], virtuals: dict[str, 
                         used.update(re.findall(r"\w+", (scenes.project / path[6:]).read_text(encoding="utf-8", errors="replace")))
             if name not in used:
                 now, _, how = ({**others.UNITY_CALLS, **others.UNREAL_CALLS}[theirs] if theirs else meant).partition("; ")
+                if in_csharp:
+                    now = ".".join(pascal(part) for part in now.split("."))
                 yield file, line, name, f"The engine calls {now}() by itself." if theirs and "._" in now else f"Use {now}{f': {how}' if how else ''}." if theirs else f"Did you mean {now}()?"
 
 
@@ -211,7 +217,7 @@ def compare(scenes: Scenes, texts: dict[str, Script], actions: list[str], virtua
                 if path not in files and not (path.lower() not in map(str.lower, files) and (scenes.project / path[6:]).exists()):
                     yield problem("script_file_missing", f"There is no file {path}.", file, line, scenes.meant(near(path, files)))
     made = set().union(*(s.adds for s in texts.values()))
-    own = set().union(*(s.functions for s in texts.values())) & set(_ACTIONS)
+    own = set().union(*(s.functions for s in texts.values())) & set(ACTIONS)
     if actions and "?" not in made and not own:
         for file, script in texts.items():
             for name, line in script.actions:
@@ -220,10 +226,12 @@ def compare(scenes: Scenes, texts: dict[str, Script], actions: list[str], virtua
 
 
 def read_all(project: Path, paths: list[str]) -> dict[str, Script]:
+    from . import csharp
+
     found = {}
     for path in paths:
         try:
-            found[path] = read((project / path[6:]).read_text(encoding="utf-8-sig"))
+            found[path] = (csharp.read if path.endswith(".cs") else read)((project / path[6:]).read_text(encoding="utf-8-sig"))
         except (OSError, UnicodeDecodeError):
             pass  # The engine reports it.
     return found

@@ -14,7 +14,7 @@ import traceback
 from pathlib import Path
 from typing import Any
 
-from . import __version__, actions, api, browser, connect, docs, edit, engine, export, outline, project, tasks
+from . import __version__, actions, api, browser, connect, csharp, docs, edit, engine, export, outline, project, tasks
 from .result import EXIT_USAGE, REPO, Result, Stop, usable_cores
 
 
@@ -57,7 +57,8 @@ def parser() -> Parser:
 
     p = add("doctor", "What is there and what is missing on this computer.")
     p.add_argument("--engine", help="path of the engine")
-    add("setup", "Download the official Godot 4.8 editor, checked by checksum. Enough for every command except build and bench --compare.")
+    p = add("setup", "Download the official Godot 4.8 editor, checked by checksum. Enough for every command except build and bench --compare.")
+    p.add_argument("--dotnet", action="store_true", help="the .NET version, for games with scripts in C#")
     p = add("build", "Build Bouldercat Engine from source. 30 to 90 minutes the first time.")
     p.add_argument("--target", choices=["editor", "template_debug", "template_release"], default="editor")
     p.add_argument("--jobs", type=int, default=usable_cores())
@@ -297,7 +298,10 @@ def execute(a: argparse.Namespace, result: Result) -> None:
     if a.command == "doctor":
         doctor(result, a.engine)
     elif a.command == "setup":
-        engine.setup(result)
+        if a.dotnet:
+            csharp.setup(result)
+        else:
+            engine.setup(result)
     elif a.command == "build":
         if a.prepare_only:
             engine.prepare(result, reset=a.reset)
@@ -335,7 +339,8 @@ def execute(a: argparse.Namespace, result: Result) -> None:
     elif a.command == "tree":
         edit.tree(result, project.locate(a.project), a.scene, node=a.node, open_all=a.open)
     elif a.command == "scene":
-        edit.scene(result, engine.find(a.engine)["path"], project.locate(a.project), a.scene, changes(a.edit), dry_run=a.dry_run, timeout=a.timeout)
+        folder = project.locate(a.project)
+        edit.scene(result, csharp.engine_for(a.engine, folder), folder, a.scene, changes(a.edit), dry_run=a.dry_run, timeout=a.timeout)
     elif a.command == "connect":
         connect.connect(result, project.locate(a.project), a.programs, engine=a.engine)
     elif a.command == "move":
@@ -360,7 +365,7 @@ def execute(a: argparse.Namespace, result: Result) -> None:
         api.api(result, engine.find(a.engine)["path"], " ".join(a.words), max(1, a.limit))
     else:
         folder = project.locate(a.project)
-        path = engine.find(a.engine)["path"]
+        path = csharp.engine_for(a.engine, folder)
         if a.command == "check":
             def check() -> Result:
                 answer = Result("check")
@@ -463,7 +468,8 @@ def steps(text: str) -> list[dict[str, Any]]:
 
 
 def stdio(a: argparse.Namespace) -> int:
-    session = project.Session(engine.find(a.engine)["path"], project.locate(a.project), window=a.window, size=a.size, scene=a.scene, seed=a.seed, renderer=a.renderer, image_width=a.image_width, shapes=a.shapes, touch=a.touch, timeout=a.timeout)
+    folder = project.locate(a.project)
+    session = project.Session(csharp.engine_for(a.engine, folder), folder, window=a.window, size=a.size, scene=a.scene, seed=a.seed, renderer=a.renderer, image_width=a.image_width, shapes=a.shapes, touch=a.touch, timeout=a.timeout)
     try:
         print(json.dumps(session.first), flush=True)
         for line in sys.stdin:
@@ -491,7 +497,7 @@ def call(arguments: list[str]) -> tuple[Result, bool]:
         result.command = a.command
         execute(a, result)
     except Stop as stop:
-        result.problem(stop.code, stop.message, hint=stop.hint)
+        result.problems += stop.problems
         result.exit_code = stop.exit_code
     except OSError as e:  # A folder without rights, a full disk.
         result.problem("system_error", f"{type(e).__name__}: {e}")
@@ -541,7 +547,7 @@ def _main(arguments: list[str]) -> int:
         try:
             return stdio(parser().parse_args(arguments))
         except Stop as stop:
-            print(json.dumps({"event": "ended", "problems": [{"severity": "error", "code": stop.code, "message": stop.message, "hint": stop.hint}]}))
+            print(json.dumps({"event": "ended", "problems": stop.problems}))
             return stop.exit_code
     tasks.count(arguments[0])
     result, text = call(arguments)

@@ -57,10 +57,10 @@ For people: `--text`.
 | A race with cars and rivals | `docs/racing-games.md` |
 | A shooter | `docs/shooters.md` |
 | Menus, settings, keys, pause, saving, languages | `docs/complete-games.md` |
-| Large open worlds: ground, roads, caves, forests, paths, water, crowds, sky, weather | `docs/open-worlds.md` |
+| Large open worlds: ground, roads, caves, forests, paths, water, crowds, sky | `docs/open-worlds.md` |
 | A style for the whole game: film, cartoon, ink, pixels | `docs/looks.md` |
 | Things that break, abilities, inventory, quests, enemies, movement, conversations, cameras, saving | `docs/gameplay.md` |
-| From Unreal or Unity | `docs/unreal.md`, `docs/unity.md` |
+| From Unreal or Unity, or C# | `docs/unreal.md`, `docs/unity.md`, `docs/csharp.md` |
 | Neural networks, learning | `docs/neural-networks.md` |
 | Every computer | `docs/every-computer.md` |
 | Tasks with a score | `docs/tasks.md` |

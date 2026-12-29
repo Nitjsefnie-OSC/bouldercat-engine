@@ -12,10 +12,11 @@ import shutil
 import subprocess
 import urllib.request
 import zipfile
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from . import android, browser, engine, project, sizes
+from . import android, browser, csharp, engine, project, sizes
 from .result import Result, Stop, TemporaryFolder
 
 PIN = json.loads((engine.ENGINE / "templates.json").read_text(encoding="utf-8"))
@@ -58,15 +59,16 @@ class Remote(io.RawIOBase):
         return len(data)
 
 
-def template(platform: str) -> Path:
+def template(platform: str, kind: str = "godot") -> Path:
     """The engine that goes into the game. Downloaded once, checked by checksum."""
-    pin = PIN["files"][platform]
-    target = engine.STATE / "templates" / PIN["tag"] / pin["name"]
+    where = PIN["dotnet"] if kind == "dotnet" else PIN
+    pin = where["files"][platform]
+    target = engine.STATE.joinpath("templates", PIN["tag"], *(["dotnet"] if kind == "dotnet" else []), pin["name"])
     if target.is_file():
         return target
-    engine.log(f"Downloading {pin['name']} from {PIN['url']}")
+    engine.log(f"Downloading {pin['name']} from {where['url']}")
     try:
-        with zipfile.ZipFile(io.BufferedReader(Remote(PIN["url"]), 1 << 23)) as archive:
+        with zipfile.ZipFile(io.BufferedReader(Remote(where["url"]), 1 << 23)) as archive:
             data = archive.read(f"templates/{pin['name']}")
     except (OSError, zipfile.BadZipFile, KeyError) as e:
         raise Stop("download_failed", f"The engine for {platform} could not be downloaded: {e}") from None
@@ -126,6 +128,9 @@ def export(result: Result, path: str, folder: Path, *, platform: str, output: st
     pem = Path(key).expanduser().resolve() if key else engine.STATE / "android.pem"
     if folder in pem.parents:
         raise Stop("usage", "The key can't be inside the project: whoever has it can make an update of your game.", "Keep it in a folder of its own.", 2)
+    in_csharp = csharp.used(folder)
+    if in_csharp and platform not in PIN["dotnet"]["files"]:
+        raise Stop("no_dotnet_export", "Godot has no engine for the web that runs C#." if platform == "web" else "A game in C# can't be exported for Android with this command yet.", f"These work: {', '.join(PIN['dotnet']['files'])}.", 1)
     adb = android.phone() if install else ""
 
     checked = Result("check")
@@ -134,7 +139,7 @@ def export(result: Result, path: str, folder: Path, *, platform: str, output: st
     if not result.ok:
         result.next.append(f'./bouldercat check "{folder}"')
         return
-    custom = template(platform)
+    custom = template(platform, "dotnet" if in_csharp else "godot")
     file = target / ("index.html" if platform == "web" else about["title"] + PLATFORMS[platform][1])
     with TemporaryFolder() as place:
         # In a copy, so that nothing in the project changes, such as an export_presets.cfg of its own.
@@ -142,13 +147,15 @@ def export(result: Result, path: str, folder: Path, *, platform: str, output: st
         shutil.copytree(folder, copy, ignore=LEAVE)
         made.mkdir()
         settings, more = "", {}
+        if in_csharp:
+            csharp.write_solution(copy)
         if platform == "android":
             width, height = map(int, project.own_size(folder).split("x"))
             settings, more = android.pretend_tools(Path(place) / "tools"), android.options(result, copy, Path(place), about, (width, height), path)
         (copy / "export_presets.cfg").write_text(_preset(platform, custom, ",".join(x for x in (DATA, include) if x), about, more), encoding="utf-8")
         log = project.Log(result, copy)
         try:
-            done = engine.work([path, "--headless", "--path", str(copy), "--export-release", "bouldercat", str(made / file.name)], timeout, settings=settings)
+            done = engine.work([path, "--headless", "--path", str(copy), "--export-release", "bouldercat", str(made / file.name)], timeout, settings=settings, more=csharp.environment(path) if in_csharp else None)
         except subprocess.TimeoutExpired:
             raise Stop("timeout", f"The export took longer than {timeout:.0f} seconds.", "Pass --timeout.", 1) from None
         for line in (done.stdout + done.stderr).decode("utf-8", "replace").splitlines():
@@ -171,7 +178,7 @@ def export(result: Result, path: str, folder: Path, *, platform: str, output: st
             shutil.rmtree(target)  # Of the export before this one, in .bouldercat.
         shutil.copytree(made, target, dirs_exist_ok=True)
     files = sorted(p for p in target.rglob("*") if p.is_file())
-    result.data.update({"platform": platform, "game": str(file), "files": [p.relative_to(target).as_posix() for p in files], "megabytes": round(sum(p.stat().st_size for p in files) / 1e6, 1)})
+    result.data.update({"platform": platform, "game": str(file), "files": _listed(target, files), "megabytes": round(sum(p.stat().st_size for p in files) / 1e6, 1)})
     sizes.tell(result, folder, file, sum(p.stat().st_size for p in files))
     if platform == engine.host() and (platform != "linux" or engine.machine() == "x86_64"):
         with TemporaryFolder() as place:
@@ -189,6 +196,13 @@ def export(result: Result, path: str, folder: Path, *, platform: str, output: st
         result.data["tried"] = platform == "web" and browser.look(result, target, project.output_folder(folder) / "web.png", project.Log(result, folder))
     if platform == "web":
         result.next.append(f'python3 -m http.server --directory "{target}"')
+
+
+def _listed(target: Path, files: list[Path]) -> list[str]:
+    """Of a folder with very much in it, such as .NET next to a game in C#, only how much."""
+    names = [p.relative_to(target).as_posix() for p in files]
+    folders = Counter(name.partition("/")[0] for name in names if "/" in name)
+    return [name for name in names if folders[name.partition("/")[0]] <= 20] + [f"{folder}/ ({count} files)" for folder, count in folders.items() if count > 20]
 
 
 def _try(result: Result, file: Path, folder: Path) -> None:

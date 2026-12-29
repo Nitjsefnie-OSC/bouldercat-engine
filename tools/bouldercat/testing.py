@@ -12,6 +12,7 @@ from xml.etree import ElementTree
 
 from . import recording
 from .coverage import Coverage
+from .csharp import used
 from .project import Game, ensure_imported
 from .result import Result, Stop, together, usable_cores
 
@@ -34,6 +35,8 @@ def test(result: Result, engine: str, project: Path, *, filter: str = "", seed: 
         recording.test(result, engine, project, filter=filter, timeout=timeout, coverage=covered)  # These have a seed of their own.
         if covered:
             covered.tell(result)
+            if used(project):
+                result.problem("coverage_without_csharp", "Only lines of GDScript are counted, not those in C#.", severity="warning")
     if result.ok and not result.data.get("tests"):
         result.problem("no_tests", "There are no tests.", hint="Make res://tests/test_something.gd with functions that begin with test_ and take one argument, or save a game you played. See docs/testing.md.")
     failed = next((p for p in result.problems if p["code"] == "test_failed" and p.get("line") and p.get("test")), None)

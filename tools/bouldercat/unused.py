@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from . import csharp
 from .move import _BINARY, _COMPRESSED, _HOLE, _LOADS, _RELATIVE, _TEXTS
 from .scenes import _walk
 
@@ -38,6 +39,7 @@ class Leads:
         self.folders = {posixpath.dirname(f) for f in self.files} - {"res:", "res:/"}
         self.texts: dict[str, str] = {}
         self.classes: dict[str, str] = {}
+        self.types: dict[str, set[str]] = {}  # Of C#. Several files can hold parts of one.
         self.uids: dict[str, str] = {}
         self.imports: dict[str, str] = {}
         self.closed: list[str] = []  # Compressed by Godot: what is in there can't be read here.
@@ -57,6 +59,9 @@ class Leads:
                     text = _COMMENT.sub(lambda m: "" if m[1] else m[0], text)
                     for name in _CLASS.findall(text):
                         self.classes[name] = file
+                elif kind == ".cs":
+                    for name in csharp.types(text):
+                        self.types.setdefault(name, set()).add(file)
                 elif kind in (".tscn", ".tres"):
                     found = re.match(r"\[gd_(?:scene|resource)[^\]\n]*\buid=\"(uid://\w+)\"", text)
                     if found:
@@ -79,6 +84,8 @@ class Leads:
         if file.endswith(".gd"):
             named |= {"res://" + m[3] for m in _LOADS.finditer(text)}
             named |= {self.classes[word] for word in _WORD.findall(text) if word in self.classes}
+        if self.types and file.endswith((".gd", ".cs")):
+            named = named.union(*(self.types[word] for word in _WORD.findall(csharp.bare(text) if file.endswith(".cs") else text) if word in self.types))
         named |= {re.sub(r"\.[^./]+\.translation$", ".csv", p) for p in named if p.endswith(".translation")}  # Made of it.
         relative = _LINK if file.endswith(".md") else _RELATIVE.get(posixpath.splitext(file)[1])
         for m in relative.finditer(text) if relative else ():
@@ -118,7 +125,7 @@ class Leads:
 
 def unused(project: Path) -> dict[str, Any]:
     leads = Leads(project)
-    main = {f for f in leads.files if f in ("res://project.godot", "res://export_presets.cfg", "res://default_bus_layout.tres", "res://openxr_action_map.tres", "res://override.cfg") or f.endswith((".gdextension", "/plugin.cfg", ".md"))}
+    main = {f for f in leads.files if f in ("res://project.godot", "res://export_presets.cfg", "res://default_bus_layout.tres", "res://openxr_action_map.tres", "res://override.cfg") or f.endswith((".gdextension", "/plugin.cfg", ".md", ".csproj"))}
     tests = {f for f in leads.files if posixpath.basename(f).startswith("test_") and f.endswith(".gd")}
     for plugin in [f for f in main if f.endswith("/plugin.cfg")]:  # It names its script without the folder.
         main |= {f for f in leads.files if posixpath.dirname(f) == posixpath.dirname(plugin) and f.endswith(".gd")}

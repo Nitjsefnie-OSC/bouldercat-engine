@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from . import __version__, docs, edit, engine, project, tasks
+from . import __version__, csharp, docs, edit, project, tasks
 from .cli import call
 from .result import REPO, Stop
 
@@ -245,7 +245,8 @@ class Server:
             if len(self.sessions) >= MOST_SESSIONS:
                 raise Stop("too_many_sessions", f"There are {MOST_SESSIONS} games running already.", "play_stop", 2)
             folder = self.inside(a.get("project"))
-            session = project.Session(engine.find(self.engine_path)["path"], project.locate(folder), window=bool(a.get("window")), scene=a.get("scene", ""), seed=int(a.get("seed", 1)), **{k: a[k] for k in ("size", "image_width", "shapes", "touch", "timeout") if k in a})
+            place = project.locate(folder)
+            session = project.Session(csharp.engine_for(self.engine_path, place), place, window=bool(a.get("window")), scene=a.get("scene", ""), seed=int(a.get("seed", 1)), **{k: a[k] for k in ("size", "image_width", "shapes", "touch", "timeout") if k in a})
             self.count += 1
             handle, observation = f"game{self.count}", session.first
             self.sessions[handle] = session
@@ -310,7 +311,7 @@ class Server:
             except LookupError as e:
                 return error(-32602, str(e))
             except Stop as stop:
-                outcome = {"ok": False, "command": params.get("name", ""), "data": {}, "problems": [{"severity": "error", "code": stop.code, "message": stop.message, "hint": stop.hint}], "next": []}
+                outcome = {"ok": False, "command": params.get("name", ""), "data": {}, "problems": stop.problems, "next": []}
             content: list[dict[str, Any]] = [{"type": "text", "text": json.dumps(outcome, ensure_ascii=False)}]
             pictures = [p["path"] for p in outcome["data"].get("pictures", []) if isinstance(p, dict)] + ([outcome["data"]["picture"]] if isinstance(outcome["data"].get("picture"), str) else []) + ([outcome["data"]["image"]["path"]] if isinstance(outcome["data"].get("image"), dict) and outcome["data"]["image"] else [])
             for path in pictures:

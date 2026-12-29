@@ -48,6 +48,8 @@ class Place:
         path = project / file
         if not file or not where:
             raise Stop("usage", f"'{text}' is not a place.", "Write it as player.gd:42, or player.gd:jump for the beginning of a function.", EXIT_USAGE)
+        if path.suffix == ".cs" and path.is_file():
+            raise Stop("usage", "Godot can only stand still in GDScript, and this is C#.", "--changes Player:Name follows a value, also of a script in C#. Or print it with GD.Print().", EXIT_USAGE)
         if path.suffix != ".gd" or not path.is_file() or project not in path.resolve().parents:
             near = [p.relative_to(project).as_posix() for p in project.rglob(Path(file).name) if ".godot" not in p.parts]
             raise Stop("place_unknown", f"There is no script {file} in the project.", f"Did you mean {near[0]}:{where}?" if near else "The path begins at the folder with project.godot.", EXIT_USAGE)

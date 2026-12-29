@@ -30,7 +30,7 @@ from xml.etree import ElementTree
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "tools"))
-from bouldercat import actions, android, api, browser, effects, engine, export, others, hearing, hints, materials, model, models, music, tasks, texture  # noqa: E402
+from bouldercat import actions, android, api, browser, csharp, effects, engine, export, others, hearing, hints, materials, model, models, music, tasks, texture  # noqa: E402
 from bouldercat.cli import call, parser  # noqa: E402
 from bouldercat.debug import Place, only_looks  # noqa: E402
 from bouldercat.env import Env  # noqa: E402
@@ -45,6 +45,9 @@ try:
     HAS_ENGINE = True
 except Stop:
     HAS_ENGINE = False
+
+
+HAS_DOTNET = csharp.sdk() is not None and csharp.is_there()
 
 
 def run(*arguments: str) -> dict:
@@ -182,6 +185,58 @@ class WithoutEngine(unittest.TestCase):
                 if not name.startswith("ui_"):
                     self.assertTrue(held.get("gamepad"), (template, name))
                     self.assertTrue(name in ("jump", "pause", "drift", "look") or {"Left", "Right", "Up", "Down"} & set(held["keys"]), (template, name))
+
+    def test_reading_csharp(self) -> None:
+        text = """using Godot;
+#if TOOLS
+#endif
+namespace Game;
+
+/* class Wrong { */
+public static class Ways { public static void Shake(this Node3D node, float much) { } }
+
+// Somebody who walks. More about that.
+[GlobalClass, Icon("res://a;b{.svg")]
+public partial class Walker<T> : Godot.CharacterBody2D, IHurt
+{
+	public enum Mood { Calm, Angry }
+	const int MOST = 4;
+	private readonly Dictionary<string, List<int>> _found = new() { { "}", null } };
+	/// <summary>Meters in a second. Not more.</summary>
+	[Export(PropertyHint.Range, "0,9")]
+	public float Speed { get => _speed; set { _speed = value; Changed(); } }
+	[Signal] public delegate void FellEventHandler(Node3D from, int[] where);
+	event System.Action Done;
+	public Walker() { }
+	public override async void _Ready()
+	{
+		var label = GetNode<Label>("Hud/Score"); this.GetNode("%Bar"); other.GetNode("Not"); GetNode(name);
+		label.Text = $"{Tr("a")} {{x}} {Speed:0.0}"; char c = '"'; // GetNode("Comment")
+		if (Input.IsActionPressed("run") && Input.GetVector("a", "b", "c", "d") != Vector2.Zero) InputMap.AddAction("own");
+		GD.Load<PackedScene>("res://foe.tscn").Instantiate(); string s = @"C:\\dir""x"; string raw = \"\"\"say "hi" { \"\"\";
+		return Inner(3);
+	}
+	int Inner(int n) => n switch { 1 => 2, _ => 3 };
+	class Deep { void Hidden() { } }
+}
+interface IHurt { void Hurt(); }
+"""
+        self.assertEqual(csharp.types(text), {"Ways", "Shake", "Walker", "Mood", "Deep", "IHurt", "FellEventHandler"})
+        text = text.replace("public static class Ways { public static void Shake(this Node3D node, float much) { } }", "")
+        self.assertEqual(csharp.of_class(text), ("Walker", "CharacterBody2D"))
+        self.assertEqual([m[:2] + m[3:] for m in csharp.members(text)], [
+            ("enum", "Mood", "Mood { Calm, Angry }", ""), ("const", "MOST", "int MOST = 4", ""), ("var", "_found", "Dictionary<string, List<int>> _found = new()", ""), ("export", "Speed", "float Speed", "Meters in a second."),
+            ("signal", "Fell", "Fell(Node3D from, int[] where)", ""), ("var", "Done", "System.Action Done", ""), ("func", "Walker", "Walker()", ""), ("func", "_Ready", "void _Ready()", ""), ("func", "Inner", "int Inner(int n)", ""), ("class", "Deep", "class Deep", ""),
+        ])
+        self.assertEqual({text.split("\n")[line - 1].count(name) > 0 for _, name, line, _, _ in csharp.members(text)}, {True})
+        script = csharp.read(text)
+        self.assertEqual([path for path, _ in script.nodes], ["Hud/Score", "%Bar"])
+        self.assertEqual(([name for name, _ in script.actions], script.adds, [path for path, _ in script.loads], script.instantiates), (["run", "a", "b", "c", "d"], {"own"}, ["res://foe.tscn"], True))
+        self.assertTrue({"text", "Text"} <= script.sets)
+        self.assertEqual(sorted(script.functions), ["Hidden", "Hurt", "Inner", "Walker", "_Ready"])
+        self.assertEqual([csharp.pascal(name) for name in ("move_and_slide", "_physics_process", "x", "BodyEntered")], ["MoveAndSlide", "_PhysicsProcess", "X", "BodyEntered"])
+        folder = Path("/game") if os.name != "nt" else Path("C:/game")
+        self.assertEqual([csharp.inside(str(folder / name), folder) for name in ("a/Foe.cs", ".godot/mono/x.cs")] + [csharp.inside("/root/godot/Node.cs", folder)], ["res://a/Foe.cs", "", ""])
 
     @unittest.skipUnless(browser.find(), "no browser")
     def test_looking_at_a_page(self) -> None:
@@ -734,6 +789,149 @@ class WithoutEngine(unittest.TestCase):
         self.assertEqual(found([v / 2 for v in tone(441.25)][:40000]), ["sound_cut_off"])
         self.assertEqual(found([max(-1.0, min(1.0, v * 3)) for v in fades]), ["sound_clipped"])
         self.assertEqual((found([v / 2 for v in tone(441)], True), found([v / 2 for v in tone(441.25)], True)), ([], ["sound_seam"]))
+
+
+@unittest.skipUnless(HAS_DOTNET, "no .NET: run ./bouldercat setup --dotnet")
+class InCSharp(unittest.TestCase):
+    PLAYER = """using Godot;
+
+[GlobalClass]
+public partial class Player : CharacterBody2D
+{
+	[Export] public float Speed { get; set; } = 200f;
+	/// <summary>How often it can fall. Then it is over.</summary>
+	[Export] public int Lives = 3;
+	[Signal] public delegate void HitEventHandler(int damage);
+	private int _jumps;
+
+	public override void _PhysicsProcess(double delta)
+	{
+		Velocity = new Vector2(Input.GetAxis("ui_left", "ui_right") * Speed, 0);
+		if (Input.IsActionJustPressed("jump")) _jumps++;
+		MoveAndSlide();
+	}
+
+	public void Hurt(int damage)
+	{
+		Lives -= damage;
+		EmitSignal(SignalName.Hit, damage);
+	}
+
+	public Godot.Collections.Dictionary agent_state() => new() { { "x", Position.X }, { "lives", Lives }, { "jumps", _jumps } };
+
+	public Godot.Collections.Dictionary agent_rules() => new() { { "it has lives", Lives >= 0 } };
+}
+"""
+    MAIN = """using Godot;
+
+public partial class Main : Node2D
+{
+	private Player _player;
+
+	public override void _Ready() => _player = GetNode<Player>("Player");
+
+	private void OnHit(int damage) => GD.Print($"hit {damage}, luck {Rules.Luck()}");
+}
+"""
+    SCENE = """[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Main.cs" id="1"]
+[ext_resource type="Script" path="res://Player.cs" id="2"]
+
+[node name="Main" type="Node2D"]
+script = ExtResource("1")
+
+[node name="Player" type="CharacterBody2D" parent="." groups=["agent"]]
+position = Vector2(100, 100)
+script = ExtResource("2")
+Speed = 300.0
+Lives = 5
+
+[connection signal="Hit" from="Player" to="." method="OnHit"]
+"""
+
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name).resolve() / "game"
+        files = {
+            "project.godot": 'config_version=5\n\n[application]\n\nconfig/name="Two: coins"\nrun/main_scene="res://main.tscn"\n', "Player.cs": self.PLAYER, "Main.cs": self.MAIN, "main.tscn": self.SCENE,
+            "Rules.cs": "public static class Rules\n{\n\tpublic static int Luck() => 7;\n}\n",
+            "tests/test_player.gd": 'extends RefCounted\n\n\nfunc test_hurt(t) -> void:\n\tvar main: Node = await t.scene("res://main.tscn")\n\tmain.get_node("Player").Hurt(2)\n\tt.eq(main.get_node("Player").Lives, 3)\n',
+        }
+        for name, text in files.items():
+            (self.path / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.path / name).write_text(text, encoding="utf-8")
+        run("input", str(self.path), "jump", "--keys", "Space")
+
+    def change(self, file: str, *pairs: tuple[str, str]) -> None:
+        text = (self.path / file).read_text(encoding="utf-8")
+        for old, new in pairs:
+            self.assertIn(old, text)
+            text = text.replace(old, new)
+        (self.path / file).write_text(text, encoding="utf-8")
+
+    def test_a_game_in_csharp(self) -> None:
+        path = str(self.path)
+        answer = run("check", path, "--unused")
+        self.assertEqual((answer["problems"], answer["data"]["made"], answer["data"]["files"]["cs"]), ([], ["Two- coins.csproj", "Two- coins.sln"], 3))
+        self.assertEqual(answer["data"]["unused"], [])
+        self.assertNotIn("made", run("check", path)["data"])
+        answer = run("test", path)
+        self.assertEqual((answer["ok"], answer["data"]["passed"]), (True, 1), answer)
+        self.assertEqual(codes(run("test", path, "--coverage")), ["coverage_without_csharp"])
+        answer = run("play", path, "--steps", '[{"frames": 10, "actions": ["ui_right"]}, {"frames": 2, "actions": ["jump"]}]')
+        self.assertEqual((answer["problems"], answer["data"]["observations"][-1]["state"]), ([], {"x": 150.0, "lives": 5.0, "jumps": 1.0}))
+        # What the game does wrong while it runs.
+        self.change("Player.cs", ("_jumps++;", "_jumps++;\n\t\tif (Position.X > 120) Fall(new int[2]);"), ("\tpublic void Hurt", "\tprivate void Fall(int[] list)\n\t{\n\t\tLives = -1;\n\t\tGD.PushWarning(\"it falls\");\n\t\tlist[4] = 1;\n\t}\n\n\tpublic void Hurt"))
+        answer = run("play", path, "--steps", '[{"frames": 20, "actions": ["ui_right"]}]')
+        found = {p["code"]: p for p in answer["problems"]}
+        self.assertEqual(sorted(found), ["push_warning", "rule_broken", "script_error"], answer["problems"])
+        self.assertEqual((found["push_warning"]["file"], found["push_warning"]["line"]), ("res://Player.cs", 23))
+        self.assertIn("IndexOutOfRangeException", found["script_error"]["message"])
+        self.assertEqual((found["script_error"]["file"], found["script_error"]["line"], found["script_error"]["called_from"]), ("res://Player.cs", 24, ["Player._PhysicsProcess (res://Player.cs:16)"]))
+        self.assertEqual(found["rule_broken"]["file"], "res://Player.cs")
+        # What the compiler finds stops every command, and isn't followed by what comes of it.
+        self.change("Player.cs", ("MoveAndSlide()", "move_and_slide()"), ("Lives -= damage", "Lives -= damge"), ("public partial class", "public class"))
+        for command in ("check", "run"):
+            answer = run(command, path)
+            told = {p["line"]: (p["code"], p["file"], p.get("hint", "")) for p in answer["problems"]}
+            self.assertEqual(set(told.values()), {("csharp_error", "res://Player.cs", hint) for hint in ("Did you mean MoveAndSlide?", "Did you mean damage?", "Write 'public partial class': the engine adds a part of its own.") if hint in {t[2] for t in told.values()}}, answer["problems"])
+            self.assertIn("csharp_error", codes(answer))
+        self.assertIn("damge", json.dumps(answer))
+
+    def test_a_scene_and_its_script_in_csharp(self) -> None:
+        self.change("main.tscn", ("Speed = 300.0", "Sped = 300.0"), ("Lives = 5", 'Lives = "five"'), ('signal="Hit"', 'signal="Hitt"'), ('method="OnHit"', 'method="OnHitt"'))
+        self.change("Main.cs", ('GetNode<Player>("Player")', 'GetNode<Player>("Playr")'), ("\tprivate void", "\tvoid Start() { int nothing; if (Input.IsActionPressed(\"jmp\")) GetTree().ChangeSceneToFile(\"res://mian.tscn\"); } // GetNode(\"No\")\n\n\tprivate void"))
+        answer = run("check", str(self.path))
+        self.assertEqual({p["code"]: p.get("hint", "") for p in answer["problems"]}, {
+            "scene_unknown_property": 'Did you mean "Speed"?', "scene_wrong_value": "", "scene_unknown_signal": 'Did you mean "Hit"?', "scene_unknown_method": 'Did you mean "OnHit"?', "script_node_missing": 'Did you mean "Player"?',
+            "script_never_called": "The engine calls Node._Ready() by itself.", "script_file_missing": 'Did you mean "res://main.tscn"?', "script_action_missing": 'Did you mean "jump"?', "csharp_warning": "",
+        }, answer["problems"])
+        self.assertEqual(len(answer["problems"]), 9, answer["problems"])
+        # Only what a person wrote in the .csproj decides which file the engine takes.
+        (self.path / "Two- coins.csproj").rename(self.path / "Other.csproj")
+        self.change("project.godot", ('project/assembly_name="Two- coins"\n', ""))
+        self.assertEqual([(p["code"], p["hint"]) for p in run("run", str(self.path))["problems"]], [("csharp_other_name", 'In project.godot, below [dotnet]: project/assembly_name="Other"')])
+
+    def test_csharp_in_the_documentation(self) -> None:
+        """What stands in docs/csharp.md compiles, and its scene fits."""
+        page = (REPO / "docs" / "csharp.md").read_text(encoding="utf-8")
+        code, scene = (re.search(rf"```{kind}\n(.*?)```", page, re.S)[1] for kind in ("csharp", "text"))
+        (self.path / "Player.cs").write_text(code, encoding="utf-8")
+        (self.path / "main.tscn").write_text(self.SCENE[:self.SCENE.index("[node name=\"Player\"")] + scene.replace('ExtResource("1")', 'ExtResource("2")'), encoding="utf-8")
+        self.assertEqual(run("check", str(self.path))["problems"], [])
+        self.assertEqual(run("play", str(self.path), "--steps", "[]")["data"]["observations"][0]["state"], {"x": 0.0, "lives": 5.0})
+        page_tests = re.search(r"```gdscript\n(.*?)```", page, re.S)[1]
+        self.assertIn(page_tests.strip(), (self.path / "tests" / "test_player.gd").read_text(encoding="utf-8"))
+
+    def test_export_in_csharp(self) -> None:
+        host = engine.host()
+        answer = run("export", str(self.path), "--platform", host)
+        self.assertTrue(answer["ok"], answer)
+        self.assertEqual(answer["data"]["tried"], host != "linux" or engine.machine() == "x86_64", answer)
+        self.assertLess(len(answer["data"]["files"]), 10)
+        self.assertEqual(codes(run("export", str(self.path), "--platform", "web")), ["no_dotnet_export"])
 
 
 @unittest.skipUnless(shutil.which("npm"), "no npm")
@@ -1363,6 +1561,16 @@ func quick() -> void:
             self.assertEqual(found["profile"]["functions"][0]["function"], "slow")
             self.assertGreater(found["cpu_parts_ms"]["process"], found["cpu_parts_ms"]["physics"])
             self.assertTrue(all(p["gpu_ms"] >= 0 and not p["pass"].startswith("vp_") for p in found["profile"]["passes"]), found)
+
+    def test_a_game_in_csharp_without_dotnet(self) -> None:
+        path = self.write({"Main.cs": "using Godot;\n"})
+        with unittest.mock.patch.object(csharp, "_FOLDER", self.folder / "nothing"):
+            self.assertEqual([(p["code"], p["hint"]) for p in run("check", path)["problems"]], [("dotnet_engine_missing", "./bouldercat setup --dotnet")])
+            # An add-on for both languages asks for nothing.
+            (Path(path) / "addons" / "both").mkdir(parents=True)
+            shutil.move(Path(path) / "Main.cs", Path(path) / "addons" / "both" / "Main.cs")
+            (Path(path) / "main.gd").write_text("extends Node2D\n", encoding="utf-8")
+            self.assertEqual(run("check", path)["problems"], [])
 
     def test_texts_that_a_language_lacks(self) -> None:
         head = 'msgid ""\nmsgstr ""\n"Language: %s\\n"\n'
@@ -4146,6 +4354,8 @@ func _process(_delta: float) -> void:
         count = 0
         for page in [REPO / "README.md", REPO / "AGENTS.md", *sorted((REPO / "docs").rglob("*.md"))]:
             for kind, code in re.findall(r"(?ms)^```(\w+)\n(.*?)^```", page.read_text(encoding="utf-8")):
+                if page.name == "csharp.md" and kind == "gdscript":
+                    continue  # InCSharp runs it with the game that it belongs to.
                 if kind in ("gdscript", "gdshader"):
                     (path / f"example_{page.stem.replace('-', '_')}_{count}.{'gd' if kind == 'gdscript' else 'gdshader'}").write_text(code, encoding="utf-8")
                     count += 1

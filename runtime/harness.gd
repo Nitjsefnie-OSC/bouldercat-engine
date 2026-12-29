@@ -302,6 +302,10 @@ func _check() -> void:
 		if resource == null:
 			_send({"event": "problem", "code": "not_loaded", "message": "%s could not be loaded." % path, "file": path})
 		counts[path.get_extension()] = int(counts.get(path.get_extension(), 0)) + 1
+	var in_csharp := PackedStringArray() # The compiler has looked at these.
+	_files("res://", ["cs"], in_csharp)
+	if in_csharp:
+		counts["cs"] = in_csharp.size()
 	if "only" in job: # For tools/bouldercat/rename.py.
 		return _finish({"files": counts})
 	_check_texts(counts)
@@ -404,10 +408,12 @@ func _facts() -> Dictionary:
 	var scripts := {}
 	var virtuals := {} # Of each class that a script extends: what the engine calls by itself.
 	var files := PackedStringArray()
-	_files("res://", ["gd"], files)
+	_files("res://", ["gd", "cs"] if ClassDB.class_exists("CSharpScript") else ["gd"], files)
 	for path in files:
-		var script := load(path) as GDScript
-		if script == null or not script.can_instantiate() and not script.is_abstract():
+		var script := load(path) as Script
+		if script == null or not script.get_instance_base_type(): # In C# a file can hold something that is no node or resource.
+			continue
+		if not script.can_instantiate() and not script.is_abstract():
 			continue
 		var methods := _names(script.get_script_method_list())
 		scripts[path] = {

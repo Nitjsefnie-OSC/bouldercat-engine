@@ -23,14 +23,14 @@ signal broken(pieces: Array[RigidBody3D])
 ## Loose pieces disappear after this many seconds. 0: never.
 @export var pieces_stay := 20.0
 
-var _parts: Array[Part] = []
+var _parts: Array[_Part] = []
 var _task := -1
 var _whole: MeshInstance3D
 var _in_pieces := false
 
 
 ## One piece, still in place or not.
-class Part:
+class _Part:
 	extends RefCounted
 	var middle := Vector3.ZERO
 	var mesh := ArrayMesh.new()
@@ -116,10 +116,10 @@ func load_state(state: Dictionary) -> void:
 ## How many pieces are still in place.
 func left() -> int:
 	_wait()
-	return _parts.reduce(func(sum: int, part: Part) -> int: return sum + int(not part.loose), 0)
+	return _parts.reduce(func(sum: int, part: _Part) -> int: return sum + int(not part.loose), 0)
 
 
-static func _touches(part: Part, place: Vector3, radius: float) -> bool:
+static func _touches(part: _Part, place: Vector3, radius: float) -> bool:
 	var box := AABB(part.shape.points[0], Vector3.ZERO)
 	for point in part.shape.points:
 		box = box.expand(point)
@@ -163,13 +163,13 @@ func _go_to_pieces() -> void:
 		add_child(part.collision)
 
 
-func _dress(part: Part) -> void:
+func _dress(part: _Part) -> void:
 	var outside := material if material else mesh.surface_get_material(0) if mesh.get_surface_count() > 0 else null
 	for i in part.mesh.get_surface_count():
 		part.mesh.surface_set_material(i, inside_material if inside_material and part.mesh.surface_get_name(i) == "inside" else outside)
 
 
-func _let_go(part: Part, from: Vector3, push: float) -> RigidBody3D:
+func _let_go(part: _Part, from: Vector3, push: float) -> RigidBody3D:
 	part.drawn.queue_free()
 	part.collision.disabled = true
 	part.collision.queue_free()
@@ -225,7 +225,7 @@ func _make(faces: PackedVector3Array) -> void:
 			if j != i:
 				planes.append(Plane(points[i].direction_to(points[j]), (points[i] + points[j]) * 0.5))
 				others.append(j)
-		var part := Part.new()
+		var part := _Part.new()
 		var touches := _build(part, planes, around.size(), box)
 		if part.volume > 0.0:
 			part.at_bottom = part.middle.y + _lowest(part.shape.points) < box.position.y + box.size.y * 0.01
@@ -284,7 +284,7 @@ static func _planes_of(faces: PackedVector3Array) -> Array[Plane]:
 
 ## Fills the mesh, shape and volume of a piece from the planes around it. Gives which planes from first_inside on really
 ## touch it, counted from there.
-static func _build(part: Part, planes: Array[Plane], first_inside: int, box: AABB) -> Array[int]:
+static func _build(part: _Part, planes: Array[Plane], first_inside: int, box: AABB) -> Array[int]:
 	var touches: Array[int] = []
 	var sides: Array[PackedVector3Array] = []
 	var numbers: Array[int] = []

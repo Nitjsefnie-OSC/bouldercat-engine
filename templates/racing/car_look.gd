@@ -8,10 +8,13 @@ const TIERS := [Color(1, 1, 1, 0), Color(0.35, 0.75, 1.0), Color(1.0, 0.6, 0.15)
 const BODY := [[-2.16, 0.62, 0.3, 0.47], [-2.02, 0.84, 0.2, 0.56], [-1.6, 0.94, 0.17, 0.68], [-1.0, 0.93, 0.17, 0.75], [-0.4, 0.89, 0.17, 0.79], [0.4, 0.89, 0.17, 0.82],
 	[0.95, 0.94, 0.17, 0.87], [1.45, 0.97, 0.19, 0.91], [1.9, 0.92, 0.27, 0.9], [2.1, 0.84, 0.38, 0.84]]
 
+const SMOKE := Color(0.82, 0.82, 0.85, 0.24)
+
 static var _shared := {}
 
 var car: Car
 var color := Color.RED
+var dark := 0.0 ## 1 at night. Smoke has no light of its own.
 var _wheels: Array[Node3D] = []
 var _turned := 0.0
 var _tail: StandardMaterial3D
@@ -54,11 +57,11 @@ func _ready() -> void:
 	_flames = _part(_once("flames", func() -> Mesh: return _pair(Shapes.cone(0.0, 0.13, 1.0), Vector3(0.45, 0.32, 2.6), 0.0, Vector3(90, 0, 0))), fire)
 	_flames.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_flames.hide()
-	_smoke = _particles(26, 0.9, 0.55, Color(0.85, 0.85, 0.87, 0.35))
+	_smoke = _particles(64, 1.2, 1.6, SMOKE)
 	_smoke.scale_amount_curve = Curve.new()
-	_smoke.scale_amount_curve.add_point(Vector2(0, 0.35))
-	_smoke.scale_amount_curve.add_point(Vector2(1, 1.8))
-	_smoke.scale_amount_curve.max_value = 2.0
+	_smoke.scale_amount_curve.add_point(Vector2(0, 0.6))
+	_smoke.scale_amount_curve.add_point(Vector2(1, 2.2))
+	_smoke.scale_amount_curve.max_value = 2.5
 	_smoke.gravity = Vector3(0, 0.8, 0)
 	_sparks = _particles(18, 0.35, 0.09, Color.WHITE)
 	_sparks.initial_velocity_min = 3.0
@@ -85,6 +88,7 @@ func _physics_process(delta: float) -> void:
 	_tail.emission_energy_multiplier = 5.0 if car.brake > 0.0 else 1.2
 	_flames.visible = car.boost > 0.0
 	_flames.scale.z = 0.7 + 0.3 * sin(car.travelled * 1.7)
+	_smoke.color = SMOKE.darkened(dark * 0.8)
 	_smoke.emitting = car.drifting != 0 and not car.in_air
 	var tier := car.tier()
 	_sparks.emitting = tier > 0
@@ -113,10 +117,12 @@ static func _pair(mesh: PrimitiveMesh, place: Vector3, turned: float, tilted := 
 func _particles(amount: int, seconds: float, size: float, tint: Color) -> CPUParticles3D:
 	var ball := QuadMesh.new()
 	ball.size = Vector2.ONE * size
+	ball.center_offset.y = size * 0.4 # It grows up from the road, not into it.
 	var look := StandardMaterial3D.new()
 	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	look.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	look.billboard_keep_scale = true # Without it nothing grows, and what isn't there yet is a black spot.
 	look.vertex_color_use_as_albedo = true
 	var round_ := GradientTexture2D.new()
 	round_.width = 32
@@ -125,7 +131,8 @@ func _particles(amount: int, seconds: float, size: float, tint: Color) -> CPUPar
 	round_.fill_from = Vector2(0.5, 0.5)
 	round_.fill_to = Vector2(1.0, 0.5)
 	round_.gradient = Gradient.new()
-	round_.gradient.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0)])
+	round_.gradient.offsets = PackedFloat32Array([0.0, 0.5, 1.0]) # Soft at the edge.
+	round_.gradient.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0.45), Color(1, 1, 1, 0)])
 	look.albedo_texture = round_
 	ball.material = look
 	var result := CPUParticles3D.new()

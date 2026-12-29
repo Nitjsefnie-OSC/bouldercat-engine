@@ -13,13 +13,13 @@ signal used(ability: BcAbility, target: BcAbilities)
 @export var values: Dictionary[StringName, float] = {&"health": 100.0, &"max_health": 100.0}
 @export var abilities: Array[BcAbility] = []
 
-var _working: Array[Working] = []
+var _working: Array[_Working] = []
 var _cooldowns: Dictionary[StringName, float] = {}
 var _tags: Dictionary[StringName, int] = {}
 var _next_id := 1
 
 
-class Working:
+class _Working:
 	extends RefCounted
 	var id := 0
 	var effect: BcEffect
@@ -56,14 +56,14 @@ func apply(effect: BcEffect) -> int:
 		if one.is_loaded and _in_words(one.effect) == _in_words(effect):
 			one.effect = effect
 			one.is_loaded = false
-	var same := _working.filter(func(one: Working) -> bool: return one.effect == effect)
+	var same := _working.filter(func(one: _Working) -> bool: return one.effect == effect)
 	if same.size() >= effect.most:
-		var oldest: Working = same[0]
+		var oldest: _Working = same[0]
 		oldest.left = effect.duration
 		_working.erase(oldest) # To the end of the line, so that the next one refreshes another.
 		_working.append(oldest)
 		return oldest.id
-	var one := Working.new()
+	var one := _Working.new()
 	one.id = _next_id
 	_next_id += 1
 	one.effect = effect
@@ -176,7 +176,7 @@ func load_state(state: Dictionary) -> void:
 		_next_id = state.get("next_id", 1)
 		_working.clear()
 		for kept: Dictionary in state.get("working", []):
-			var one := Working.new()
+			var one := _Working.new()
 			one.id = kept.id
 			one.left = kept.left
 			one.until_next = kept.until_next
@@ -235,7 +235,7 @@ func _physics_process(delta: float) -> void:
 		_cooldowns[which] -= delta
 		if _cooldowns[which] <= 0.00001:
 			_cooldowns.erase(which)
-	for one: Working in _working.duplicate():
+	for one: _Working in _working.duplicate():
 		if not _working.has(one): # Removed by what another one did.
 			continue
 		if one.effect.period > 0.0:

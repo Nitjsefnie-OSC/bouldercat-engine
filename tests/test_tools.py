@@ -46,7 +46,7 @@ def codes(answer: dict) -> list[str]:
 class WithoutEngine(unittest.TestCase):
     def test_new_games_start_with_our_logo(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
-            for template in ("2d", "platformer", "3d", "world", "balance"):
+            for template in ("2d", "platformer", "racing", "3d", "world", "balance"):
                 game = Path(folder) / template
                 self.assertTrue(run("new", str(game), "--template", template)["ok"])
                 picture = re.search(r'^boot_splash/image="res://(.+)"$', (game / "project.godot").read_text(encoding="utf-8"), re.M)
@@ -133,7 +133,7 @@ class WithoutEngine(unittest.TestCase):
             ("shot", {"at": 3}, "at is a list, not 3."), ("shot", {"at": [1, "2"]}, 'at[1] is a number, not "2".'), ("shot", {"at": [1] * 9}, "at has at most 8 items, not 9."),
             ("shot", {"at": [-1]}, "at[0] is at least 0, not -1."), ("shot", {"strip": "yes"}, 'strip is true or false, not "yes".'), ("run", {"seconds": 0}, "seconds is more than 0, not 0."),
             ("run", {"seconds": 601}, "seconds is at most 600, not 601."), ("run", {"seed": True}, "seed is a whole number, not true."), ("api", {"words": ["Node"]}, 'words is a text, not ["Node"].'),
-            ("new", {"folder": "x", "template": "4d"}, "template is one of: 2d, platformer, 3d, world, balance."), ("play_step", {"session": "game1", "actions": "jump"}, 'actions is a list or an object, not "jump".'),
+            ("new", {"folder": "x", "template": "4d"}, "template is one of: 2d, platformer, racing, 3d, world, balance."), ("play_step", {"session": "game1", "actions": "jump"}, 'actions is a list or an object, not "jump".'),
             ("play_step", {"session": "game1", "actions": {"jump": "hard"}}, 'actions.jump is a number, not "hard".'), ("play_step", {"session": "game1", "mouse": {"click": "up"}}, "mouse.click is one of: left, right, middle."),
         ]
         for tool, arguments, message in wrong:
@@ -219,7 +219,7 @@ class WithEngine(unittest.TestCase):
         return path
 
     def test_templates(self) -> None:
-        for template in ("2d", "platformer", "3d", "world", "balance"):
+        for template in ("2d", "platformer", "racing", "3d", "world", "balance"):
             path = self.new(template)
             for command in ("check", "run", "test"):
                 answer = run(command, path)
@@ -1347,7 +1347,7 @@ const COSTS: Array[float] = [1.0, 0.75, 0.6, 0.45, 0.34, 0.25]
 
 
 # A computer that needs full_ms at the best level. Half a second per step, as in the game.
-func settle(side: BcAdapt.Half, full_ms: float, seconds := 120) -> int:
+func settle(side: BcAdapt._Half, full_ms: float, seconds := 120) -> int:
 	var changes := 0
 	for step in seconds * 2:
 		changes += int(side.judge(full_ms * COSTS[side.level], 16.0, step * 0.5))
@@ -1356,7 +1356,7 @@ func settle(side: BcAdapt.Half, full_ms: float, seconds := 120) -> int:
 
 func test_strong_and_weak(t) -> void:
 	for full_ms: float in [2.0, 15.0, 17.0, 24.0, 40.0, 60.0, 500.0]:
-		var side := BcAdapt.Half.new(COSTS)
+		var side := BcAdapt._Half.new(COSTS)
 		t.ok(settle(side, full_ms) <= 3, "it stays put with %s ms" % full_ms)
 		t.ok(full_ms * COSTS[side.level] <= 16.0 or side.level == 5, "%s ms fits" % full_ms)
 		t.ok(side.level == 0 or full_ms * COSTS[side.level - 1] > 16.0 * 0.8, "no more is given up than needed with %s ms" % full_ms)
@@ -1365,7 +1365,7 @@ func test_strong_and_weak(t) -> void:
 
 
 func test_a_level_that_was_too_heavy_waits(t) -> void:
-	var side := BcAdapt.Half.new(COSTS)
+	var side := BcAdapt._Half.new(COSTS)
 	side.level = 1
 	var changes := 0
 	for step in 1200: # Level 0 is far heavier than its cost says.
@@ -1391,7 +1391,7 @@ func test_a_level_that_was_too_heavy_waits(t) -> void:
         self.assertIn("no_adapt", codes(run("bench", self.new("2d"), *options, "--adapt")))
 
     def test_building_blocks_of_the_add_on(self) -> None:
-        for name, count in (("open_world", 27), ("gameplay", 27)):
+        for name, count in (("open_world", 32), ("gameplay", 27)):
             path = self.folder / name
             shutil.copytree(REPO / "tests" / "projects" / name, path)
             shutil.copytree(REPO / "addons", path / "addons")

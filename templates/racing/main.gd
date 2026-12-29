@@ -23,6 +23,7 @@ var laps: Array[float] = [] # Your seconds of each lap.
 var bumps := 0
 
 var _drivers: Array[Driver] = []
+var _looks: Array[CarLook] = []
 var _reward := 0.0
 var _furthest := 0.0
 var _message_left := 0.0
@@ -52,6 +53,7 @@ func _ready() -> void:
 		look.car = car
 		look.color = COLORS[i % COLORS.size()]
 		car.add_child(look)
+		_looks.append(look)
 		add_child(car)
 		cars.append(car)
 		var driver := Driver.new()
@@ -251,6 +253,8 @@ func _set_time_of_day() -> void:
 	sky.hour = lerpf(HOURS[int(done)], HOURS[int(done) + 1], done - int(done))
 	var dark := 1.0 - smoothstep(-0.02, 0.16, sky.to_sun().y)
 	track.light_up(dark)
+	for look in _looks:
+		look.dark = dark
 	_beam.light_energy = dark * dark * 13.0
 	_beam.visible = dark > 0.01
 

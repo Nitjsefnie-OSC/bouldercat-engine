@@ -42,10 +42,10 @@ var _pixels_size := Vector2i.ZERO
 var _prepared := false
 var _triangles := PackedInt32Array()
 var _shown: Dictionary[Vector3i, MeshInstance3D] = {} # x, z and level. A level doubles the width of a piece.
-var _waiting: Dictionary[Vector3i, Piece] = {}
+var _waiting: Dictionary[Vector3i, _Piece] = {}
 var _wanted: Dictionary[Vector3i, bool] = {}
 var _solid: Dictionary[Vector2i, StaticBody3D] = {}
-var _coming: Dictionary[Vector2i, Piece] = {}
+var _coming: Dictionary[Vector2i, _Piece] = {}
 var _places: Array[Vector3] = []
 var _seen: Array[Vector3] = []
 var _high := PackedFloat32Array() # How far each of the places is above the ground, without the first tile_size meters.
@@ -55,7 +55,7 @@ var _roads: Array[BcRoad] = []
 
 
 ## One piece of ground, made on another thread.
-class Piece:
+class _Piece:
 	extends RefCounted
 	var task := -1
 	var arrays := []
@@ -422,13 +422,13 @@ func _tile_distance(tile: Vector2i) -> float:
 
 # On other threads.
 
-func _begin(key: Vector3i, solid: bool) -> Piece:
-	var piece := Piece.new()
+func _begin(key: Vector3i, solid: bool) -> _Piece:
+	var piece := _Piece.new()
 	piece.task = WorkerThreadPool.add_task(_make.bind(piece, key, solid), solid, "BcTerrain")
 	return piece
 
 
-func _make(piece: Piece, key: Vector3i, solid: bool) -> void:
+func _make(piece: _Piece, key: Vector3i, solid: bool) -> void:
 	var step := tile_size * (1 << key.z) / quads
 	var corner := Vector2(key.x, key.y) * step * quads
 	var wide := quads + 3 # One row more on each side, for the normals.
@@ -496,7 +496,7 @@ func _with_gap(triangles: PackedInt32Array, points: PackedVector3Array, corner: 
 
 
 func _wait_for_all() -> void:
-	for piece: Piece in _waiting.values() + _coming.values():
+	for piece: _Piece in _waiting.values() + _coming.values():
 		WorkerThreadPool.wait_for_task_completion(piece.task)
 	_waiting.clear()
 	_coming.clear()

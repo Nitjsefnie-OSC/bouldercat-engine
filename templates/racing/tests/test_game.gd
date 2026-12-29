@@ -1,11 +1,9 @@
 extends RefCounted
 
-const LINE := "res://main.tscn"
-
 
 # A race that is past the countdown, with the rivals far behind.
 func alone(t, along := 40.0, side := 0.0) -> Node:
-	var main: Node = await t.scene(LINE)
+	var main: Node = await t.scene("res://main.tscn")
 	main.countdown = 0.0
 	for i in main.cars.size():
 		main.cars[i].place_at(along - i * 300.0, side)
@@ -69,9 +67,10 @@ func test_how_fast_it_goes(t) -> void:
 
 
 func test_a_slide_gives_a_boost_after_a_while(t) -> void:
+	var main: Node = await alone(t)
+	var car: Car = main.cars[0]
 	for example: Array in [[0.5, 0], [1.0, 1], [1.7, 2]]:
-		var main: Node = await alone(t, 870.0) # In the first hairpin.
-		var car: Car = main.cars[0]
+		car.place_at(870.0, 0.0) # In the first hairpin.
 		car.speed = 32.0
 		await t.frames(8, ["steer_right"])
 		for i in int(example[0] * 60.0): # A slide is steered too: into the bend, and against it.
@@ -90,8 +89,7 @@ func test_grass_and_rails(t) -> void:
 	car.speed = 50.0
 	await t.frames(50, ["gas"])
 	t.ok(car.speed < 35.0, "grass slows down: %.0f" % car.speed)
-	main = await alone(t, 100.0)
-	car = main.cars[0]
+	car.place_at(100.0, 0.0)
 	car.speed = 50.0
 	await t.frames(60, ["gas", "steer_left"])
 	t.ok(main.bumps > 0, "it hit the rail")
@@ -125,11 +123,12 @@ func test_rivals_drive_well(t) -> void:
 
 
 func test_the_end_of_a_race(t) -> void:
-	var length: float = (await alone(t)).track.road.length()
-	var main: Node = await alone(t, length * 3.0 - 30.0)
+	var main: Node = await alone(t)
+	main.cars[0].place_at(main.track.road.length() * 3.0 - 30.0, 0.0)
 	main.laps.assign([50.0, 50.0])
 	main.seconds = 150.0
 	main.cars[0].speed = 40.0
+	await t.frames(1)
 	var hour: float = main.sky.hour
 	t.ok(hour > 22.0 and main._beam.visible, "it is dark at the end: %.1f" % hour)
 	await t.frames(60, ["gas"])
@@ -145,8 +144,8 @@ func test_the_end_of_a_race(t) -> void:
 
 func test_the_same_race_goes_the_same_way(t) -> void:
 	var places := []
+	var main: Node = await t.scene("res://main.tscn")
 	for i in 2:
-		var main: Node = await t.scene(LINE)
 		main.start()
 		await t.frames(60 * 9, ["gas"])
 		places.append(main.cars.map(func(car: Car) -> Vector3: return car.position))

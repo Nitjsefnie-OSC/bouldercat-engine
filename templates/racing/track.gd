@@ -242,6 +242,8 @@ func _scenery() -> void:
 		strewn.wait_distance = 1000.0
 		strewn.shadows = kind[0] != tuft
 		strewn.follow = ground.follow
+		if kind[0] != tuft: # The camera swings over the rail in a slide, and a tree there would be in the way.
+			strewn.only = func(place: Vector3, _up: Vector3) -> bool: return not road.covers(place.x, place.z, 9.5)
 		add_child(strewn)
 		outside.append(kind[0].surface_get_material(0))
 	_houses()

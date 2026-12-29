@@ -31,6 +31,7 @@ Games. Nothing of theirs is in this repository; what is alike was written from w
 | World Partition, Level Streaming | `BcWorld`: `docs/open-worlds.md` | There |
 | HLOD | `far_distance` of `BcWorld`, with scenes you make yourself | Partly |
 | Landscape | `BcTerrain`. No painting by hand, holes with `BcCaves` | Partly |
+| Landscape Splines | `BcRoad`: roads over hills, crossings and river beds: `docs/open-worlds.md`. No bridges or tunnels | Partly |
 | Mesh Terrain | `BcCaves`: caves, overhangs and digging in a part of the ground. No painting by hand, not coarser far away | Partly |
 | PCG, Foliage | `BcScatter`: rules in a script instead of a graph | Partly |
 | Large World Coordinates | only when Godot is built with `precision=double` | Partly |
@@ -45,7 +46,7 @@ Games. Nothing of theirs is in this repository; what is alike was written from w
 | Chaos rigid bodies, joints, ragdoll | `RigidBody3D`, `Joint3D`, `PhysicalBoneSimulator3D`. For many bodies set `3d/physics_engine="Jolt Physics"` under `[physics]` | There |
 | Chaos Destruction | `BcBreakable`: `docs/gameplay.md`. Convex shapes, one level of pieces | Partly |
 | Chaos Cloth | `SoftBody3D`, `SpringBoneSimulator3D` for hair and capes | Partly |
-| Chaos Vehicles | `VehicleBody3D`, simple | Partly |
+| Chaos Vehicles | `VehicleBody3D`, simple. For races the car of the `racing` template: `docs/racing-games.md` | Partly |
 | Fluids | `BcFlow`: brooks, floods and dams, in columns: `docs/open-worlds.md`. No smoke or splashes that flow | Partly |
 
 ## Characters

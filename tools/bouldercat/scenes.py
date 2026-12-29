@@ -168,6 +168,7 @@ class Scenes:
         self.texts: dict[str, scripts.Script] | None = None
         self.strict = False  # See scripts.compare().
         self.given: set[str] = set()
+        self.warned: set[str] = set()  # Pictures.
 
     def all_files(self) -> list[str]:
         return ["res://" + path.relative_to(self.project).as_posix() for path in _walk(self.project)]
@@ -277,6 +278,8 @@ class Scenes:
         inner = {s.get("id"): s for s in sections if s.kind == "sub_resource"}
         header = sections[0] if sections else Section("", 0, {})
         for s in sections:
+            if (header if s.kind == "resource" else s).get("type") in ("StandardMaterial3D", "ORMMaterial3D"):
+                self._pictures(file, s)
             if s.kind == "sub_resource":
                 if self._type(file, s, s.get("type")):
                     self._properties(file, s, Node(s.get("type"), self.script_of(file, s)), inner)
@@ -284,6 +287,23 @@ class Scenes:
                 self._properties(file, s, Node(header.get("type"), self.script_of(file, s)), inner)
         if any(s.kind == "node" for s in sections):
             self._nodes(file, sections, inner)
+
+    def _pictures(self, file: str, s: Section) -> None:
+        """Only the editor sees that a picture is used in 3D, and then imports it for that. An agent has no editor."""
+        if (s.value("texture_filter") or "3") in ("0", "1") or s.value("no_depth_test") == "true":
+            return  # Meant that way, or something of the screen.
+        for name, value, line in s.properties:
+            picture = self.external(file, value) if name.endswith("_texture") else "?"
+            if picture == "?" or picture in self.warned:
+                continue
+            try:
+                text = (self.project / f"{picture[6:]}.import").read_text(encoding="utf-8")
+            except OSError:
+                continue
+            if "\nmipmaps/generate=false" in text:
+                self.warned.add(picture)
+                wanted = "mipmaps/generate=true and compress/mode=2" + (" and compress/normal_map=1" if name == "normal_texture" else "")
+                self._add("texture_flickers", f"{picture} has no smaller copies of itself, so far away it flickers in 3D. It also takes more memory of the graphics card than it needs.", file, line, f"Write {wanted} in {picture[6:]}.import.", "warning")
 
     def _nodes(self, file: str, sections: list[Section], inner: dict[str, Section]) -> None:
         tree = self.tree(file)

@@ -44,6 +44,9 @@ Added for seeing:
 - An observation of `play` lists the animations that run, and how far they are.
 - MCP: `timeout`, `size`, `image_width` and `shapes`.
 
+- `export --platform web` opens the finished game in a browser without a window, when one is installed. It reports the errors
+  and gives a picture: `docs/export.md`.
+
 Added for every computer:
 
 - `addons/bouldercat/adapt.gd` fits a 3D game to the processor and graphics card of the player: `docs/every-computer.md`.

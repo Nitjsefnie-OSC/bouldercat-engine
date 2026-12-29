@@ -13,7 +13,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-from . import engine, project
+from . import browser, engine, project
 from .result import Result, Stop, TemporaryFolder
 
 PIN = json.loads((engine.ENGINE / "templates.json").read_text(encoding="utf-8"))
@@ -134,7 +134,7 @@ def export(result: Result, path: str, folder: Path, *, platform: str, output: st
         file.chmod(0o755)
         _try(result, file, folder)
     else:
-        result.data["tried"] = False
+        result.data["tried"] = platform == "web" and browser.look(result, target, project.output_folder(folder) / "web.png", project.Log(result, folder))
     if platform == "web":
         result.next.append(f'python3 -m http.server --directory "{target}"')
 

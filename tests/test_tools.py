@@ -21,12 +21,12 @@ from xml.etree import ElementTree
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "tools"))
-from bouldercat import actions, api, engine, hints, tasks  # noqa: E402
+from bouldercat import actions, api, browser, engine, hints, tasks  # noqa: E402
 from bouldercat.cli import call, parser  # noqa: E402
 from bouldercat.env import Env  # noqa: E402
 from bouldercat.mcp import Server  # noqa: E402
-from bouldercat.project import Saves, has_screen, wrong_step  # noqa: E402
-from bouldercat.result import Stop  # noqa: E402
+from bouldercat.project import Log, Saves, has_screen, wrong_step  # noqa: E402
+from bouldercat.result import Result, Stop  # noqa: E402
 from bouldercat.train import compute  # noqa: E402
 
 try:
@@ -88,6 +88,39 @@ class WithoutEngine(unittest.TestCase):
                 if not name.startswith("ui_"):
                     self.assertTrue(held.get("gamepad"), (template, name))
                     self.assertTrue(name in ("jump", "pause") or {"Left", "Right", "Up", "Down"} & set(held["keys"]), (template, name))
+
+    @unittest.skipUnless(browser.find(), "no browser")
+    def test_looking_at_a_page(self) -> None:
+        """With pages that do what the one of Godot does, without a game."""
+        starts = "const flat = document.getElementById('canvas').getContext('2d'); document.getElementById('status').remove();"
+        pages = {
+            "good": f"<script>{starts} flat.fillStyle = 'red'; flat.fillRect(0, 0, 9, 9); console.error('ERROR: It fell.'); console.error('   at: fall (res://cat.gd:3)');</script>",
+            "empty": f"<script>{starts} nothing();</script><script src='gone.js'></script>",
+            "stopped": "<script>document.getElementById('status-notice').textContent = 'No WebGL here'; document.getElementById('status-notice').style.display = 'block';</script>",
+        }
+
+        def look(name: str) -> tuple[Result, bool]:
+            result = Result("export")
+            with tempfile.TemporaryDirectory() as folder:
+                (Path(folder) / "index.html").write_text("<!doctype html><html><head></head><body><canvas id=canvas></canvas><div id=status><div id=status-notice style='display: none'></div></div>" + pages[name], encoding="utf-8")
+                tried = browser.look(result, Path(folder), Path(folder) / "web.png", Log(result, Path(folder)))
+                self.assertEqual((Path(folder) / "web.png").is_file(), name != "stopped")
+            return result, tried
+
+        with ThreadPoolExecutor(3) as together:
+            good, empty, stopped = together.map(look, pages)
+        self.assertTrue(good[1] and empty[1] and stopped[1])
+        self.assertEqual([(p["message"], p["file"], p["line"]) for p in good[0].problems], [("It fell.", "res://cat.gd", 3)])
+        self.assertEqual([p["code"] for p in empty[0].problems], ["export_doesnt_run", "export_doesnt_run", "export_one_color"], empty[0].problems)
+        self.assertIn("gone.js", empty[0].problems[1]["message"])
+        self.assertIn("No WebGL here", stopped[0].problems[0]["message"])
+        for given, found in (("", []), ("no-such-browser", [])):
+            with unittest.mock.patch.dict(os.environ, {"BOULDERCAT_BROWSER": given}):
+                self.assertEqual(browser.find(), found)
+        with unittest.mock.patch.dict(os.environ, {"BOULDERCAT_BROWSER": sys.executable}):  # Opens no page.
+            result = Result("export")
+            self.assertFalse(browser.look(result, REPO, REPO / "never.png", Log(result, REPO)))
+            self.assertEqual([(p["code"], p["severity"]) for p in result.problems], [("browser_failed", "warning")])
 
     @unittest.skipIf(os.name == "nt", "no head")
     def test_reading_only_the_beginning(self) -> None:
@@ -878,6 +911,10 @@ print(json.dumps({{'type': 'result', 'usage': {{'input_tokens': 10 * number, 'ca
         answer = run("export", str(path), "--platform", "web", "--output", str(self.folder / "web"))
         self.assertTrue(answer["ok"], answer)
         self.assertTrue({"index.html", "index.pck", "index.wasm"} <= set(answer["data"]["files"]))
+        self.assertEqual(answer["data"]["tried"], bool(browser.find()), answer)
+        if browser.find():
+            self.assertEqual((answer["problems"], Path(answer["data"]["picture"]).read_bytes()[:4]), ([], b"\x89PNG"))
+        self.assertNotIn(b"127.0.0.1", (self.folder / "web" / "index.html").read_bytes())
         self.assertEqual(codes(run("export", str(path), "--output", str(self.folder / "web"))), ["folder_not_empty"])
         self.assertEqual(codes(run("export", str(path), "--output", str(path / "made"))), ["usage"])
         # Only wrong in the finished game, so only starting it finds this.

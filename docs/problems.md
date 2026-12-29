@@ -94,7 +94,9 @@ About a file of `BcTalk`: `docs/gameplay.md`.
 | `no_reference` | this engine can't tell about its classes. `api` needs an editor build |
 | `no_screen` | pictures need a screen or `xvfb` |
 | `needs_bouldercat` | only in Bouldercat Engine itself, not in the official Godot |
-| `export_failed`, `export_doesnt_run` | no finished game was made, or it stops by itself: `docs/export.md` |
+| `export_failed`, `export_doesnt_run` | no finished game was made, or it stops by itself or doesn't start in a browser: `docs/export.md` |
+| `export_one_color` | a warning: the web version shows nothing but one color. Look at `data.picture` |
+| `browser_failed` | a warning: the web version was made, but no browser could open it. Set `BOULDERCAT_BROWSER` to one that works |
 | `build_error`, `build_result_missing`, `scons_missing`, `zstandard_missing`, `git_failed`, `needs_clone`, `source_changed` | about building the engine: `docs/engine/building.md` |
 
 ## Measuring and learning

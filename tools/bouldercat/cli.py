@@ -14,7 +14,7 @@ import traceback
 from pathlib import Path
 from typing import Any
 
-from . import __version__, actions, api, docs, edit, engine, export, project, tasks
+from . import __version__, actions, api, browser, docs, edit, engine, export, project, tasks
 from .result import EXIT_USAGE, REPO, Result, Stop, usable_cores
 
 
@@ -197,6 +197,7 @@ def doctor(result: Result, path: str | None) -> None:
     result.data["screen"] = "yes" if screen else "virtual" if shutil.which("xvfb-run") else "no"
     if result.data["screen"] == "no":
         result.problem("no_screen", "Without a screen or xvfb there are no pictures: shot, bench and play --window don't work.", severity="warning", hint="Debian and Ubuntu: apt-get install xvfb mesa-vulkan-drivers")
+    result.data["browser"] = next(iter(browser.find()), None)
     result.data["processor"] = {"threads": os.cpu_count() or 1, "usable": usable_cores()}
     result.data["build_tools"] = {name: bool(shutil.which(name)) for name in ("git", "scons", "ccache")}
 

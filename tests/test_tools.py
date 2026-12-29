@@ -81,6 +81,53 @@ class WithoutEngine(unittest.TestCase):
         for scene, code in (("nothing.tscn", "scene_not_found"), ("../3d/main.tscn", "outside_project"), ("main.gd", "scene_not_found")):
             self.assertEqual(codes(run("tree", path, scene)), [code])
 
+    def test_moving_files(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            game = Path(folder) / "game"
+            files = {
+                "project.godot": 'config_version=5\n\n[application]\n\nrun/main_scene="res://main.tscn"\n\n[autoload]\n\nGame="*res://game.gd"\n',
+                "main.tscn": '[gd_scene format=3]\n\n[ext_resource type="Script" uid="uid://abc" path="res://player.gd" id="1"]\n\n[node name="Main" type="Node"]\nscript = ExtResource("1")\n',
+                "player.gd": 'extends "base/base.gd"\n\nconst COIN = preload("things/coin.tscn")\nvar a := "res://player.gd.txt"\nvar b := load("base/base.gd")\n# See res://player.gd.\n',
+                "player.gd.uid": "uid://abc\n",
+                "base/base.gd": 'extends Node\n\nconst OTHER = preload("../player.gd")\n\nfunc level(n: int) -> String:\n\treturn "res://levels/%d.tscn" % n\n\nfunc own() -> String:\n\treturn "res://levels/" + name\n',
+                "game.gd": "extends Node\n", "things/coin.tscn": "[gd_scene format=3]\r\n", "levels/1.tscn": "[gd_scene format=3]\n", "levels/list.txt": "res://levels/1.tscn\n",
+                "levels/sky.png.import": 'source_file="res://levels/sky.png"\n', "levels/sky.png": "x", "old.res": "RSRC res://game.gd", "sun.gdshader": '#include "light.gdshaderinc"\n', "light.gdshaderinc": "\n",
+            }
+            for name, text in files.items():
+                (game / name).parent.mkdir(parents=True, exist_ok=True)
+                (game / name).write_bytes(text.encode())
+
+            def read(name: str) -> str:
+                return (game / name).read_bytes().decode()
+
+            answer = run("move", str(game), "player.gd", "res://actors/hero.gd", "--dry-run")
+            self.assertEqual([c["file"] for c in answer["data"]["changed"]], ["res://base/base.gd", "res://main.tscn", "res://actors/hero.gd"])
+            self.assertEqual({n: read(n) for n in files}, files)
+            self.assertTrue(run("move", str(game), "player.gd", "actors/hero.gd")["ok"])
+            self.assertEqual(read("actors/hero.gd"), 'extends "../base/base.gd"\n\nconst COIN = preload("../things/coin.tscn")\nvar a := "res://player.gd.txt"\nvar b := load("base/base.gd")\n# See res://actors/hero.gd.\n')
+            self.assertEqual(read("actors/hero.gd.uid"), "uid://abc\n")
+            self.assertIn('uid="uid://abc" path="res://actors/hero.gd"', read("main.tscn"))
+            self.assertIn('preload("../actors/hero.gd")', read("base/base.gd"))
+            self.assertFalse((game / "player.gd").exists() or (game / "player.gd.uid").exists())
+            # A file out of a folder whose name a script uses, and then that folder itself.
+            answer = run("move", str(game), "levels/1.tscn", "first.tscn")
+            self.assertEqual([(p["code"], p["line"]) for p in answer["problems"]], [("path_built", 6), ("path_built", 9)])
+            self.assertEqual(read("levels/list.txt"), "res://first.tscn\n")
+            answer = run("move", str(game), "levels", "worlds/")
+            self.assertEqual((answer["problems"], answer["data"]["to"]), ([], "res://worlds/levels"))
+            self.assertIn('"res://worlds/levels/%d.tscn" % n', read("base/base.gd"))
+            self.assertIn('"res://worlds/levels/" + name', read("base/base.gd"))
+            self.assertEqual(read("worlds/levels/sky.png.import"), 'source_file="res://worlds/levels/sky.png"\n')
+            self.assertEqual(codes(run("move", str(game), "game.gd", "state.gd")), ["path_in_binary"])
+            self.assertIn('Game="*res://state.gd"', read("project.godot"))
+            run("move", str(game), "sun.gdshader", "shaders/")
+            self.assertEqual(read("shaders/sun.gdshader"), '#include "../light.gdshaderinc"\n')
+            for given, code in ((("nothing.gd", "a.gd"), "file_not_found"), (("state.gd", "actors/hero.gd"), "file_exists"), (("state.gd", "../state.gd"), "outside_project"), (("../x.gd", "x.gd"), "outside_project"),
+                                (("state.gd", "state.tscn"), "usage"), (("actors", "actors/more"), "usage"), (("project.godot", "a.godot"), "usage"), (("state.gd", "state.gd"), "usage"), ((".", "a"), "outside_project")):
+                before = sorted(p for p in game.rglob("*"))
+                self.assertEqual(codes(run("move", str(game), *given)), [code], given)
+                self.assertEqual(sorted(p for p in game.rglob("*")), before)
+
     def test_input_actions(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             game = Path(folder) / "game"

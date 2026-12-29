@@ -64,6 +64,7 @@ TOOLS: list[dict[str, Any]] = [
     {"name": "tree", "description": "The nodes of a scene, or everything of one node.", "inputSchema": _schema(project=PROJECT, scene=SCENE, node={"type": "string", "description": "Such as Player/Shape."}, open={"type": "boolean", "description": "Also what is inside instances."}), "annotations": {"readOnlyHint": True}},
     {"name": "scene", "description": "Change a scene or make one, instead of writing .tscn text. All changes happen or none. " + " ".join(edit.EXAMPLES[k] for k in ("add", "node", "move", "remove", "connect")) + " add also takes a scene such as res://enemy.tscn; a value can be a file or a new resource: {\"shape\": {\"type\": \"CircleShape2D\", \"radius\": 8}}.", "inputSchema": _schema(["scene", "edit"], project=PROJECT, scene={"type": "string"}, edit={"type": "array", "items": {"type": "object"}}, dry_run={"type": "boolean"})},
     {"name": "input", "description": "List the input actions, or write one.", "inputSchema": _schema(project=PROJECT, action={"type": "string"}, keys={"type": "string", "description": "Such as Space,W."}, mouse={"type": "string", "description": "Such as left."}, gamepad={"type": "string", "description": "Such as a,left_stick_up."}, remove={"type": "boolean"})},
+    {"name": "move", "description": "Move or rename a file or folder, and repair every path that leads to it.", "inputSchema": _schema(["source", "target"], project=PROJECT, source={"type": "string"}, target={"type": "string"}, dry_run={"type": "boolean"})},
     {"name": "check", "description": "Load every script, scene and resource of a project. Returns errors with file and line. Do this after each change.", "inputSchema": _schema(project=PROJECT)},
     {"name": "run", "description": "Run the game without a window for some seconds and return every error.", "inputSchema": _schema(project=PROJECT, seconds=SECONDS, scene=SCENE, seed=SEED)},
     {"name": "test", "description": "Run the tests of a project.", "inputSchema": _schema(project=PROJECT, filter={"type": "string"}, seed=SEED)},
@@ -134,6 +135,8 @@ class Server:
             return [name, *([f"--node={a['node']}"] if a.get("node") else []), *(["--open"] if a.get("open") else []), "--", self.inside(a.get("project")), a.get("scene", "")]
         if name == "scene":
             return [name, *([f"--engine={self.engine_path}"] if self.engine_path else []), *(["--dry-run"] if a.get("dry_run") else []), f"--edit={json.dumps(a['edit'])}", "--", self.inside(a.get("project")), a["scene"]]
+        if name == "move":
+            return [name, *(["--dry-run"] if a.get("dry_run") else []), "--", self.inside(a.get("project")), a["source"], a["target"]]
         if name == "input":
             return [name, *[f"--{k}={a[k]}" for k in ("keys", "mouse", "gamepad") if a.get(k)], *(["--remove"] if a.get("remove") else []), "--", self.inside(a.get("project")), a.get("action", "")]
         options = [name]

@@ -214,6 +214,23 @@ jump={
 
 Tests, `play` and learning use the names of the actions, not the keys.
 
+## Moving or renaming a file
+
+```sh
+./bouldercat move my_game player.gd actors/hero.gd       # moves and renames it
+./bouldercat move my_game levels/ worlds/first --dry-run # a whole folder; only shows what would change
+./bouldercat move my_game icon.svg pictures/             # into a folder, with the same name
+```
+
+It repairs the paths in scenes, scripts, shaders, `project.godot` and other texts, and takes along what Godot keeps next to a
+file (`.uid`, `.import`). `data.changed` says where. Two things it can't do, so it tells about them:
+
+| Code | What it means, and what to do |
+|---|---|
+| `path_built` | a warning: a script makes a path from parts, such as `"res://levels/%d.tscn"`, that could have led to what moved. Look at that line |
+| `path_in_binary` | a warning: a `.scn` or `.res` file leads to it. Save it as text in Godot |
+| `file_not_found`, `file_exists` | nothing was moved, because there is no such file, or the new place is taken |
+
 ## Keep it quick
 
 - Many copies of the same thing: one `MultiMeshInstance3D`, not thousands of nodes.

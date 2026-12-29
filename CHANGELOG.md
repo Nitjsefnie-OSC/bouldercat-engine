@@ -21,6 +21,8 @@ Added for finding mistakes:
 - `agent_rules()`: what must hold in every frame of a game, checked by `run`, `test`, `shot`, `play` and `fuzz`: `docs/testing.md`.
 - `fuzz` plays a game at random, makes the way to each mistake as short as possible, and keeps it as a test.
 
+- `move` moves or renames a file or folder of a game, and repairs every path that leads to it: `docs/writing-games.md`.
+
 Added for seeing:
 
 - `shot --describe`, and `"describe": true` in `play`: which nodes can be seen, where, how large and in which color, how the

@@ -90,6 +90,11 @@ def parser() -> Parser:
     p.add_argument("--gamepad", default="", help="such as a,dpad_left,left_stick_left,right_trigger")
     p.add_argument("--deadzone", type=from_zero, default=0.2, help="of a stick (default 0.2)")
     p.add_argument("--remove", action="store_true", help="take the action out")
+    p = add("move", "Move or rename a file or folder of a game, and repair every path that leads to it. Needs no engine.")
+    p.add_argument("project", help="folder with project.godot")
+    p.add_argument("source", help="such as player.gd, or a folder")
+    p.add_argument("target", help="the new place, such as actors/player.gd or actors/")
+    p.add_argument("--dry-run", action="store_true", help="show what would change and write nothing")
     p = add("run", "Run the game without a window and report every error.", True)
     p.add_argument("--seconds", type=above_zero, default=2.0, help="game time (default 2)")
     p.add_argument("--window", action="store_true", help="with drawing, so that shaders are checked too")
@@ -237,6 +242,10 @@ def execute(a: argparse.Namespace, result: Result) -> None:
         edit.tree(result, project.locate(a.project), a.scene, node=a.node, open_all=a.open)
     elif a.command == "scene":
         edit.scene(result, engine.find(a.engine)["path"], project.locate(a.project), a.scene, changes(a.edit), dry_run=a.dry_run, timeout=a.timeout)
+    elif a.command == "move":
+        from .move import move
+
+        move(result, project.locate(a.project), a.source, a.target, dry_run=a.dry_run)
     elif a.command == "input":
         actions.actions(result, project.locate(a.project), a.action, given={"keys": words(a.keys), "mouse": words(a.mouse), "gamepad": words(a.gamepad)}, deadzone=a.deadzone, remove=a.remove)
     elif a.command == "api":

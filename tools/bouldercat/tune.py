@@ -57,7 +57,7 @@ def _candidates(text: str, file: str) -> list[tuple[str, int, int]]:
     """Every value with a name in this file: the name, and where the value begins and ends."""
     if file.endswith(".gd"):
         # Without the comment behind it.
-        line = re.compile(r"^[ \t]*(?:@\w+(?:\([^\n]*?\))?\s+)*(?:static\s+)?(?:const|var)\s+(\w+)[^\n=]*?:?=[ \t]*((?:\"[^\"\n]*\"|'[^'\n]*'|[^\n#])*)", re.M)
+        line = re.compile(r"^[ \t]*(?:@\w+(?:\((?:\"[^\"\n]*\"|[^()\"\n])*\))?[ \t]+)*(?:static\s+)?(?:const|var)\s+(\w+)[^\n=]*?:?=[ \t]*((?:\"[^\"\n]*\"|'[^'\n]*'|[^\n#])*)", re.M)
         return [(m[1], m.start(2), m.start(2) + len(m[2].rstrip().removesuffix(":").rstrip())) for m in line.finditer(text)]
     if file.endswith((".tscn", ".tres", ".godot", ".cfg", ".import")):
         found = []

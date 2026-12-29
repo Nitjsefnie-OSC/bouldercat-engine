@@ -99,7 +99,8 @@ class Ready(unittest.TestCase):
         self.change("main.gd", ("const COINS := 5", "const COINS := 500"))
         run("run", str(self.path), "--seconds", "1")
         for number in (signal.SIGTERM, signal.SIGINT):
-            command = subprocess.Popen([sys.executable, str(REPO / "bouldercat"), "ready", str(self.path), "--only", "play,sound", "--seconds", "600"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            # A shell lets what it starts in the background ignore Ctrl+C, and that goes on to everything started from there.
+            command = subprocess.Popen([sys.executable, str(REPO / "bouldercat"), "ready", str(self.path), "--only", "play,sound", "--seconds", "600"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))
             until = time.monotonic() + 60
             while len(games_in(self.path)) < 3 and time.monotonic() < until:
                 time.sleep(0.05)

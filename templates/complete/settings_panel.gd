@@ -29,6 +29,7 @@ func _ready() -> void:
 	%Fullscreen.toggled.connect(func(on: bool) -> void: Settings.set_value("fullscreen", on))
 	language.pressed.connect(_on_language_pressed)
 	%Reset.pressed.connect(_on_reset_pressed)
+	pages.tab_changed.connect(func(tab: int) -> void: %Reset.visible = pages.get_tab_control(tab) == controls)
 	%Back.pressed.connect(func() -> void: closed.emit())
 	for action: String in Settings.CONTROLS:
 		var name_ := Label.new()

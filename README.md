@@ -25,7 +25,7 @@ You need Python 3.10 or newer. With Node.js:
 
 ```sh
 npx bouldercat setup                        # the official Godot 4.8, checked by checksum
-npx bouldercat new my_game --template 3d    # or 2d, platformer, world, balance
+npx bouldercat new my_game --template 3d    # or 2d, platformer, complete, world, balance
 npx bouldercat test my_game
 ```
 
@@ -134,7 +134,8 @@ shadows to the refresh rate of the screen. It works in the official Godot too. [
 
 `new my_game --template platformer` gives a [platform game](docs/platform-games.md) in which jumping already feels good, with a level that is
 written as text. In the picture a test plays it to the end, from text alone. [Play it yourself](https://laaielichter.github.io/bouldercat-engine/platformer/).
-The other templates are `2d`, `3d`, `world` and `balance`.
+`complete` has [everything around a game](docs/complete-games.md): a start menu, settings that are kept, other keys, a pause,
+saving, an end and credits, in two languages. The other templates are `2d`, `3d`, `world` and `balance`.
 
 ## Large worlds, and what Unreal has
 

@@ -79,24 +79,24 @@ auto_translate_mode = 2
 layout_mode = 2
 text = "English"
 
-[node name="Controls" type="VBoxContainer" parent="Box/Rows/Pages"]
-visible = false
-layout_mode = 2
-
-[node name="Controls" type="GridContainer" parent="Box/Rows/Pages/Controls"]
+[node name="Controls" type="GridContainer" parent="Box/Rows/Pages"]
 unique_name_in_owner = true
+visible = false
 layout_mode = 2
 theme_override_constants/v_separation = 6
 columns = 3
 
-[node name="Reset" type="Button" parent="Box/Rows/Pages/Controls"]
-unique_name_in_owner = true
+[node name="Buttons" type="HBoxContainer" parent="Box/Rows"]
 layout_mode = 2
-size_flags_horizontal = 4
-text = "As it was"
+alignment = 1
 
-[node name="Back" type="Button" parent="Box/Rows"]
+[node name="Reset" type="Button" parent="Box/Rows/Buttons"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "Reset"
+
+[node name="Back" type="Button" parent="Box/Rows/Buttons"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 4
 text = "Back"

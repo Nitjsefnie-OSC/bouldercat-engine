@@ -21,6 +21,14 @@ var _is_changed := false
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_read()
+	get_window().size_changed.connect(_fit)
+	_fit()
+
+
+# On a phone that is held upright everything is made larger. No page is wider than this.
+func _fit() -> void:
+	var window := get_window()
+	window.content_scale_size = Vector2i(490, 640) if window.size.x < window.size.y else Vector2i(640, 360)
 
 
 func set_value(what: String, value: Variant) -> void:

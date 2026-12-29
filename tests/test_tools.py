@@ -47,7 +47,7 @@ def codes(answer: dict) -> list[str]:
 class WithoutEngine(unittest.TestCase):
     def test_new_games_start_with_our_logo(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
-            for template in ("2d", "platformer", "3d", "world", "balance"):
+            for template in ("2d", "platformer", "complete", "3d", "world", "balance"):
                 game = Path(folder) / template
                 self.assertTrue(run("new", str(game), "--template", template)["ok"])
                 picture = re.search(r'^boot_splash/image="res://(.+)"$', (game / "project.godot").read_text(encoding="utf-8"), re.M)
@@ -83,11 +83,11 @@ class WithoutEngine(unittest.TestCase):
             self.assertEqual(codes(run("tree", path, scene)), [code])
 
     def test_templates_can_be_played_with_keys_arrows_and_a_gamepad(self) -> None:
-        for template in ("2d", "platformer", "3d", "world", "balance"):
+        for template in ("2d", "platformer", "complete", "3d", "world", "balance"):
             for name, held in run("input", str(REPO / "templates" / template))["data"]["actions"].items():
                 if not name.startswith("ui_"):
                     self.assertTrue(held.get("gamepad"), (template, name))
-                    self.assertTrue(name == "jump" or {"Left", "Right", "Up", "Down"} & set(held["keys"]), (template, name))
+                    self.assertTrue(name in ("jump", "pause") or {"Left", "Right", "Up", "Down"} & set(held["keys"]), (template, name))
 
     @unittest.skipIf(os.name == "nt", "no head")
     def test_reading_only_the_beginning(self) -> None:
@@ -205,7 +205,7 @@ class WithoutEngine(unittest.TestCase):
             ("shot", {"at": 3}, "at is a list, not 3."), ("shot", {"at": [1, "2"]}, 'at[1] is a number, not "2".'), ("shot", {"at": [1] * 9}, "at has at most 8 items, not 9."),
             ("shot", {"at": [-1]}, "at[0] is at least 0, not -1."), ("shot", {"strip": "yes"}, 'strip is true or false, not "yes".'), ("run", {"seconds": 0}, "seconds is more than 0, not 0."),
             ("run", {"seconds": 601}, "seconds is at most 600, not 601."), ("run", {"seed": True}, "seed is a whole number, not true."), ("api", {"words": ["Node"]}, 'words is a text, not ["Node"].'),
-            ("new", {"folder": "x", "template": "4d"}, "template is one of: 2d, platformer, 3d, world, balance."), ("play_step", {"session": "game1", "actions": "jump"}, 'actions is a list or an object, not "jump".'),
+            ("new", {"folder": "x", "template": "4d"}, "template is one of: 2d, platformer, complete, 3d, world, balance."), ("play_step", {"session": "game1", "actions": "jump"}, 'actions is a list or an object, not "jump".'),
             ("play_step", {"session": "game1", "actions": {"jump": "hard"}}, 'actions.jump is a number, not "hard".'), ("play_step", {"session": "game1", "mouse": {"click": "up"}}, "mouse.click is one of: left, right, middle."),
         ]
         for tool, arguments, message in wrong:
@@ -291,7 +291,7 @@ class WithEngine(unittest.TestCase):
         return path
 
     def test_templates(self) -> None:
-        for template in ("2d", "platformer", "3d", "world", "balance"):
+        for template in ("2d", "platformer", "complete", "3d", "world", "balance"):
             path = self.new(template)
             for command in ("check", "run", "test"):
                 answer = run(command, path)
@@ -1459,6 +1459,18 @@ func _ready() -> void:
         path = self.write({"main.gd": "extends Node2D\n\n\nfunc _ready() -> void:\n\tget_window().size = Vector2i(400, 300)\n\n\nfunc _draw() -> void:\n\tdraw_circle(Vector2(200, 100), 50, Color.RED)\n", "project.godot": settings})
         self.assertNotIn("other_window_size", codes(run("shot", path, "--at", "0.1")))
         self.assertIn("other_window_size", codes(run("shot", path, "--at", "0.1", "--size", "640x360")))
+
+    @unittest.skipUnless(has_screen() or shutil.which("xvfb-run"), "no screen")
+    def test_the_complete_template_fits_every_screen(self) -> None:
+        path = self.new("complete")
+        pad = lambda *names: [step for name in names for step in ({"frames": 1, "gamepad": {"buttons": [name]}}, {"frames": 2})]
+        look = [{"frames": 8, "layout": True}]
+        # The start, both pages of the settings, the credits, the game and its pause.
+        steps = look + pad("dpad_down", "a") + look + pad("dpad_right") + look + pad("b", "dpad_down", "a") + look + pad("b", "dpad_up", "dpad_up", "a") + [{"frames": 20}] + look + pad("start") + look
+        for size in ("1280x720", "390x844"):
+            answer = run("play", path, "--window", "--size", size, "--steps", json.dumps(steps))
+            self.assertEqual(answer["problems"], [], size)
+            self.assertTrue(answer["data"]["observations"][-1]["state"]["paused"], (size, answer["data"]["observations"][-1]))
 
     def test_animations_in_an_observation(self) -> None:
         path = self.write({"main.tscn": '[gd_scene format=3]\n\n[ext_resource type="Script" path="res://main.gd" id="1"]\n\n[node name="Main" type="Node2D"]\nscript = ExtResource("1")\n\n[node name="Player" type="AnimationPlayer" parent="."]\n\n[node name="Tree" type="AnimationTree" parent="."]\n\n[node name="Sprite" type="AnimatedSprite2D" parent="."]\n', "main.gd": """extends Node2D

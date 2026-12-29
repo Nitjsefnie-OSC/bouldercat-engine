@@ -68,8 +68,8 @@ msgstr "Knop %d"
 msgid "Stick %d"
 msgstr "Stick %d"
 
-msgid "As it was"
-msgstr "Zoals het was"
+msgid "Reset"
+msgstr "Herstellen"
 
 msgid "Back"
 msgstr "Terug"

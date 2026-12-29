@@ -28,6 +28,8 @@ Added for writing:
 
 - `move` moves or renames a file or folder of a game, and repairs every path that leads to it: `docs/writing-games.md`.
 
+- Template `complete`: a start menu, settings that are kept, other keys and buttons, a pause, saving, an end and credits, in
+  English and Dutch, around a small example: `docs/complete-games.md`.
 - The templates can also be played with the arrow keys and a gamepad.
 
 Added for seeing:

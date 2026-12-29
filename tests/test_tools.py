@@ -50,7 +50,7 @@ def codes(answer: dict) -> list[str]:
 
 class WithoutEngine(unittest.TestCase):
     def test_a_driver_that_draws_the_same_is_no_problem(self) -> None:
-        for message, expected in (("Your video card drivers seem not to support the required OpenGL 3.3 version, switching to ANGLE.", []), ("Your video card drivers seem not to support Vulkan, switching to OpenGL 3.", ["no_graphics_card"])):
+        for message, expected in (("Your video card drivers seem not to support the required OpenGL 3.3 version, switching to ANGLE.", []), ("Virtual Machine detected, switching to ANGLE.", []), ("Your video card drivers seem not to support Vulkan, switching to OpenGL 3.", ["no_graphics_card"])):
             result = Result("run")
             log = Log(result, REPO)
             for line in ("ERROR: Can't create an instance.", "   at: create (drivers/some/file.cpp:12)", f"WARNING: {message}", "   at: DisplayServer (platform/some/file.cpp:3)"):
@@ -877,7 +877,7 @@ func agent_reset(_seed: int) -> void:
         first, _, last = answer["data"]["observations"]
         self.assertEqual(first["size"], [640, 360])
         self.assertEqual(first["state"]["pressed"], 0)  # The start of the game, not of a reset.
-        self.assertEqual((last["state"]["pressed"], last["state"]["moved"]), (1, [place["x"], place["y"]]))
+        self.assertEqual((last["state"]["pressed"], [round(v, 2) for v in last["state"]["moved"]]), (1, [place["x"], place["y"]]))  # A Mac says 442.9999.
         if "--window" not in options or not has_screen():  # On a real screen the engine asks the real mouse, see docs/playing.md.
             self.assertEqual(last["state"]["mouse"], [place["x"], place["y"]])
         return answer
@@ -2095,8 +2095,8 @@ func _process(delta: float) -> void:
 """, encoding="utf-8")
         answer = run("bench", str(path), "--headless", "--seconds", "1", "--warmup", "0.2", "--most", "nodes=400,memory_mb=5000")
         self.assertEqual([p["message"].split(" is ")[0] for p in answer["problems"] if p["code"] == "over_limit"], ["nodes"])
-        worst = max(answer["data"]["stutters"], key=lambda s: s["ms"])
-        self.assertEqual((worst["new_nodes"], worst["ms"] >= 60), (500, True), answer["data"]["stutters"])
+        made = [s for s in answer["data"]["stutters"] if "new_nodes" in s]  # A busy computer adds others.
+        self.assertEqual([(s["new_nodes"], s["ms"] >= 60) for s in made], [(500, True)], answer["data"]["stutters"])
         for wrong in (["--most", "nodes"], ["--most", "nonsense=3", "--headless", "--seconds", "0.2"], ["--counts", "--headless"]):
             self.assertEqual(codes(run("bench", str(path), *wrong)), ["not_drawn", "usage"] if "0.2" in wrong else ["usage"], wrong)
 

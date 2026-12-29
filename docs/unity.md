@@ -93,7 +93,7 @@ func _shoot() -> void:
 | Unity | Here | State |
 |---|---|---|
 | Terrain, trees, details | `BcTerrain`, `BcScatter`: `docs/open-worlds.md`. Rules in a script, no painting by hand | Partly |
-| Scene streaming, Addressables | `BcWorld`, `ResourceLoader.load_threaded_request()`; packs with `ProjectSettings.load_resource_pack()` | There |
+| Scene streaming, Addressables | `BcWorld`, `BcWorld2D`, `ResourceLoader.load_threaded_request()`; packs with `ProjectSettings.load_resource_pack()` | There |
 | Splines | `Path3D`, and `BcRoad` for roads: `docs/open-worlds.md` | There |
 | Water System in HDRP | `BcWater`, `BcFloater`, `BcFlow` | Partly |
 | ProBuilder | `model`: things from a list of parts: `docs/models.md`; `CSGShape3D` | Partly |

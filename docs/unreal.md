@@ -29,7 +29,7 @@ Games. Nothing of theirs is in this repository; what is alike was written from w
 
 | Unreal | Here | State |
 |---|---|---|
-| World Partition, Level Streaming | `BcWorld`: `docs/open-worlds.md` | There |
+| World Partition, Level Streaming | `BcWorld`, and `BcWorld2D` for 2D: `docs/open-worlds.md` | There |
 | HLOD | `far_distance` of `BcWorld`, with scenes you make yourself | Partly |
 | Landscape, its materials | `BcTerrain`, with up to four materials by slope and height: `docs/open-worlds.md`. No painting by hand, holes with `BcCaves` | Partly |
 | Landscape Splines | `BcRoad`: roads over hills, crossings and river beds: `docs/open-worlds.md`. No bridges or tunnels | Partly |

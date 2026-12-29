@@ -12,6 +12,7 @@ game with ground, trees, water, weather and lights in cells.
 | `BcScatter` | strews trees, stones or grass by rules |
 | `BcPaths` | lets enemies and others find their way over all of it |
 | `BcWorld` | cuts everything else into cells, and has only the near ones in the game |
+| `BcWorld2D` | the same for a 2D game, with tiles by a rule and digging |
 | `BcWater` | a sea or a lake with waves, on which things float |
 | `BcFlow` | water that flows down hills, fills hollows and breaks through dams |
 | `BcCrowd` | thousands of figures that walk around walls and each other |
@@ -245,6 +246,55 @@ After a jump to the other side of the world, call `load_now()` of each to have e
 
 A race that always stays on one road can have everything along it from the start, so nothing has to come while driving: put a
 `Marker3D` every 60 m along the road in `follow` instead of the car, as `track.gd` in the racing template does.
+
+## A 2D world without an end
+
+`BcWorld2D` makes the tiles around the screen by a rule of yours, on other threads, and forgets them when they are far away. What can
+be seen is always waited for, so there is never a hole. It works from the side and from above.
+
+```sh
+./bouldercat texture my_game tiles/moss --make moss --pixels 64     # the same for dirt and rock
+```
+
+```gdscript
+extends Node2D
+
+var hills := FastNoiseLite.new()
+var caves := FastNoiseLite.new()
+
+
+func _ready() -> void:
+	var world := BcWorld2D.new()
+	hills.seed = world.world_seed
+	caves.seed = world.world_seed + 1
+	caves.frequency = 0.04
+	world.tile_set = BcWorld2D.tiles_from([load("res://tiles/moss.png"), load("res://tiles/dirt.png"), load("res://tiles/rock.png")], 16)
+	world.rule = tile
+	add_child(world)
+
+
+func tile(place: Vector2i) -> int: # y goes down. The numbers are those of the pictures, and -1 is nothing.
+	var depth := place.y - roundi(hills.get_noise_1d(place.x) * 40.0)
+	if depth < 0 or depth > 2 and absf(caves.get_noise_2d(place.x, place.y)) < 0.1:
+		return -1
+	return 0 if depth == 0 else 1 if depth < 7 else 2
+```
+
+![Hills of moss, dirt and rock with dark caves, made by this rule and a second world behind it](../site/img/endless-2d.webp)
+
+- `tiles_from()` makes every picture solid, and gives tiles next to nothing a dark line and round corners. `open` names the pictures that
+  nothing stops at, `one_way` those to jump through from below. A picture of 64 points goes on over 4 x 4 tiles of 16.
+- For a `TileSet` of your own the rule gives a `Vector2i`, a tile of its first source. Tiles are square; hexagons don't work.
+- The rule runs on several threads at once, so it may only read. After a change of it call `rebuild()`.
+- `set_tile(place, -1)` digs and `set_tile(place, 1)` builds. `tile_place(global_position)` is the tile where something is,
+  `tile_at()` and `is_solid()` work everywhere, also far from the screen.
+- `fill` puts coins and enemies in a cell when it comes: `func(cell: Vector2i, things: Node2D, random: RandomNumberGenerator)`. `random` gives
+  the same for the same cell. A `folder` with scenes `3_-2.tscn` works as with `BcWorld`, and so do `put()` and children of the node.
+- What was dug, built and taken away stays so, and `BcSave` saves it: `docs/gameplay.md`. Enemies that have to remember more need `save_state()`.
+- Things far from the screen need ground too: put them in `follow`.
+- A wall behind the caves is a second one before it in the tree, with a darker `modulate`. In a `Parallax2D` it is an endless background.
+- Measured on a 2.1 GHz server processor, at 600 points per second: 0.8 ms on another thread for each cell of 16 x 16 tiles, and on the main
+  thread mostly nothing and at most 2.6 ms in a frame that puts one in. `cell_tiles` = 32 makes that 6 ms.
 
 ## Water
 

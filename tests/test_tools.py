@@ -2888,7 +2888,7 @@ func test_a_level_that_was_too_heavy_waits(t) -> void:
         self.assertIn("no_adapt", codes(run("bench", self.new("2d"), *options, "--adapt")))
 
     def test_building_blocks_of_the_add_on(self) -> None:
-        for name, count in (("open_world", 40), ("gameplay", 34)):
+        for name, count in (("open_world", 48), ("gameplay", 34)):
             path = self.folder / name
             shutil.copytree(REPO / "tests" / "projects" / name, path)
             shutil.copytree(REPO / "addons", path / "addons")
@@ -3292,6 +3292,8 @@ func _process(_delta: float) -> void:
     def test_examples_in_the_documentation(self) -> None:
         path = Path(self.new("balance"))
         (path / "policy.json").write_text('{"layers": [{"weights": [[1, 1]], "bias": [0]}]}', encoding="utf-8")
+        for name in ("moss", "dirt", "rock"):  # As docs/open-worlds.md tells to do first.
+            self.assertTrue(run("texture", str(path), f"tiles/{name}", "--make", name, "--pixels", "64")["ok"])
         count = 0
         for page in [REPO / "README.md", REPO / "AGENTS.md", *sorted((REPO / "docs").rglob("*.md"))]:
             for kind, code in re.findall(r"(?ms)^```(\w+)\n(.*?)^```", page.read_text(encoding="utf-8")):

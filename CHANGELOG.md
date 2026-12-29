@@ -126,6 +126,7 @@ Added for large games:
 
 - `BcTerrain`, `BcScatter` and `BcWorld`: endless ground, forests by rules, and a world in cells. Template `world`:
   `docs/open-worlds.md`.
+- `BcWorld2D`: a 2D world without an end, with tiles by a rule, edges, digging and things in cells: `docs/open-worlds.md`.
 - `BcBreakable`, `BcAbilities` and `BcStateTree`: things that break, abilities with effects, and behavior: `docs/gameplay.md`.
 - `BcWater` and `BcFloater`: a sea with waves on which things float. `BcCrowd`: thousands of figures that walk around walls and
   each other: `docs/open-worlds.md`.

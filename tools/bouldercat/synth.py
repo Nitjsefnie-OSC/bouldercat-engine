@@ -81,7 +81,7 @@ def render_layer(layer: dict[str, Any], seconds: float, chance: random.Random, r
     seconds = length(layer) or seconds
     has_pitch = "pitch" in layer or kind != "noise"
     pitch = curve(points(layer.get("pitch", 440.0), seconds, "pitch"), True)
-    loud = curve(points(layer.get("loud") or 1.0, seconds, "loud"))
+    loud = curve(points(1.0 if layer.get("loud") is None else layer["loud"], seconds, "loud"))
     amount, drive, duty = (points(layer.get(name, LAYER[name]), seconds, name)[0][1] for name in ("amount", "drive", "duty"))
     duty = min(max(duty, 0.02), 0.98)
     filters = [(name, curve(points(layer[name], seconds, name), True)) for name in ("high_pass", "band_pass", "low_pass") if layer.get(name) is not None]

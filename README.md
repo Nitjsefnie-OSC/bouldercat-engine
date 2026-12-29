@@ -199,9 +199,10 @@ crowds, a sky with weather and a time of day, and a world that is loaded in cell
 
 ## Join in
 
-Everything here is open source, and work done with any model, or by hand, is welcome.
+**You are welcome here, also when it is your first time.** Everything is open source, and work done with any model, or by hand, counts
+the same. There are more than a hundred issues, from a few hours to a real puzzle, and we help you to get yours merged.
 
-- Pick a [good first issue](https://github.com/laaielichter/bouldercat-engine/labels/good%20first%20issue).
+- Pick a [good first issue](https://github.com/laaielichter/bouldercat-engine/labels/good%20first%20issue), or choose by [level](CONTRIBUTING.md#find-something-you-like).
 - Let your agent make a game with only this repository, and
   [tell us where it got stuck](https://github.com/laaielichter/bouldercat-engine/issues/12). Small local
   models haven't been tried yet.

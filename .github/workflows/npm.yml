@@ -1,7 +1,7 @@
 name: npm
 
 # Publishes the version in package.json, started by hand. npm trusts this file ("trusted publisher" in the settings of the
-# package), so there is no password or token anywhere.
+# package), so there is no password or token anywhere. The official MCP Registry does the same for the name in server.json.
 on:
   workflow_dispatch:
 
@@ -27,3 +27,16 @@ jobs:
           registry-url: https://registry.npmjs.org
       - run: python3 -m unittest discover -s tests -k Repository -k WithoutEngine
       - run: npm publish --access public
+      - name: Get the publisher of the MCP Registry, checked by checksum
+        run: |
+          curl -sSfL -o publisher.tar.gz https://github.com/modelcontextprotocol/registry/releases/download/v1.8.53/mcp-publisher_linux_amd64.tar.gz
+          echo "b9517fc6841361743e14153002a62c0ffc1ec69e51579427cfcd7715bfa7edfa  publisher.tar.gz" | sha256sum --check
+          tar xzf publisher.tar.gz mcp-publisher
+      - name: Publish server.json in the MCP Registry
+        run: |
+          ./mcp-publisher login github-oidc
+          for try in 1 2 3 4 5; do # The new version takes a moment to appear on npm, and the registry looks there.
+            ./mcp-publisher publish && exit 0
+            sleep 30
+          done
+          exit 1

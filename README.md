@@ -68,6 +68,8 @@ npx bouldercat connect my_game claude codex # writes the file that each of them 
   `test` and `play` use it, also as a player who reacts too late. All templates have it.
 - **An agent can't feel whether a jump is right.** `tune` plays the game with other numbers in it, well and less well, and tells
   what came out: how often it was won, how long it took, how often somebody fell.
+- **An agent has nobody who draws.** `sprite` makes a hero, a cat or a chest in pixels that walks, fights or opens, ready to put
+  in a scene. And it gives a picture back as text, for a model that can't see. [See them below](#characters-without-an-artist).
 - **"Why is it null?" needs more than a log.** `debug` stops at any line, tells what every variable is and who called it, and
   shows what each next line changes. In one answer, without an editor. [See it below](#why-does-this-enemy-never-die).
 - **Cleaning up code breaks things nobody sees.** `same` plays the last commit and your version with the same input, and tells
@@ -119,6 +121,7 @@ Line 13 never lets the health drop below 1. The answer also has every variable a
 | `scene` | add, change, move, remove and connect nodes: all changes happen or none |
 | `input` | list and write input actions: keys, mouse and gamepad |
 | `move` | move or rename a file or folder, and repair every path that leads to it |
+| `sprite` | draw characters, animals, monsters and things that move, as pixel art for a 2D game; from a kind, from parts, or from a drawing in text |
 | `run` | run the game and report every error; with `--sound` tell in words how it sounds, and what is too loud, silent or cut off |
 | `test` | run `test_*` functions and games that were kept as a test, with one seed or many, and with a report for CI |
 | `shot` | make pictures, at a time or when something happens, in one size of the window or several; tell in words what is in them, find what changed since an earlier one, and find texts and buttons that are off screen, cut off, covered or hard to read |
@@ -139,6 +142,14 @@ Line 13 never lets the health drop below 1. The answer also has every variable a
 | `mcp` | start the MCP server |
 | `build` | build Bouldercat Engine from source |
 | `engine-save` | keep changes made to the engine |
+
+## Characters without an artist
+
+<img src="site/img/sprites.webp" alt="A knight, a wizard, a king, a cat, a goblin, a dragon, a chest full of gold and more move in a small world at sunset" width="720">
+
+`sprite` draws 31 kinds of people, animals and monsters and 33 things, seen from the side, from above or from a corner. An agent can
+change them, build its own from parts, or draw them in text, one sign for each point. It runs on your computer, without a service
+or a model. [More](docs/sprites.md)
 
 ## A look of its own
 

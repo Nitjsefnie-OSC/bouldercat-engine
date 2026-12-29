@@ -100,6 +100,10 @@ About a file of `BcTalk`: `docs/gameplay.md`.
 | `scene_not_found`, `scene_not_read`, `outside_project` | `tree` or `scene` can't use that file |
 | `path_broken` | a warning of `scene`: a path to a node still points to its old name or place |
 | `nothing_found`, `old_name` | `api` or `docs` has nothing by that name, or it is one of Godot 3 |
+| `sprite_unknown`, `bad_recipe`, `sprite_unreadable` | `sprite` doesn't know that kind, can't make something of the recipe, or can't read that picture: `docs/sprites.md` |
+| `file_not_found` | that file is not in the project |
+| `sprite_empty`, `sprite_loose_point`, `sprite_stands_still`, `sprite_jumps` | a warning about a drawing: an empty frame, a point that nothing touches, frames that are all the same, or feet that go up and down |
+| `sprite_many_colors` | a warning: more colors than drawings with large points look good with. `--palette` helps |
 | `program_unknown`, `config_unreadable`, `server_silent` | `connect` doesn't know that program, can't read its file, or got no answer from the server: `docs/mcp.md` |
 | `root_not_found`, `outside_root`, `no_session`, `too_many_sessions` | about the MCP server: `docs/mcp.md` |
 | `system_error` | the computer refused something, such as writing a file |

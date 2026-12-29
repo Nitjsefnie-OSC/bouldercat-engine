@@ -79,7 +79,7 @@ class Repository(unittest.TestCase):
         codes: set[str] = set()
         for path in [*(REPO / "tools/bouldercat").glob("*.py"), *(REPO / "runtime").glob("*.gd"), REPO / "addons/bouldercat/talk.gd"]:
             text = path.read_text(encoding="utf-8")
-            codes |= set(re.findall(r'(?:Stop|problem|_problem|_add|_wrong_input|_wrong|_fail)\(\s*"([a-z_]+)"', text))
+            codes |= set(re.findall(r'(?:Stop|problem|_problem|_add|_wrong_input|_wrong|_fail|warn)\(\s*"([a-z_]+)"', text))
             codes |= set(re.findall(r'"code": "([a-z_]+)"', text)) | set(re.findall(r'"(?:error|warning)", "([a-z_]+)"', text))
             codes |= set(re.findall(r'"[A-Z ]+": "([a-z_]+)"', text)) if path.name == "project.py" else set()
         self.assertGreater(len(codes), 90)

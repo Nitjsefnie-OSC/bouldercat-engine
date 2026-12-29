@@ -55,11 +55,12 @@ For people there is `--text`.
 | A game from the side, with jumping | `docs/platform-games.md` |
 | A race with cars and rivals | `docs/racing-games.md` |
 | A shooter in the first person | `docs/shooters.md` |
-| Large open worlds: ground, roads, forests, water, crowds, weather | `docs/open-worlds.md` |
+| Open worlds: ground, roads, forests, water, crowds, weather | `docs/open-worlds.md` |
+| Pixel art that moves | `docs/sprites.md` |
 | A style for the whole game: film, comic, ink, pixels | `docs/looks.md` |
 | A game for several players | `docs/multiplayer.md` |
-| Things that break, abilities, enemies, movement, talking, cameras, saving | `docs/gameplay.md` |
-| How hard is it? Finding the right numbers | `docs/tuning.md` |
+| Things that break, enemies, movement, talking, cameras, saving | `docs/gameplay.md` |
+| Finding the right numbers | `docs/tuning.md` |
 | You know Unreal Engine 5: what to use here | `docs/unreal.md` |
 | Neural networks in a game, learning | `docs/neural-networks.md` |
 | Running on every computer | `docs/every-computer.md` |
@@ -67,7 +68,7 @@ For people there is `--text`.
 | Measuring speed | `docs/measuring.md` |
 | MCP | `docs/mcp.md` |
 | The npm package | `docs/npm.md` |
-| In a container, without a network | `docs/container.md` |
+| In a container | `docs/container.md` |
 | What the engine adds to Godot | `docs/engine/overview.md` |
 | Changing the engine | `docs/engine/changing.md` |
 

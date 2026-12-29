@@ -90,6 +90,22 @@ def parser() -> Parser:
     p.add_argument("--gamepad", default="", help="such as a,dpad_left,left_stick_left,right_trigger")
     p.add_argument("--deadzone", type=from_zero, default=0.2, help="of a stick (default 0.2)")
     p.add_argument("--remove", action="store_true", help="take the action out")
+    p = add("sprite", "Make a sprite for a 2D game: a hero, an animal, a coin or an explosion that moves, or what you draw as text. Needs no engine.")
+    p.add_argument("project", nargs="?", default=".", help="folder with project.godot (default: this folder)")
+    p.add_argument("file", nargs="?", default="", help="such as sprites/hero, for sprites/hero.tscn with its picture and animations (default: list what can be made)")
+    made = p.add_mutually_exclusive_group()
+    made.add_argument("--make", default="", metavar="KIND", help="such as hero, person, cat, slime, coin, chest, tree or explosion; without a file, all kinds are listed")
+    made.add_argument("--recipe", default="", help="a sprite of your own, drawn as text or made of parts, as JSON or a file with JSON")
+    made.add_argument("--read", action="store_true", help="give a .png back as a drawing in text, to look at or to change")
+    p.add_argument("--clips", default="", metavar="NAMES", help="only these, such as idle,walk,jump (default: all it has)")
+    p.add_argument("--view", choices=["side", "above", "corner"], default="side", help="side: looks to the right. above: walk_down, walk_right, walk_up and walk_left, as in an adventure. corner: eight ways, isometric (default side)")
+    p.add_argument("--pixels", type=int, default=32, choices=range(12, 129), metavar="12..128", help="how high a person is, in points (default 32). Other things have their size next to it")
+    p.add_argument("--seed", type=int, default=1, help="another number gives another one of the same kind")
+    p.add_argument("--count", type=count, default=1, help="make so many that differ, as _1, _2 and so on")
+    p.add_argument("--color", default="", help="another main color, such as '#c23b2a': the shirt of a person, the coat of an animal")
+    p.add_argument("--palette", default="", metavar="COLORS", help="only these colors, such as '#0f380f,#306230,#8bac0f,#9bbc0f'")
+    p.add_argument("--outline", default="dark", help="dark, none or a color (default dark)")
+    p.add_argument("--frame", default="", metavar="16x16", help="with --read: the size of one frame, when there are several in the picture")
     p = add("move", "Move or rename a file or folder of a game, and repair every path that leads to it. Needs no engine.")
     p.add_argument("project", help="folder with project.godot")
     p.add_argument("source", help="such as player.gd, or a folder")
@@ -293,6 +309,10 @@ def execute(a: argparse.Namespace, result: Result) -> None:
         edit.scene(result, engine.find(a.engine)["path"], project.locate(a.project), a.scene, changes(a.edit), dry_run=a.dry_run, timeout=a.timeout)
     elif a.command == "connect":
         connect.connect(result, project.locate(a.project), a.programs, engine=a.engine)
+    elif a.command == "sprite":
+        from .sprite import sprite
+
+        sprite(result, project.locate(a.project), a.file, make=a.make, recipe=a.recipe, read=a.read, clips=words(a.clips), view=a.view, seed=a.seed, count=a.count, size=a.pixels, color=a.color, palette=a.palette, outline=a.outline, frame=a.frame)
     elif a.command == "move":
         from .move import move
 

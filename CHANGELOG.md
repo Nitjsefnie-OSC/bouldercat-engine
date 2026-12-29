@@ -17,6 +17,12 @@ Added for every agent:
 - The MCP server tells how far a long tool is, when the program asks for it, runs several tools at the same time, and can cancel
   one: `docs/mcp.md`. In a terminal, long commands show how far they are.
 
+Added for agents that have nobody who draws:
+
+- `sprite` makes pixel art that moves: 31 kinds of people, animals and monsters and 33 things, from the side, from above or from a
+  corner, as a scene to put in a game. Change one with a recipe, build your own from parts, or draw it in text. `--read` gives a
+  picture back as text: `docs/sprites.md`.
+
 Added for agents, to know whether a game is good:
 
 - `ready`: one command that tells whether a game is finished. It checks, tests, plays to the end and at random, looks at three

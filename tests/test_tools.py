@@ -34,6 +34,7 @@ from bouldercat.mcp import Server  # noqa: E402
 from bouldercat.project import Log, Saves, has_screen, wrong_step  # noqa: E402
 from bouldercat.result import Result, Stop  # noqa: E402
 from bouldercat.train import compute  # noqa: E402
+from bouldercat.unused import unused  # noqa: E402
 
 try:
     engine.find()
@@ -143,6 +144,36 @@ class WithoutEngine(unittest.TestCase):
     def test_reading_only_the_beginning(self) -> None:
         found = subprocess.run(f"{shlex.quote(sys.executable)} {shlex.quote(str(REPO / 'bouldercat'))} docs | head -n 1", shell=True, capture_output=True, encoding="utf-8")
         self.assertEqual((found.stdout, found.stderr), ("{\n", ""))
+
+    def test_files_that_nothing_uses(self) -> None:
+        for game in [*(REPO / "templates").iterdir(), *(REPO / "examples").iterdir()]:
+            if (game / "project.godot").exists():
+                self.assertEqual(unused(game), {"unused": [], "maybe_unused": [], "only_in_tests": []}, game.name)
+        with tempfile.TemporaryDirectory() as folder:
+            game = Path(folder)
+            files = {
+                "project.godot": 'config_version=5\n\n[application]\n\nrun/main_scene="uid://main1"\n\n[internationalization]\n\nlocale/translations=PackedStringArray("res://words.nl.translation")\n',
+                "main.tscn": '[gd_scene format=3 uid="uid://main1"]\n\n[ext_resource type="Script" uid="uid://hero1" path="res://moved_away.gd" id="1"]\n[ext_resource type="PackedScene" path="res://car.glb" id="2"]\n',
+                "hero.gd": 'extends "base/base.gd"\n\nvar foe: Foe\nvar level := load("res://levels/%d.tscn" % 3)\nvar all := DirAccess.get_files_at("res://enemies/")\nvar one := "bosses/%s.tres"\n# var old := load("res://old.gd")\n',
+                "hero.gd.uid": "uid://hero1\n", "base/base.gd": "extends Node\n\nconst SUN = preload(\"sun.gdshader\")\n", "base/sun.gdshader": '#include "light.gdshaderinc"\n', "base/light.gdshaderinc": "\n",
+                "foe.gd": "@tool\nclass_name Foe\nextends Node\n", "words.csv": "keys,nl\n", "car.glb": "x", "car.glb.import": '"use_external/path": "res://paint.tres"', "paint.tres": "[gd_resource]\n",
+                "levels/3.tscn": '[gd_scene format=3]\n\n[ext_resource type="Texture2D" path="res://sky.png" id="1"]\n', "levels/try.tscn": "[gd_scene format=3]\n", "sky.png": "x", "enemies/slime.tscn": "[gd_scene format=3]\n", "data/bosses/big.tres": "[gd_resource]\n",
+                "old.tscn": '[gd_scene format=3]\n\n[ext_resource type="Script" path="res://old.gd" id="1"]\n', "old.gd": "extends Node\n", "baked/map.res": "RSCC....", "baked/a.png": "x", "main2.gd": 'extends Node\n\nvar map := load("baked/map.res")\n',
+                "test_foe.gd": 'extends BouldercatTest\n\nconst DUMMY = preload("dummy.gd")\n', "dummy.gd": "extends Node\n", "addons/theirs/left.gd": "extends Node\n", "README.md": "![A picture](shown.png)\n", "shown.png": "x", "build.py": "",
+            }
+            for name, text in files.items():
+                (game / name).parent.mkdir(parents=True, exist_ok=True)
+                (game / name).write_bytes(text.encode())
+            found = unused(game)
+            self.assertEqual([f["file"][6:] for f in found["unused"]], ["baked/a.png", "baked/map.res", "levels/try.tscn", "main2.gd", "old.gd", "old.tscn"])
+            self.assertEqual({f["file"][6:]: f["only_used_by"] for f in found["unused"] if "only_used_by" in f}, {"baked/map.res": ["res://main2.gd"], "old.gd": ["res://old.tscn"]})
+            self.assertEqual({f["file"][6:]: f["because"] for f in found["maybe_unused"]}, {
+                "levels/3.tscn": 'hero.gd:4 has "res://levels/%d.tscn"', "sky.png": "levels/3.tscn uses it", "enemies/slime.tscn": 'hero.gd:5 has "res://enemies/"', "data/bosses/big.tres": 'hero.gd:6 has "bosses/%s.tres"',
+            })
+            self.assertEqual(found["only_in_tests"], ["res://dummy.gd"])
+            (game / "hero.gd").write_text('extends Node\n\nvar other := Main2.new()\n', encoding="utf-8")
+            (game / "main2.gd").write_text("class_name Main2\n" + files["main2.gd"], encoding="utf-8")
+            self.assertIn({"file": "res://baked/a.png", "because": "baked/map.res is compressed, and may lead to what is next to it"}, unused(game)["maybe_unused"])
 
     def test_moving_files(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
@@ -588,7 +619,10 @@ class WithEngine(unittest.TestCase):
             text = (path / name).read_text(encoding="utf-8")
             self.assertIn(old, text)
             (path / name).write_text(text.replace(old, new, 1), encoding="utf-8")
-        self.assertEqual(run("check", str(path))["problems"], [])
+        (path / "left.gd").write_text("extends Node\n", encoding="utf-8")
+        answer = run("check", str(path), "--unused")
+        self.assertEqual((answer["problems"], answer["data"]["unused"]), ([], [{"file": "res://left.gd", "kb": 0.0}]))
+        self.assertIn("data.unused", answer["next"][-1])
         for old, new in (("main.tscn", "levels/first.tscn"), ("player.gd", "actors/"), ("coin.tscn", "things/gold.tscn")):
             self.assertEqual(run("move", str(path), old, new)["problems"], [])
         for command in ("check", "run"):

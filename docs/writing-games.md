@@ -247,6 +247,19 @@ tells about them:
 | `path_not_seen` | a warning: a file of Godot is compressed, so `move` can't look into it. `check` tells whether it leads nowhere now |
 | `file_not_found`, `file_exists` | nothing was moved, because there is no such file, or the new place is taken |
 
+## Files that nothing uses
+
+`./bouldercat check my_game --unused` also looks for what was left behind: old tries, pictures that were replaced, scripts of a scene
+that is gone. It begins at `project.godot`, follows every path, `uid://` and `class_name` from there, and removes nothing:
+
+| In `data` | What it is |
+|---|---|
+| `unused` | nothing that is in use leads to it. `only_used_by` names the files that do, which are unused themselves |
+| `maybe_unused` | no file names it, but a script could: it makes a path from parts, or goes through a folder. `because` says where |
+| `only_in_tests` | only a `test_*.gd` leads to it |
+
+Files in `addons/` are never listed. A file that is opened by hand, such as a scene for trying something out, is listed: nothing leads to it.
+
 ## Keep it quick
 
 - Many copies of the same thing: one `MultiMeshInstance3D`, not thousands of nodes.

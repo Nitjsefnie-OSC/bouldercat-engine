@@ -69,7 +69,8 @@ def parser() -> Parser:
     p = add("new", "Make a project from a template.")
     p.add_argument("folder")
     p.add_argument("--template", default="2d", help="a folder in templates/ (default 2d)")
-    add("check", "Import the project and load every script, scene and resource. Reports errors with file and line, also what the engine leaves out of a scene in silence.", True)
+    p = add("check", "Import the project and load every script, scene and resource. Reports errors with file and line, also what the engine leaves out of a scene in silence.", True)
+    p.add_argument("--unused", action="store_true", help="also list the files that no setting, scene or script leads to")
     p = add("tree", "Show the nodes of a scene in a few lines, or everything of one node. Needs no engine.")
     p.add_argument("project", nargs="?", default=".", help="folder with project.godot (default: this folder)")
     p.add_argument("scene", nargs="?", default="", help="such as main.tscn (default: the main scene)")
@@ -312,6 +313,12 @@ def execute(a: argparse.Namespace, result: Result) -> None:
         path = engine.find(a.engine)["path"]
         if a.command == "check":
             project.check(result, path, folder, a.timeout)
+            if a.unused:
+                from .unused import unused
+
+                result.data.update(unused(folder))
+                if result.data["unused"]:
+                    result.next.append("Nothing leads to the files in data.unused. Nothing was removed: look at them first, and run check and test after you remove some.")
         elif a.command == "run":
             project.run(result, path, folder, seconds=a.seconds, scene=a.scene, seed=a.seed, window=a.window, timeout=a.timeout)
         elif a.command == "test":

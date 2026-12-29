@@ -85,7 +85,7 @@ codex mcp add bouldercat -- npx -y bouldercat mcp --root .
 | `doctor` | what is there and what is missing |
 | `setup` | download the official Godot 4.8, for Windows, Linux or a Mac |
 | `new` | make a project from one of seven templates: [games to start from](#games-to-start-from) |
-| `check` | load every script, scene, shader and resource, and find what Godot leaves out of a scene in silence |
+| `check` | load every script, scene, shader and resource, and find what Godot leaves out of a scene in silence; with `--unused` also the files that nothing uses |
 | `tree` | show the nodes of a scene in a few lines, or everything of one node |
 | `scene` | add, change, move, remove and connect nodes: all changes happen or none |
 | `input` | list and write input actions: keys, mouse and gamepad |

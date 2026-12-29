@@ -8,7 +8,7 @@ newer, nothing else. On Windows: `py bouldercat <command>`.
 ```sh
 ./bouldercat doctor                          # what is there, what is missing
 ./bouldercat setup                           # downloads the official Godot 4.8 (checked by checksum)
-./bouldercat new my_game --template 2d       # or platformer, racing, shooter, multiplayer, 3d, world, balance
+./bouldercat new my_game --template 2d       # or platformer, racing, shooter, multiplayer, complete, 3d, world, balance
 ./bouldercat check my_game                   # loads every script, scene and resource
 ./bouldercat test my_game                    # runs test_* functions
 ./bouldercat shot my_game --at 1,3           # makes pictures; look at them
@@ -51,18 +51,19 @@ For people there is `--text`.
 | Tests | `docs/testing.md` |
 | What a problem code means | `docs/problems.md` |
 | Seeing, hearing and controlling a game | `docs/playing.md` |
-| A finished game for Windows, Linux or the web | `docs/export.md` |
+| Games for Windows, Linux, macOS, the web | `docs/export.md` |
 | A game from the side, with jumping | `docs/platform-games.md` |
 | A race with cars and rivals | `docs/racing-games.md` |
-| A shooter in the first person | `docs/shooters.md` |
-| Open worlds: ground, roads, forests, water, crowds, weather | `docs/open-worlds.md` |
+| A shooter | `docs/shooters.md` |
+| Menus, settings, keys, pause, saving, languages | `docs/complete-games.md` |
+| Open worlds: ground, roads, forests, water, weather | `docs/open-worlds.md` |
 | Pixel art that moves | `docs/sprites.md` |
-| A style for the whole game: film, comic, ink, pixels | `docs/looks.md` |
+| A style for the whole game | `docs/looks.md` |
 | A game for several players | `docs/multiplayer.md` |
-| Things that break, enemies, movement, talking, cameras, saving | `docs/gameplay.md` |
+| Things that break, enemies, movement, talking, cameras | `docs/gameplay.md` |
 | Finding the right numbers | `docs/tuning.md` |
 | You know Unreal Engine 5: what to use here | `docs/unreal.md` |
-| Neural networks in a game, learning | `docs/neural-networks.md` |
+| Neural networks, learning | `docs/neural-networks.md` |
 | Running on every computer | `docs/every-computer.md` |
 | Tasks with a score, to compare agents | `docs/tasks.md` |
 | Measuring speed | `docs/measuring.md` |
@@ -81,7 +82,7 @@ For people there is `--text`.
 
 ## Working on this repository itself
 
-- `python3 -m unittest discover -s tests` tests the tools. `engine/` holds only our changes to Godot, not Godot itself.
+- `python3 tests` tests the tools, `python3 tests export` only those with that word in their name. `engine/` holds only our changes to Godot, not Godot itself.
 - After changing a command, a switch or a template: update its page in `docs/`, `README.md`, `site/index.html`, and
   "Unreleased" in `CHANGELOG.md`. Releases go by themselves.
 - Plain English, short sentences. One way to do a thing, described in one place.

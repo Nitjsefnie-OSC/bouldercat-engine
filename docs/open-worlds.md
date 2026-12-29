@@ -47,10 +47,39 @@ Without more it makes hills from noise. There are three other ways to give it a 
 - `noise`: noise of your own.
 
 `height_at(x, z)`, `normal_at(x, z)` and `on_ground(place)` work everywhere, also where nothing is drawn. After a change call
-`rebuild()`. Give `material` a shader for textures; without one the colors come from `low_color`, `high_color` and `steep_color`.
+`rebuild()`. Without a `material` the colors come from `low_color`, `high_color` and `steep_color`.
 
 `quads` is how fine it is, `view_distance` how far it goes. Twice as far costs only a few pieces more, because a piece
 twice as far away is twice as wide. Each place has one height; for holes and caves see below.
+
+## Textures on the ground
+
+One command makes a material with grass on flat ground, rock where it is steep, snow high up, and dirt in patches:
+
+```sh
+./bouldercat texture my_world textures/land --ground grass,rock,snow,dirt
+./bouldercat scene my_world main.tscn --edit '[{"node": "Ground", "set": {"material": "res://textures/land.tres"}}]'
+```
+
+![Grass in a valley between cliffs, with patches of dirt, and snow on the mountain behind it](../site/img/ground.webp)
+
+Any of the kinds in `docs/materials.md` will do, in that order: flat, steep, high, patches. For a desert take
+`sand,rock,sand,gravel`; leave out what you don't need, from the end. Change where they are in `land.tres`, or in a script with
+`material.set_shader_parameter("high_from", 40.0)`:
+
+| `shader_parameter/` | What it does |
+|---|---|
+| `steep_from` | degrees from which it is steep (32). 90: never |
+| `high_from`, `high_over` | meters from which the third begins (25), and over how many it comes in (12) |
+| `patches`, `patch_width` | how much of the flat ground has the fourth, 0 to 1 (0.35), and how wide the patches are in meters (14) |
+| `wet` | `BcSky` sets it in rain, when the material is in its `outside` |
+
+- Give `BcCaves` the same `material`, and there is no edge between the two.
+- What stands out goes over the edge first, so stones come through the grass. The pictures are turned and mixed from place to place, so
+  that no pattern shows from a hill.
+- It works with every renderer. It takes 3 of the 16 pictures that a material can have, whatever the number of kinds, but for each
+  pixel it looks 9 to 30 times at them. Where that is too much, `low_color` and the others cost nothing. How much it costs on a real
+  graphics card hasn't been measured.
 
 ## Caves and digging
 

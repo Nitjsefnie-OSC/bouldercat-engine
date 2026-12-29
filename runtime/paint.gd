@@ -32,8 +32,43 @@ func _init() -> void:
 
 
 func _make(job: Dictionary) -> Dictionary:
-	var recipe: Dictionary = job.recipe
 	_n = int(job.size)
+	if "ground" in job:
+		return _ground(job)
+	_paint(job.recipe, int(job.seed))
+	return _finish(job)
+
+
+## Several materials in one picture, two by two, for addons/bouldercat/ground.gdshader.
+func _ground(job: Dictionary) -> Dictionary:
+	var all := {}
+	var means := []
+	for place in 4:
+		if place >= job.ground.size(): # The first one again, so that nothing is empty.
+			for name: String in all:
+				all[name].blit_rect(all[name], Rect2i(0, 0, _n, _n), Vector2i(place % 2, place >> 1) * _n)
+			continue
+		_paint(job.ground[place], int(job.seed) + place)
+		var images := _images()
+		images.preview = _lit(images)
+		images.preview.resize(_n, _n)
+		means.append("#" + _mean(images.color).to_html(false))
+		_stretch(_high)
+		images.color.convert(Image.FORMAT_RGBA8)
+		for y in _n:
+			for x in _n:
+				var c: Color = images.color.get_pixel(x, y)
+				images.color.set_pixel(x, y, Color(c, 0.01 + _high[y * _n + x] * 0.99))
+		for name: String in ["color", "normal", "surface", "preview"]:
+			if place == 0:
+				all[name] = Image.create_empty(_n * 2, _n * 2, false, images[name].get_format())
+			all[name].blit_rect(images[name], Rect2i(0, 0, _n, _n), Vector2i(place % 2, place >> 1) * _n)
+	for name: String in all:
+		all[name].save_png(job.files[name])
+	return {"colors": means}
+
+
+func _paint(recipe: Dictionary, own_seed: int) -> void:
 	_meters = recipe.meters
 	_glows = false
 	_colors.resize(_n * _n)
@@ -47,9 +82,8 @@ func _make(job: Dictionary) -> Dictionary:
 	var number := 0
 	for layer: Dictionary in recipe.layers:
 		number += 1
-		_random.seed = hash([int(job.seed), number])
+		_random.seed = hash([own_seed, number])
 		_layer(layer)
-	return _finish(job)
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -498,6 +532,21 @@ func _two_floats(value: Variant) -> Vector2:
 
 
 func _finish(job: Dictionary) -> Dictionary:
+	var images := _images()
+	var answer := {"glows": _glows, "color": "#" + _mean(images.color).to_html(false)}
+	if "pixels" in job:
+		var tile := _in_pixels(_lit(images), int(job.pixels), int(job.colors))
+		answer.color = "#" + _mean(tile).to_html(false)
+		images = {"color": tile}
+		_side_by_side(tile, 4, maxi(512 / (tile.get_width() * 4), 1)).save_png(job.files.preview)
+	else:
+		_side_by_side(_lit(images), 2, 1).save_png(job.files.preview)
+	for name: String in images:
+		images[name].save_png(job.files[name])
+	return answer
+
+
+func _images() -> Dictionary:
 	var count := _n * _n
 	var per_meter := _n / _meters
 	# What lies deeper than what is around it gets less light.
@@ -541,17 +590,7 @@ func _finish(job: Dictionary) -> Dictionary:
 			for x in _n:
 				glow.set_pixel(x, y, _glow[y * _n + x])
 		images.glow = glow
-	var answer := {"glows": _glows, "color": "#" + _mean(images.color).to_html(false)}
-	if "pixels" in job:
-		var tile := _in_pixels(_lit(images), int(job.pixels), int(job.colors))
-		answer.color = "#" + _mean(tile).to_html(false)
-		images = {"color": tile}
-		_side_by_side(tile, 4, maxi(512 / (tile.get_width() * 4), 1)).save_png(job.files.preview)
-	else:
-		_side_by_side(_lit(images), 2, 1).save_png(job.files.preview)
-	for name: String in images:
-		images[name].save_png(job.files[name])
-	return answer
+	return images
 
 
 func _mean(image: Image) -> Color:

@@ -8,6 +8,7 @@ import copy
 import json
 import math
 import re
+import shutil
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -41,18 +42,21 @@ class Wrong(ValueError):
     """The recipe can't be painted. The message says why."""
 
 
-def texture(result: Result, project: Path, file: str, *, make: str, recipe: str, seed: int, size: int, color: str, pixels: int, colors: int, moves: bool, given: str | None, timeout: float) -> None:
-    if not make and not recipe:
+def texture(result: Result, project: Path, file: str, *, make: str, recipe: str, ground: str, seed: int, size: int, color: str, pixels: int, colors: int, moves: bool, given: str | None, timeout: float) -> None:
+    if not make and not recipe and not ground:
         if file:
             raise Stop("usage", "What should the material be?", f"Pass --make with one of: {', '.join(materials.KINDS)}. Or write a --recipe.", 2)
         result.data["can_make"] = {name: what for name, (what, _) in materials.KINDS.items()}
         result.next.append(f'./bouldercat texture "{project}" textures/wall --make brick')
         return
-    if make and recipe:
-        raise Stop("usage", "--make and --recipe each make a material. Pass one of them.", exit_code=2)
+    if sum(map(bool, (make, recipe, ground))) > 1:
+        raise Stop("usage", "--make, --recipe and --ground each make a material. Pass one of them.", exit_code=2)
     if color and not _COLOR.fullmatch(color):
         raise Stop("usage", f"'{color}' is no color.", 'Write it as "#8a4b32".', 2)
     target = _target(project, file)
+    if ground:
+        _ground(result, engine.find(given)["path"], project, target, [name.strip() for name in ground.split(",")], seed, size, color or pixels or moves, timeout)
+        return
     try:
         made = _recipe(make, recipe)
         if color:
@@ -225,28 +229,25 @@ def coarser(recipe: dict[str, Any], pixels: int) -> dict[str, Any]:
 # Files
 
 
+def _work(path: str, job: dict[str, Any], place: Path, timeout: float) -> dict[str, Any]:
+    """Lets the engine paint. The pictures come into the folder."""
+    (place / "jobs.json").write_text(json.dumps([job]), encoding="utf-8")
+    try:
+        done = engine.work([path, "--headless", "--script", str(REPO / "runtime" / "paint.gd"), "--", str(place / "jobs.json"), str(place / "answers.json")], timeout, place)
+    except subprocess.TimeoutExpired:
+        raise Stop("timeout", f"Painting took longer than {timeout:.0f} seconds.", "Pass a smaller --size or a longer --timeout.", 1) from None
+    if not (place / "answers.json").is_file():
+        raise Stop("texture_failed", f"The pictures weren't painted: {(done.stderr or done.stdout).decode('utf-8', 'replace').strip()[-600:]}", exit_code=1)
+    return json.loads((place / "answers.json").read_text(encoding="utf-8"))[0]
+
+
 def _paint(result: Result, path: str, project: Path, target: Path, recipe: dict[str, Any], seed: int, size: int, pixels: int, colors: int, moves: bool, timeout: float) -> None:
     preview = projects.output_folder(project) / f"{target.name}.png"
-    target.parent.mkdir(parents=True, exist_ok=True)
-    with TemporaryFolder() as place:
-        work = Path(place)
-        job = {"recipe": recipe, "seed": seed, "size": max(pixels * 8, 128) if pixels else size, "files": {**{name: str(work / f"{name}.png") for name in _ENDINGS}, "preview": str(preview)}, **({"pixels": pixels, "colors": colors} if pixels else {})}
-        (work / "jobs.json").write_text(json.dumps([job]), encoding="utf-8")
-        try:
-            done = engine.work([path, "--headless", "--script", str(REPO / "runtime" / "paint.gd"), "--", str(work / "jobs.json"), str(work / "answers.json")], timeout, work)
-        except subprocess.TimeoutExpired:
-            raise Stop("timeout", f"Painting took longer than {timeout:.0f} seconds.", "Pass a smaller --size or a longer --timeout.", 1) from None
-        if not (work / "answers.json").is_file():
-            raise Stop("texture_failed", f"The pictures weren't painted: {(done.stderr or done.stdout).decode('utf-8', 'replace').strip()[-600:]}", exit_code=1)
-        answer = json.loads((work / "answers.json").read_text(encoding="utf-8"))[0]
-        files = {}
-        for name, ending in _ENDINGS.items():
-            made, file = work / f"{name}.png", target.with_name(f"{target.name}{ending}.png")
-            if made.is_file():
-                file.write_bytes(made.read_bytes())
-                files[name] = file
-                if not pixels:
-                    _import(file, name)
+    with TemporaryFolder() as folder:
+        place = Path(folder)
+        names = {**{name: str(place / f"{name}.png") for name in _ENDINGS}, "preview": str(preview)}
+        answer = _work(path, {"recipe": recipe, "seed": seed, "size": max(pixels * 8, 128) if pixels else size, "files": names, **({"pixels": pixels, "colors": colors} if pixels else {})}, place, timeout)
+        files = _keep(place, target, None if pixels else _params)
     if not pixels:
         material = target.with_suffix(".tres")
         material.write_text(_material(project, files, recipe["meters"], moves), encoding="utf-8")
@@ -255,16 +256,64 @@ def _paint(result: Result, path: str, project: Path, target: Path, recipe: dict[
     result.next.append("Look at data.picture: it shows the picture next to itself, in light." if pixels else "Look at data.picture: it shows the material two by two times, in light.")
 
 
+def _ground(result: Result, path: str, project: Path, target: Path, kinds: list[str], seed: int, size: int, more: Any, timeout: float) -> None:
+    """Up to four materials for one shader: on flat ground, on steep ground, high up and in patches."""
+    if more:
+        raise Stop("usage", "--color, --pixels and --moves don't go with --ground.", exit_code=2)
+    if not 1 <= len(kinds) <= 4:
+        raise Stop("usage", "--ground takes one to four kinds: for flat ground, steep ground, high up, and patches.", "Such as grass,rock,snow,dirt.", 2)
+    if size > 1024:
+        raise Stop("usage", "With --ground the largest --size is 1024.", exit_code=2)
+    shader = project / "addons" / "bouldercat" / "ground.gdshader"
+    if not shader.is_file():
+        raise Stop("no_addon", "The shader for the ground isn't in this project.", f"Copy the folder {REPO / 'addons' / 'bouldercat'} to addons/bouldercat in the project.", 1)
+    recipes = [_recipe(kind, "") for kind in kinds]
+    preview = projects.output_folder(project) / f"{target.name}.png"
+    with TemporaryFolder() as folder:
+        place = Path(folder)
+        names = {**{name: str(place / f"{name}.png") for name in ("color", "normal", "surface")}, "preview": str(preview)}
+        answer = _work(path, {"ground": recipes, "seed": seed, "size": size, "files": names}, place, timeout)
+        files = _keep(place, target, _params_of_four)
+    meters = [recipe["meters"] for recipe in recipes] + [recipes[0]["meters"]] * (4 - len(recipes))
+    lines = [f'[gd_resource type="ShaderMaterial" load_steps={len(files) + 2} format=3]', "", '[ext_resource type="Shader" path="res://addons/bouldercat/ground.gdshader" id="1"]']
+    lines += [f'[ext_resource type="CompressedTexture2DArray" path="{_name(project, file)}" id="{number}"]' for number, file in enumerate(files.values(), 2)]
+    lines += ["", "[resource]", 'shader = ExtResource("1")', *(f'shader_parameter/{name}s = ExtResource("{number}")' for number, name in enumerate(files, 2)), f"shader_parameter/meters = Vector4({', '.join(f'{m:g}' for m in meters)})"]
+    # Where each of them is. What wasn't asked for is nowhere.
+    lines += [f"shader_parameter/steep_from = {32.0 if len(kinds) > 1 else 90.0}", f"shader_parameter/high_from = {25.0 if len(kinds) > 2 else 100000.0}", f"shader_parameter/patches = {0.35 if len(kinds) > 3 else 0.0}", ""]
+    material = target.with_suffix(".tres")
+    material.write_text("\n".join(lines), encoding="utf-8")
+    result.data.update({"made": dict(zip(("flat", "steep", "high", "patches"), kinds)), "material": _name(project, material), "pictures": [_name(project, file) for file in files.values()], "colors": answer["colors"], "picture": str(preview)})
+    result.next.append("./bouldercat docs textures on the ground")
+
+
+def _keep(place: Path, target: Path, params: Any) -> dict[str, Path]:
+    """Moves the pictures into the project. Returns which there are."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    files = {}
+    for name, ending in _ENDINGS.items():
+        if (made := place / f"{name}.png").is_file():
+            files[name] = file = target.with_name(f"{target.name}{ending}.png")
+            shutil.copyfile(made, file)
+            if params:
+                wanted, about = params(name), file.with_name(file.name + ".import")
+                # What somebody changed in it stays, unless it was another kind of picture.
+                if not about.is_file() or wanted.split("\n")[2] not in about.read_text(encoding="utf-8"):
+                    about.write_text(wanted, encoding="utf-8")
+    return files
+
+
 def _name(project: Path, file: Path) -> str:
     return f"res://{file.relative_to(project).as_posix()}"
 
 
-def _import(file: Path, name: str) -> None:
+def _params(name: str) -> str:
     """Godot makes smaller copies for far away, and less memory on the graphics card, only when the editor sees a picture used
     in 3D. So this asks for it. The engine adds the rest itself."""
-    place = file.with_name(file.name + ".import")
-    if not place.exists():
-        place.write_text(f'[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[params]\n\ncompress/mode=2\ncompress/normal_map={int(name == "normal")}\nmipmaps/generate=true\n', encoding="utf-8")
+    return f'[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[params]\n\ncompress/mode=2\ncompress/normal_map={int(name == "normal")}\nmipmaps/generate=true\n'
+
+
+def _params_of_four(name: str) -> str:
+    return f'[remap]\n\nimporter="2d_array_texture"\ntype="CompressedTexture2DArray"\n\n[params]\n\ncompress/mode=2\nmipmaps/generate=true\nslices/horizontal=2\nslices/vertical=2\n'
 
 
 def _material(project: Path, files: dict[str, Path], meters: float, moves: bool) -> str:

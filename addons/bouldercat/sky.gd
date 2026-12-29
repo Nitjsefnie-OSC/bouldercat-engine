@@ -458,6 +458,8 @@ func _show_on_ground() -> void:
 			material.next_pass = _cover
 		elif white == 0.0 and material.next_pass == _cover:
 			material.next_pass = null
+		if material is ShaderMaterial:
+			material.set_shader_parameter(&"wet", wet) # Such as ground.gdshader. Others don't mind.
 		if material is not BaseMaterial3D:
 			continue
 		if material not in _dry:

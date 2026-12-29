@@ -43,6 +43,13 @@ KINDS: dict[str, tuple[str, dict[str, Any]]] = {
         _dirt(8, "#3d3833", "#5a534c", rough=1.0),
         {"shape": "spots", "count": 6500, "width": [0.02, 0.05], "bumpy": 0.5, "colors": ["#5c5751", "#7f7a72", "#9c958a", "#b7afa2"], "vary": 0.9, "contrast": 0.5, "raise": 0.03, "rough": [0.95, 0.8]},
         {"cells": 64, "octaves": 3, "shade": 0.1, "raise": 0.0015}),
+    "rock": _kind(
+        "a bare cliff", 4.0,
+        {"shape": "ridges", "cells": [4, 8], "octaves": 7, "gain": 0.55, "colors": ["#857d72", "#756e64", "#5f5950"], "raise": -0.13, "rough": [0.85, 1.0]},
+        {"shape": "cells", "cells": [5, 7], "jitter": 1.0, "gap": 0.0, "round": 0.35, "bend": 0.3, "bend_cells": 8, "shade": 0.1, "vary": 0.6, "raise": 0.07},
+        {"shape": "cracks", "cells": [6, 9], "jitter": 1.0, "gap": 0.012, "soft": 0.03, "bend": 0.22, "bend_cells": 8, "colors": ["#3b3630"], "amount": 0.75, "raise": -0.05, "where": {"noise": 4, "from": 0.4, "to": 0.65}},
+        {"cells": 32, "octaves": 5, "gain": 0.6, "shade": 0.22, "raise": 0.02},
+        {"cells": 4, "octaves": 4, "colors": ["#8f8468"], "where": {"high": 0.35, "soft": 0.4}, "amount": 0.4}),
     "snow": _kind(
         "fresh snow with soft waves", 3.0,
         _dirt(4, "#ccd8e6", "#dbe4ee", "#e8eef4", octaves=4, gain=0.35, rough=[0.75, 0.9], **{"raise": 0.05}),

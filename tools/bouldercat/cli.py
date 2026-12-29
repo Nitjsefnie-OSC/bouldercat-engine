@@ -107,6 +107,7 @@ def parser() -> Parser:
     made = p.add_mutually_exclusive_group()
     made.add_argument("--make", default="", metavar="KIND", help="such as grass, brick, planks, metal or fabric; without a file, all kinds are listed")
     made.add_argument("--recipe", default="", help="a material of your own, as JSON or a file with JSON")
+    made.add_argument("--ground", default="", metavar="KINDS", help="one material of up to four kinds, for flat ground, steep ground, high up and patches: grass,rock,snow,dirt")
     p.add_argument("--seed", type=int, default=1, help="another number gives another one of the same kind")
     p.add_argument("--color", default="", help="the same in another color, such as '#c9b28a'")
     p.add_argument("--size", type=int, default=512, choices=(64, 128, 256, 512, 1024, 2048), help="points along a side (default 512)")
@@ -286,7 +287,7 @@ def execute(a: argparse.Namespace, result: Result) -> None:
     elif a.command == "texture":
         from .texture import texture
 
-        texture(result, project.locate(a.project), a.file, make=a.make, recipe=a.recipe, seed=a.seed, size=a.size, color=a.color, pixels=a.pixels, colors=a.colors, moves=a.moves, given=a.engine, timeout=a.timeout)
+        texture(result, project.locate(a.project), a.file, make=a.make, recipe=a.recipe, ground=a.ground, seed=a.seed, size=a.size, color=a.color, pixels=a.pixels, colors=a.colors, moves=a.moves, given=a.engine, timeout=a.timeout)
     elif a.command == "input":
         actions.actions(result, project.locate(a.project), a.action, given={"keys": words(a.keys), "mouse": words(a.mouse), "gamepad": words(a.gamepad)}, deadzone=a.deadzone, remove=a.remove)
     elif a.command == "api":

@@ -14,9 +14,9 @@ What comes out is yours: no license, no name to mention.
 
 ![A small house with a garden, made of boxes, cylinders and balls with these materials](../site/img/materials.webp)
 
-![All 27 kinds next to each other](../site/img/materials-all.webp)
+![All 28 kinds next to each other](../site/img/materials-all.webp)
 
-The kinds are, for the ground: `grass`, `dirt`, `mud`, `sand`, `gravel`, `snow`, `ice`, `moss`, `leaves`, `lava`, `asphalt`; for
+The kinds are, for the ground: `grass`, `dirt`, `mud`, `sand`, `gravel`, `rock`, `snow`, `ice`, `moss`, `leaves`, `lava`, `asphalt`; for
 buildings: `brick`, `stone_wall`, `cobblestone`, `tiles`, `marble`, `concrete`, `plaster`, `roof`; and `wood`, `planks`, `bark`,
 `metal`, `rust`, `plates`, `fabric`, `leather`.
 
@@ -101,6 +101,8 @@ Every layer can have:
 Godot makes a picture ready for 3D when somebody looks at it in the editor. You have no editor, so a picture of your own stays as it
 is, and far away it flickers. `check` warns with `texture_flickers`, and says which lines to write in the `.import` file. Materials
 made here have them.
+
+For the ground of an open world, with several of these that go over into each other, use `--ground`: `docs/open-worlds.md`.
 
 This makes surfaces, and no things. For the shape of a tree or a rock look at `BcScatter` in `docs/open-worlds.md`, and for a style
 over the whole game at `docs/looks.md`.

@@ -31,7 +31,7 @@ Games. Nothing of theirs is in this repository; what is alike was written from w
 |---|---|---|
 | World Partition, Level Streaming | `BcWorld`: `docs/open-worlds.md` | There |
 | HLOD | `far_distance` of `BcWorld`, with scenes you make yourself | Partly |
-| Landscape | `BcTerrain`. No painting by hand, holes with `BcCaves` | Partly |
+| Landscape, its materials | `BcTerrain`, with up to four materials by slope and height: `docs/open-worlds.md`. No painting by hand, holes with `BcCaves` | Partly |
 | Landscape Splines | `BcRoad`: roads over hills, crossings and river beds: `docs/open-worlds.md`. No bridges or tunnels | Partly |
 | Mesh Terrain | `BcCaves`: caves, overhangs and digging in a part of the ground. No painting by hand, not coarser far away | Partly |
 | PCG, Foliage | `BcScatter`: rules in a script instead of a graph | Partly |

@@ -1309,6 +1309,36 @@ func test_as_the_engine_reads_them(t) -> void:
         answer = run("test", str(path), "--filter", "test_textures")
         self.assertEqual((answer["data"]["passed"], answer["problems"]), (2, []))
 
+    def test_textures_on_the_ground(self) -> None:
+        path = Path(self.new("world"))
+        answer = run("texture", str(path), "textures/land", "--ground", "grass,rock,snow,dirt", "--size", "64")
+        self.assertEqual((answer["problems"], answer["data"]["made"]["steep"], len(answer["data"]["colors"])), ([], "rock", 4), answer)
+        run("scene", str(path), "main.tscn", "--edit", '[{"node": "Ground", "set": {"material": "res://textures/land.tres"}}]')
+        self.assertEqual(run("check", str(path))["problems"], [])
+        (path / "tests" / "test_land.gd").write_text("""extends RefCounted
+
+
+func test_land(t) -> void:
+	var main: Node = await t.scene("res://main.tscn")
+	var land: ShaderMaterial = main.ground.material
+	for name: String in ["colors", "normals", "surfaces"]:
+		var pictures: TextureLayered = land.get_shader_parameter(name)
+		t.eq([pictures.get_layers(), pictures.get_width(), pictures.has_mipmaps()], [4, 64, true], name)
+	t.eq(land.get_shader_parameter("meters"), Vector4(2, 4, 3, 2))
+	main.sky.weather = "rain"
+	await t.frames(5)
+	t.ok(land.get_shader_parameter("wet") > 0.0)
+""", encoding="utf-8")
+        answer = run("test", str(path), "--filter", "test_land")
+        self.assertTrue(answer["ok"], answer)
+        shot = run("shot", str(path), "--at", "0.2", "--size", "160x90", "--renderer", "gl_compatibility")
+        self.assertEqual([p for p in shot["problems"] if "video card drivers" not in p["message"]], [])
+        two = run("texture", str(path), "textures/two", "--ground", "sand,rock", "--size", "64")
+        self.assertTrue(two["ok"])
+        self.assertIn("patches = 0.0", (path / "textures" / "two.tres").read_text(encoding="utf-8"))
+        for wrong in (["--ground", "a,b,c,d,e"], ["--ground", "grass", "--color", "#ffffff"]):
+            self.assertEqual(codes(run("texture", str(path), "textures/no", *wrong)), ["usage"])
+
     def test_sounds_of_a_game(self) -> None:
         path = Path(self.new("2d"))
         for arguments in (("step.wav", "--make", "step", "--count", "2"), ("rain.wav", "--make", "rain"), ("coin.wav", "--make", "coin"), ("theme.wav", "--music", "retro", "--seconds", "6"), ("loud.wav", "--recipe", '{"level": 1, "layers": [{"wave": "square", "pitch": 900, "loud": [[0, 1], [0.4, 0.8], [0.45, 0]]}]}')):

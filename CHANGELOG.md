@@ -7,7 +7,7 @@ First version, experimental.
 - Engine: Godot 4.8 with changes for shadows, MultiMesh, shaders, motion, processors and NVIDIA RTX. See
   `docs/engine/overview.md`.
 - `./bouldercat`: doctor, setup, build, new, check, run, test, shot, bench, play, train, features, docs and mcp.
-- Templates: 2d, platformer, racing, 3d, world and balance.
+- Templates: 2d, platformer, racing, complete, 3d, world and balance.
 - A game made with `new` starts with the logo of Bouldercat, also on the official Godot. See `docs/writing-games.md`.
 
 - An example, `examples/downhill`: a finished game made by an agent, with a script that plays it. It can be played on the website.
@@ -30,6 +30,8 @@ Added for writing:
 
 - `move` moves or renames a file or folder of a game, and repairs every path that leads to it: `docs/writing-games.md`.
 
+- Template `complete`: a start menu, settings that are kept, other keys and buttons, a pause, saving, an end and credits, in
+  English and Dutch, around a small example: `docs/complete-games.md`.
 - The templates can also be played with the arrow keys and a gamepad.
 
 Added for seeing:
@@ -37,11 +39,16 @@ Added for seeing:
 - `shot --describe`, and `"describe": true` in `play`: which nodes can be seen, where, how large and in which color, how the
   light is, and what would make it look better. `shot --baseline`: what changed since an earlier picture, and which node
   that was: `docs/playing.md`.
-- `shot` and `play` warn about texts that are hard to read: too little contrast, or letters that are too small.
+- `shot` and `play` warn about texts that are hard to read: too little contrast, or letters that are too small. They also warn,
+  as `test` does, about letters that the font doesn't have: those become empty boxes in a browser.
 - `shot --size 1280x720,390x844` looks at several sizes of the window and tells in which one something is wrong.
 - `--shapes` draws the collision shapes in pictures, with a color for what moves, stands still or only notices.
 - An observation of `play` lists the animations that run, and how far they are.
-- MCP: `timeout`, `size`, `image_width` and `shapes`.
+- `touch` in a step of `play`: fingers that tap, swipe and pinch. `--touch` tells the game that there is a touch screen.
+- MCP: `timeout`, `size`, `image_width`, `shapes` and `touch`.
+
+- `export --platform web` opens the finished game in a browser without a window, when one is installed. It reports the errors
+  and gives a picture: `docs/export.md`.
 
 Added for every computer:
 

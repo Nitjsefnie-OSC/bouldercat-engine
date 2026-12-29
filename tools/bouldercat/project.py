@@ -467,7 +467,7 @@ def shot(result: Result, engine: str, project: Path, *, size: str, **options: An
     result.problems += together(answers, "size")
 
 
-def _shot(result: Result, engine: str, project: Path, *, moments: list[float], strip: bool = False, describe: bool = False, baseline: str = "", tolerance: float = 0.1, output: str, size: str, size_was_asked: bool = True, name: str = "", shapes: bool = False, scene: str, seed: int, renderer: str, timeout: float) -> None:
+def _shot(result: Result, engine: str, project: Path, *, moments: list[float], strip: bool = False, describe: bool = False, baseline: str = "", tolerance: float = 0.1, output: str, size: str, size_was_asked: bool = True, name: str = "", shapes: bool = False, touch: bool = False, scene: str, seed: int, renderer: str, timeout: float) -> None:
     if strip and (describe or baseline):
         raise Stop("usage", "--strip doesn't go together with --describe or --baseline.", exit_code=2)
     if baseline:
@@ -480,7 +480,7 @@ def _shot(result: Result, engine: str, project: Path, *, moments: list[float], s
         path = path.with_name(f"{path.stem}_%d{path.suffix}")
     if name:
         path = path.with_name(f"{path.stem}_{name}{path.suffix}")
-    job = {"mode": "shot", "moments": moments, "strip": strip, "describe": describe or bool(baseline), "baseline": baseline, "output": str(path), "scene": scene, "seed": seed, "size_was_asked": size_was_asked}
+    job = {"mode": "shot", "moments": moments, "strip": strip, "describe": describe or bool(baseline), "baseline": baseline, "output": str(path), "scene": scene, "seed": seed, "size_was_asked": size_was_asked, "touch": touch}
     before = [Path(baseline.replace("%d", str(n))) for n in range(len(moments))] if baseline else []
     notes = [read_note(b) if b.is_file() else {} for b in before]  # Now: the new picture may take its place.
     answer = Game(engine, project, job, result, window=True, size=size, renderer=renderer, arguments=_SHAPES if shapes else None).finish(timeout)
@@ -705,7 +705,7 @@ def compare_with(result: Result, before: dict[str, Any], tolerance: float) -> No
 
 
 _LOOK = ("image", "describe", "layout", "nodes", "limit", "changes")
-_FIELDS = {"step": ("frames", "until", "expect", "actions", "keys", "mouse", "gamepad", "type", "strip", *_LOOK), "state": _LOOK, "reset": ("seed", "reload", *_LOOK), "save": ("name", "replace"), "quit": ()}
+_FIELDS = {"step": ("frames", "until", "expect", "actions", "keys", "mouse", "touch", "gamepad", "type", "strip", *_LOOK), "state": _LOOK, "reset": ("seed", "reload", *_LOOK), "save": ("name", "replace"), "quit": ()}
 _SIGNS = ("=", "!=", ">", ">=", "<", "<=", "has")
 
 
@@ -757,6 +757,9 @@ def wrong_step(command: dict[str, Any]) -> str:
         return 'mouse is an object such as {"x": 100, "y": 40, "click": "left"}; click, double and hold are left, right or middle.'
     if not _number(mouse.get("wheel", 0), int) or not -100 <= mouse.get("wheel", 0) <= 100:
         return "wheel is a whole number of notches from -100 to 100: 3 is down, -3 is up."
+    touch = command.get("touch", [])
+    if not isinstance(touch, list) or len(touch) > 10 or not all(f is None or isinstance(f, dict) and not set(f) - {"x", "y", "to"} and _number(f.get("x", 0)) and _number(f.get("y", 0)) and isinstance(f.get("to", [0, 0]), list) and len(f.get("to", [0, 0])) == 2 and all(_number(n) for n in f.get("to", [0, 0])) for f in touch):
+        return 'touch is a list of at most 10 fingers, such as [{"x": 100, "y": 200}, {"x": 300, "y": 200, "to": [400, 200]}]; null is a finger that isn\'t down.'
     pad = command.get("gamepad", {})
     sticks = [pad.get(name, [0, 0]) for name in ("left", "right")] if isinstance(pad, dict) else []
     if not isinstance(pad, dict) or set(pad) - {"buttons", "left", "right", "left_trigger", "right_trigger"} or not isinstance(pad.get("buttons", []), list) or not all(isinstance(b, str) for b in pad.get("buttons", [])) or not all(isinstance(s, list) and len(s) == 2 and all(_number(n) for n in s) for s in sticks) or not all(_number(pad.get(name, 0)) for name in ("left_trigger", "right_trigger")):
@@ -796,16 +799,16 @@ def only_changes(old: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
 class Session:
     """A game that stands still until it gets the next command."""
 
-    def __init__(self, engine: str, project: Path, *, window: bool = False, size: str = "", scene: str = "", seed: int = 1, renderer: str = "", image_width: int = 0, shapes: bool = False, timeout: float = 60.0, environment: dict[str, str] | None = None):
+    def __init__(self, engine: str, project: Path, *, window: bool = False, size: str = "", scene: str = "", seed: int = 1, renderer: str = "", image_width: int = 0, shapes: bool = False, touch: bool = False, timeout: float = 60.0, environment: dict[str, str] | None = None):
         ensure_imported(engine, project, timeout)
         self.result, self.timeout = Result("play"), timeout
         self.engine, self.project = engine, project
-        self.start = {"scene": scene, "seed": seed, "size": size}
+        self.start = {"scene": scene, "seed": seed, "size": size, "touch": touch}
         self.seed = seed
         self.steps: list[dict[str, Any]] = []  # What was played since the start or the last reset, for save.
         self.went_wrong = ""
         self.told: dict[str, Any] = {}  # The last observation, for "changes".
-        job = {"mode": "play", "scene": scene, "seed": seed, "output": str(output_folder(project) / "play_%d.png"), "image_width": image_width}
+        job = {"mode": "play", "scene": scene, "seed": seed, "output": str(output_folder(project) / "play_%d.png"), "image_width": image_width, "touch": touch}
         self.game = Game(engine, project, job, self.result, window=window, size=size, renderer=renderer, arguments=_SHAPES if shapes else None, environment=environment)
         try:
             self.first = self.told = self._answer()

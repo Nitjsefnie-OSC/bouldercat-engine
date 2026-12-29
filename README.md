@@ -106,7 +106,8 @@ Line 13 never lets the health drop below 1. The answer also has every variable a
 | `doctor` | what is there and what is missing |
 | `setup` | download the official Godot 4.8, for Windows, Linux or a Mac |
 | `new` | make a project from one of eight templates: [games to start from](#games-to-start-from) |
-| `check` | load every script, scene, shader and resource, and find what Godot leaves out of a scene in silence; with `--unused` also the files that nothing uses |
+| `check` | load every script, scene, shader and resource, and find what Godot leaves out of a scene in silence; with `--fix` it repairs what can only have been meant in one way, with `--unused` it lists the files that nothing uses |
+| `format` | give all scripts one style, without changing what they do |
 | `outline`, `find` | understand a game that somebody else made: all of it in few words, and where something is made and who uses it |
 | `tree` | show the nodes of a scene in a few lines, or everything of one node |
 | `scene` | add, change, move, remove and connect nodes: all changes happen or none |

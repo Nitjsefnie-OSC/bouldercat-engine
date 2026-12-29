@@ -67,6 +67,7 @@ OLD = {
     "interpolate_callback": "Tween.tween_callback", "interpolate_method": "Tween.tween_method", "interpolate_property": "Tween.tween_property", "is_network_master": "Node.is_multiplayer_authority",
     "is_network_server": "MultiplayerAPI.is_server", "iterations_per_second": "Engine.physics_ticks_per_second", "linear_interpolate": "Vector2.lerp",
     "network_peer": "MultiplayerAPI.multiplayer_peer",
+    "margin_bottom": "Control.offset_bottom", "margin_left": "Control.offset_left", "margin_right": "Control.offset_right", "margin_top": "Control.offset_top",
     "parse_json": "JSON.parse_string", "pause_mode": "Node.process_mode", "raise": "CanvasItem.move_to_front", "rect_clip_content": "Control.clip_contents",
     "rect_global_position": "Control.global_position", "rect_min_size": "Control.custom_minimum_size", "rect_pivot_offset": "Control.pivot_offset", "rect_position": "Control.position",
     "rect_rotation": "Control.rotation", "rect_scale": "Control.scale", "rect_size": "Control.size", "scancode": "InputEventKey.keycode", "physical_scancode": "InputEventKey.physical_keycode",
@@ -186,6 +187,31 @@ def load(engine: str) -> dict[str, Any]:
     except OSError:
         pass  # In a sandbox this folder may be closed. The next time then takes as long as this one.
     return classes
+
+
+def names(engine: str) -> tuple[set[str], set[str]]:
+    """The names of everything that can be asked of something, and of what can be called. Kept apart, because the rest is large."""
+    kept = place(engine)
+    kept = kept.with_name(f"names_{kept.name}")
+    try:
+        found = json.loads(kept.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        found = [set(), set()]
+        for name, one in load(engine).items():
+            found[0].add(name)
+            for item in one["items"]:
+                if item["kind"] != "theme_items":
+                    found[item["kind"] in ("methods", "constructors")].add(item["name"])
+                    found[1].update(item.get("also", []))
+                    found[0].update(re.findall(r"\b[A-Z][a-z]\w*", item["signature"]))  # The names of enums.
+        found = [sorted(f) for f in found]
+        half = kept.with_name(f"{kept.name}.{os.getpid()}")
+        try:
+            half.write_text(json.dumps(found), encoding="utf-8")
+            os.replace(half, kept)
+        except OSError:
+            pass
+    return set(found[0]), set(found[1])
 
 
 # --------------------------------------------------------------------------------------------------------------------------

@@ -70,7 +70,12 @@ def parser() -> Parser:
     p.add_argument("folder")
     p.add_argument("--template", default="2d", help="a folder in templates/ (default 2d)")
     p = add("check", "Import the project and load every script, scene and resource. Reports errors with file and line, also what the engine leaves out of a scene in silence.", True)
+    p.add_argument("--fix", action="store_true", help="repair what can only have been meant in one way, such as a typing error or a line of Godot 3")
     p.add_argument("--unused", action="store_true", help="also list the files that no setting, scene or script leads to")
+    p = add("format", "Give scripts the style of the Godot guide: spaces, empty lines, quotes. They do exactly the same afterwards. Needs no engine.")
+    p.add_argument("project", nargs="?", default=".", help="folder with project.godot (default: this folder)")
+    p.add_argument("files", nargs="*", help="only these scripts or folders (default: all, without addons/)")
+    p.add_argument("--dry-run", action="store_true", help="only tell what would change")
     p = add("tree", "Show the nodes of a scene in a few lines, or everything of one node. Needs no engine.")
     p.add_argument("project", nargs="?", default=".", help="folder with project.godot (default: this folder)")
     p.add_argument("scene", nargs="?", default="", help="such as main.tscn (default: the main scene)")
@@ -315,6 +320,10 @@ def execute(a: argparse.Namespace, result: Result) -> None:
         outline.outline(result, project.locate(a.project), a.file)
     elif a.command == "find":
         outline.find(result, project.locate(a.project), a.name)
+    elif a.command == "format":
+        from .format import format
+
+        format(result, project.locate(a.project), a.files, dry_run=a.dry_run)
     elif a.command == "tree":
         edit.tree(result, project.locate(a.project), a.scene, node=a.node, open_all=a.open)
     elif a.command == "scene":
@@ -345,7 +354,21 @@ def execute(a: argparse.Namespace, result: Result) -> None:
         folder = project.locate(a.project)
         path = engine.find(a.engine)["path"]
         if a.command == "check":
-            project.check(result, path, folder, a.timeout)
+            def check() -> Result:
+                answer = Result("check")
+                project.check(answer, path, folder, a.timeout)
+                if any(p["code"] == "script_error" for p in answer.problems):
+                    from .hints import improve
+
+                    improve(answer, path, folder)
+                return answer
+
+            from . import fix
+
+            answer = fix.fix(path, folder, check) if a.fix else check()
+            result.data, result.problems, result.next = answer.data, answer.problems, answer.next
+            if not a.fix and answer.problems and fix.certain_ones(path, folder, answer.problems):
+                result.next.insert(0, f'./bouldercat check "{folder}" --fix')
             if a.unused:
                 from .unused import unused
 
@@ -385,7 +408,7 @@ def execute(a: argparse.Namespace, result: Result) -> None:
             from .train import train
 
             train(result, path, str(folder), axes=words(a.axes), observe=words(a.observe), hidden=[int(n) for n in numbers(a.hidden, ordered=False)], population=max(5, a.population), generations=max(1, a.generations), episodes=max(1, a.episodes), goal=a.goal, frames=a.frames, max_steps=a.max_steps, workers=a.workers, seed=a.seed, scene=a.scene, output=a.output, timeout=a.timeout, go_on=a.go_on, limit=a.limit)
-        if any(p["code"] == "script_error" for p in result.problems):
+        if a.command != "check" and any(p["code"] == "script_error" for p in result.problems):
             from .hints import improve
 
             improve(result, path, folder)

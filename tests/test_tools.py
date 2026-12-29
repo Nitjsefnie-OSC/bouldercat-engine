@@ -76,6 +76,75 @@ class WithoutEngine(unittest.TestCase):
             self.assertFalse(result.ok, arguments)
             self.assertIn(result.code, (2, 3), arguments)
 
+    def test_docs_answer_a_question(self) -> None:
+        questions = {  # And how the section begins that should be among the first three.
+            "how do I save a game": "gameplay.md#saving-and-loading-a-game",
+            "store progress on disk": "gameplay.md#saving-and-loading-a-game",
+            "gamepad": "writing-games.md#an-input-action",
+            "xbox controller support": "writing-games.md#an-input-action",
+            "translate the menu into German": "complete-games.md#one-more-language",
+            "my enemies walk into walls": "open-worlds.md#finding-the-way",
+            "pathfinding around obstacles": "open-worlds.md#finding-the-way",
+            "frame drops and hitches": "measuring.md#moments-that-stutter",
+            "take a screenshot": "playing.md",
+            "describe an image without looking at it": "playing.md#a-picture-in-words",
+            "build an apk for my phone": "export.md#the-game-on-an-android-phone",
+            "publish on itch.io in the browser": "export.md#playing-the-web-version",
+            "make an exe": "export.md#a-finished-game",
+            "rename a function everywhere": "writing-games.md#renaming-a-function-variable-or-signal",
+            "which files are not used anymore": "writing-games.md#files-that-nothing-uses",
+            "set a breakpoint": "debugging.md",
+            "generate sound effects": "sound.md",
+            "background music": "sound.md#making-music",
+            "dialogue with an npc": "gameplay.md#conversations",
+            "missions and objectives": "gameplay.md#quests",
+            "inventory and loot": "gameplay.md#carrying-things",
+            "destroy a wall into pieces": "gameplay.md#things-that-break",
+            "camera shake": "gameplay.md#a-camera-that-follows",
+            "endless procedural 2D map": "open-worlds.md#a-2d-world-without-an-end",
+            "rain and thunder": "open-worlds.md#sky-light-and-weather",
+            "toon shading": "looks.md#one-look-for-the-whole-game",
+            "make a texture for the ground": "open-worlds.md#textures-on-the-ground",
+            "mocap animation": "gameplay.md#recorded-movements",
+            "reinforcement learning": "neural-networks.md#learn",
+            "continue training after a crash": "neural-networks.md#stopping-and-going-on",
+            "connect claude or cursor": "mcp.md#setting-it-up",
+            "run in docker": "container.md#in-a-container",
+            "play random input to find bugs": "testing.md#playing-at-random",
+            "github actions for my tests": "testing.md#on-github-and-in-other-ci-programs",
+            "a million trees": "engine/instance-culling.md",
+            "thousands of soldiers": "open-worlds.md#thousands-of-figures",
+            "I know Unity, what is a prefab here": "unity.md",
+            "dlss from a script": "engine/nvidia.md#from-a-script",
+            "text does not fit on the button": "playing.md#can-everything-be-read-and-clicked",
+            "swim and floating objects": "open-worlds.md#water",
+            "script_node_missing": "writing-games.md#mistakes-in-a-scene",
+            "how do I put my game on a macbook": "export.md#the-game-on-a-mac",
+            "grenade explosion breaks crates": "gameplay.md#things-that-break",
+            "wind in the leaves": "engine/instance-culling.md#trees-in-the-wind",
+            "dig a hole in the terrain": "open-worlds.md#caves-and-digging",
+            "guards take cover": "gameplay.md#places-to-use-and-finding-a-good-one",
+            "split up work over cpu threads": "every-computer.md#use-all-cores-of-the-processor",
+            "shader compile stutter": "engine/shaders.md",
+            "import a texture from the internet": "materials.md#pictures-from-somewhere-else",
+            "which variables had what value when it crashed": "problems.md#what-the-variables-held",
+            "wait until the player reaches the goal": "playing.md#until-something-happens",
+            "compare claude and gpt on the same job": "tasks.md",
+            "make a game without a window server": "playing.md#without-a-graphics-card",
+            "accept a mission from a villager": "gameplay.md#quests",
+            "laptop with integrated graphics": "every-computer.md",
+            "drag and drop items": "gameplay.md#carrying-things",
+            "what must always be true during the game": "testing.md#rules-that-always-hold",
+            "change the title icon of the window": "export.md#name-icon-and-version",
+            "poison that hurts every second": "gameplay.md#values-effects-and-abilities",
+            "seated villagers on benches": "gameplay.md#places-to-use-and-finding-a-good-one",
+        }
+        for question, wanted in questions.items():
+            found = [s["id"].removeprefix("docs/") for s in run("docs", *question.split())["data"]["sections"]]
+            self.assertEqual(len(found), 3, question)
+            self.assertTrue(any(f.startswith(wanted) for f in found), (question, wanted, found))
+        self.assertEqual(codes(run("docs", "zzzqqq")), ["nothing_found"])
+
     def test_docs_are_found(self) -> None:
         self.assertIn("docs/engine/instance-culling.md", run("docs", "trees", "in", "the", "wind")["data"]["sections"][0]["id"])
 
@@ -1935,6 +2004,129 @@ theme_override_colors/font_colour = Color(1, 0, 0, 1)
         self.assertEqual([p["code"] for p in problems], ["script_error"])  # And not also that the script failed to load.
         (Path(path) / "main.tscn").write_text(files["main.tscn"].replace("Rigidbody", "RigidBody3D"), encoding="utf-8")
         self.assertEqual(run("run", path, "--seconds", "0.1")["problems"][0]["hint"], "Did you mean add_child?")
+
+    def test_mistakes_repaired_by_a_command(self) -> None:
+        lines = {  # What somebody wrote, and what it becomes.
+            "velocity = move_and_slide(velocity, Vector2.UP)": "move_and_slide()", "moveAndSlide()": "move_and_slide()", "helth -= 1": "health -= 1", "print(\"Health: \" + health)": "print(\"Health: \" + str(health))",
+            "var got = later()": "var got = await later()", "print(f\"{health} of {3:.1f}%\")": "print(\"%s of %.1f%%\" % [health, 3])", "health++": "health += 1", "if health === 3 then:": "if health == 3:",
+            "yield(get_tree(), \"idle_frame\")": "await get_tree().process_frame", "$Button.connect(\"pressed\", self, \"_on_hit\", [1])": "$Button.pressed.connect(_on_hit.bind(1))", "print(None, True)": "print(null, true)",
+            "var most := settings[\"most\"]": "var most = settings[\"most\"]", "foe.Hit(3)  // now": "foe.hit(3)  # now", "float half = 0.5f;": "var half: float = 0.5", "var how = health > 1 ? \"a ? b\" : \"else\"": "var how = \"a ? b\" if health > 1 else \"else\"",
+            "var big := preload(\"res://icon.svg\")": "var big := preload(\"res://art/icon.svg\")", "if Input.is_action_pressed(\"Jump\"):": "if Input.is_action_pressed(\"jump\"):", "foe.HIT(1)": "foe.hit(1)",
+            "print(rand_range(0, 1), [1].length(), \"rand_range else if\")": "print(randf_range(0, 1), [1].size(), \"rand_range else if\")", "var picture: Sprit2D = null": "var picture: Sprite2D = null",
+        }
+        left = ["count_lives()", "print(Vector2.nowhere)", "print(live)"]  # Not clear enough: these stay, and are told.
+        parts, wanted = [], []
+        for number, (was, now) in enumerate([*lines.items(), *zip(left, left)]):
+            after = "\n\t\tpass" if was.startswith("if ") else ""
+            parts.append(f"func line{number}() -> void:\n\t{was}{after}\n")
+            wanted.append(f"func line{number}() -> void:\n\t{now}{after}\n")
+        top = "extends {0}\n\n{1}export(int, 1, 9) var health = 3\n{1}onready var button = $Buton\nvar settings = {{\"most\": 3}}\nvar foe = self\nvar lives = 3\n\n\nfunc hit(n: int) -> void:\n\thealth -= n\n\n\nfunc later() -> int:\n\tawait get_tree().process_frame\n\treturn 1\n\n\nfunc _on_hit(n: int) -> void:\n\thit(n)\n\n\n"
+        process = "func _process():\n\tpass\n\n\n"
+        scene = '[gd_scene format=3]\n\n[ext_resource type="Script" path="res://Main.gd" id="1"]\n[ext_resource type="Texture2D" path="res://icon.svg" id="2"]\n\n[node name="Main" type="KinematicBody2D"]\nscript = ExtResource("1")\n\n[node name="Button" type="Button" parent="."]\nrect_position = Vector2(3, 4)\ntext = "text"\n\n[node name="Picture" type="Sprite2D" parent="Buton"]\nmodulat = Color(1, 0, 0, 1)\ntexture = ExtResource("2")\n\n[connection signal="presed" from="Button" to="." method="_on_hit"]\n'
+        path = self.write({
+            "main.gd": top.format("KinematicBody2D", "").replace("var foe", "var velocity = Vector2()\nvar foe") + process + "\n\n".join(parts), "main.tscn": scene, "art/icon.svg": '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>',
+            "spaces.gd": "extends Node\n\n\nfunc a() -> void:\n\tif true:\n\t\tprint(1)\n    print(2)\n", "colon.gd": "extends Node\n\n\nfunc a(n: int) -> void\n\tif n > 3\n\t\tprint(1)\n",
+        })
+        spaces = Path(path) / "spaces.gd"
+        spaces.write_bytes(spaces.read_bytes().replace(b"\r", b"").replace(b"\n", b"\r\n"))
+        run("input", path, "jump", "--keys", "Space")
+        told = run("check", path)
+        self.assertIn("--fix", told["next"][0])
+        answer = run("check", path, "--fix")
+        main = (Path(path) / "main.gd").read_text(encoding="utf-8")
+        expected = top.format("CharacterBody2D", "@").replace("@export(int, 1, 9) var health", "@export_range(1, 9) var health: int").replace("$Buton", "$Button") + "func _process(_delta: float) -> void:\n\tpass\n\n\n" + "\n\n".join(wanted)
+        self.assertEqual(main.split("\n"), expected.split("\n"))
+        self.assertEqual((Path(path) / "main.tscn").read_text(encoding="utf-8"), scene.replace("Main.gd", "main.gd").replace("res://icon", "res://art/icon").replace("KinematicBody2D", "CharacterBody2D").replace("rect_position", "position").replace("Buton", "Button").replace("modulat ", "modulate ").replace("presed", "pressed"))
+        self.assertEqual(spaces.read_bytes(), b"extends Node\r\n\r\n\r\nfunc a() -> void:\r\n\tif true:\r\n\t\tprint(1)\r\n\tprint(2)\r\n")
+        self.assertEqual((Path(path) / "colon.gd").read_text(encoding="utf-8"), "extends Node\n\n\nfunc a(n: int) -> void:\n\tif n > 3:\n\t\tprint(1)\n")
+        errors = {main.split("\n")[p["line"] - 1].strip() for p in answer["problems"] if p["code"] == "script_error"}
+        self.assertEqual(errors, set(left))
+        for one in answer["data"]["fixed"]:  # The numbers are those of the file as it is now.
+            text = (Path(path) / one["file"][6:]).read_text(encoding="utf-8").split("\n")
+            if one["now"] and one["file"] != "res://spaces.gd":
+                self.assertEqual(text[one["line"] - 1].strip(), one["now"])
+        self.assertEqual(run("check", path, "--fix")["data"]["fixed"], [])
+
+    def test_names_that_nothing_has(self) -> None:
+        path = self.write({"main.gd": """extends Node2D
+
+signal began
+
+
+func hurt(n: int) -> void:
+	print(n)
+
+
+func _input(event) -> void:
+	var other = get_parent()
+	other.hrut(3)
+	other.explode()
+	print(event.scancode, event.butotn_index)
+	other.list.push(3)
+	var data = JSON.parse_string("{}")
+	print(data.anything, data["what"].ever, data.made)
+	data.own = 3
+	print(data.own, other.began, other.position.x, other.data.size(), event.key.Kind)
+""", "data.json": '{"made": 3}'})
+        found = {p["message"].split('"')[1]: (p["line"], p["hint"]) for p in run("check", path)["problems"] if p["code"] == "script_unknown_member"}
+        self.assertEqual({name: line for name, (line, _) in found.items()}, {"hrut": 12, "explode": 13, "scancode": 14, "butotn_index": 14, "push": 15})
+        self.assertEqual(found["hrut"][1], "Did you mean hurt?")
+        self.assertIn("InputEventKey.keycode", found["scancode"][1])
+        self.assertIn("With an Array it is: append()", found["push"][1])
+
+    def test_format_changes_nothing_that_counts(self) -> None:
+        script = r"""extends Node2D
+var a:int=3
+var  list=[1,2 , 3]
+var words={'a':1,"b" : [ 2 ]}
+enum Kind{ONE,TWO}
+func _ready()->void:
+
+    if(a==3):
+        print (  'x "y"', 'it\'s' , -a , a -1, a- -1, a*-2, !a==3, !(a==3)||true&&false)
+
+
+        list [0]=0xFF;
+    var f:=func(x):return -x
+    print(f.call( 3 ), "%d%%"%[a], list, words, a%2, .5, 5., a if!a else-a, Kind . TWO)
+    print(more(1,2 ,3), choose([1,2,3]), choose({"k":4}), ~a, a**2, not a in list, long)
+    long_line(1,
+            2)
+    get_tree() . quit( )
+func more(first,...rest)->Array:return [first,rest]
+# What it is.
+func choose(x):
+    match(x):
+        [1,..]: return "one"
+        {"k":var v,..}:
+            return v
+    return null
+var long='''
+  stays   as,it is
+'''
+func long_line(b:=1,c=2): print(b+c)
+"""
+        path = self.write({"main.gd": script})
+
+        def said() -> list[str]:
+            out = subprocess.run([engine.find("")["path"], "--headless", "--path", path], capture_output=True, text=True, timeout=60)
+            return [line for line in (out.stdout + out.stderr).split("\n") if line]
+
+        run("check", path)
+        before = said()
+        self.assertEqual(run("format", path, "--dry-run")["data"]["changed"][0]["file"], "res://main.gd")
+        self.assertEqual((Path(path) / "main.gd").read_text(encoding="utf-8"), script)
+        self.assertEqual(len(run("format", path)["data"]["changed"]), 1)
+        after = (Path(path) / "main.gd").read_text(encoding="utf-8")
+        for part in ("var list = [1, 2, 3]\n", 'var words = {"a": 1, "b": [2]}\n', "enum Kind {ONE, TWO}\n\n\nfunc _ready() -> void:\n\tif a == 3:\n", """\t\tprint('x "y"', "it's", -a, a - 1, a - -1, a * -2, not a == 3, not (a == 3) or true and false)\n\n\t\tlist[0] = 0xff\n""", '"%d%%" % [a]', "a % 2, 0.5, 5.0, a if not a else -a, Kind.TWO)", "func more(first, ...rest) -> Array: return [first, rest]\n\n\n# What it is.\nfunc choose(x):\n\tmatch x:\n", "'''\n  stays   as,it is\n'''\n"):
+            self.assertIn(part, after)
+        self.assertEqual(said(), before)
+        self.assertIn('x "y"', "".join(before))
+        self.assertGreater(len(before), 5)
+        self.assertEqual(run("format", path)["data"], {"changed": [], "already_fine": 1})
+        (Path(path) / "half.gd").write_text("extends Node\nvar a = (3\n", encoding="utf-8")
+        self.assertEqual(codes(run("format", path)), ["format_skipped"])
+        self.assertEqual(run("format", path, "hlaf.gd")["problems"][0]["hint"], 'Did you mean "half.gd"?')
 
     def test_functions_that_nothing_calls(self) -> None:
         functions = ("Start", "FixedUpdate", "physics_process", "_phisics_process", "_on_ready", "OnTriggerEnter", "_unhandledInput", "tick", "update", "_on_draw", "_reset", "help")

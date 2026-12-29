@@ -120,7 +120,7 @@ LINES = [
     (r"\b\d+(\.\d+)?f\b", "5.0, without the f."),
     (r"\{\s*$|^\s*\}", "No { }: the line ends with a colon, and what belongs to it is below, one tab further in."),
     (r"^\s*print\s+[\"'\w]", "print(\"text\")"),
-    (r"^\s*(static\s+)?func\b[^:]*$|^\s*(if|elif|while|for|else|match)\b[^:]*$", "The line has to end with a colon."),
+    (r"^\s*(static\s+)?func\b[^:]*$|^\s*(static\s+)?func\b.*\)\s*(->\s*[\w\[\], .]+?)?\s*$|^\s*(if|elif|while|for|else|match)\b[^:]*$", "The line has to end with a colon."),
 ]
 
 

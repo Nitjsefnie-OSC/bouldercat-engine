@@ -144,6 +144,7 @@ are warnings:
 | `script_node_missing` | `$Path`, `%Name` or `get_node("Path")` leads to no node in any scene that uses the script |
 | `script_action_missing` | `Input.is_action_pressed("jmp")` and the like, with an action that is neither in the project nor made by a script |
 | `script_file_missing` | `load()` or `change_scene_to_file()` with a file that isn't there |
+| `script_unknown_member` | `foe.hrut(3)` or `event.scancode`: nothing in the game or the engine has that name. The compiler says so only when it knows what `foe` is |
 | `script_never_called` | a function looks like one that the engine calls by itself, and isn't: `Update()`, `ready()` or `_phisics_process()`. It would never run, without an error |
 | `script_warning` | the compiler has a doubt: a variable that is never used, a line that does nothing or is never reached, a variable that hides one of the class, or a whole number that loses its rest |
 
@@ -291,6 +292,32 @@ the function with the same name of another script is left alone. All changes hap
 | `rename_failed` | nothing was changed: with the new name there would be new mistakes, or the compiler couldn't read a script that uses the name |
 | `name_not_found` | the script, or for `find` the whole game, has nothing with that name. The hint says what it has |
 | `name_taken`, `name_of_the_engine` | the new name is in use there already, or the old one belongs to the engine, such as `_ready` or `position` |
+
+## Repairing mistakes with a command
+
+`./bouldercat check my_game --fix` carries out what can only have been meant in one way, and tells every line in `data.fixed`:
+
+```json
+{"file": "res://player.gd", "line": 14, "was": "velocity = move_and_slide(velocity, Vector2.UP)", "now": "move_and_slide()"}
+```
+
+| What | Such as |
+|---|---|
+| a name with a typing error, or written in another way | `moveAndSlide()`, `get_nodee()`, `res://Player.gd` for `res://player.gd`, a property, signal or parent in a scene |
+| a file that was moved | the only one with that name |
+| Godot 3 | `export var`, `onready`, `yield`, `connect("hit", self, "_on_hit")`, `KinematicBody2D`, `rect_size`, `move_and_slide(velocity)` |
+| Python, C# and JavaScript | `def`, `f"{score}"`, `None`, `else if`, `===`, `score++`, `a ? b : c`, `new Enemy()`, `// comment`, `float x = 1.0f;` |
+| what the compiler asks for | a colon, tabs instead of spaces, `await`, `str(score)` in a text, the arguments of `_process()`, `=` where `:=` can't know the kind |
+
+It checks after each repair. A line that is still wrong gets back what it was, and its mistake stays in `problems`. So read `data.fixed`,
+repair the rest yourself, and then `test`: a script that loads can still do something else than you want.
+
+## One style for all scripts
+
+`./bouldercat format my_game` gives every script the style of the Godot guide: `a + b`, `x: int = 3`, two empty lines around a function, tabs,
+`"text"`, `and` instead of `&&`. Only what makes no difference changes, and each script is compared with itself before it is written.
+`--dry-run` tells what would change. For some files or folders: `./bouldercat format my_game player.gd enemies`. A script that can't be read
+stays as it is, with the warning `format_skipped`.
 
 ## Files that nothing uses
 

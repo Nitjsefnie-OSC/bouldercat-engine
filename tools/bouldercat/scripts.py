@@ -35,6 +35,8 @@ class Script:
     words: set[str] = field(default_factory=set)  # Every name in it, except where a function is declared.
     loads: list[tuple[str, int]] = field(default_factory=list)  # Path of a file, line.
     sets: set[str] = field(default_factory=set)  # Properties that it gives a value, of whatever object.
+    bare: set[str] = field(default_factory=set)  # Every name that isn't asked of something: declared, or used by itself.
+    members: list[tuple[str, int, bool]] = field(default_factory=list)  # What is asked of something, line, whether it is called: thing.name().
     instantiates: bool = False
 
 
@@ -76,6 +78,10 @@ def read(text: str) -> Script:
         elif kind == "unique":
             script.nodes.append(("%" + _plain(value[1:]), line))
         elif kind == "word":
+            if tokens[i - 1][1] == "." != tokens[i - 2][1]:
+                script.members.append((value, line, tokens[i + 1][1] == "("))
+            else:
+                script.bare.add(value)
             if tokens[i - 1][1] == "func":
                 script.functions[value] = line
                 continue
@@ -162,7 +168,7 @@ def _never_called(scenes: Scenes, texts: dict[str, Script], virtuals: dict[str, 
 
 def compare(scenes: Scenes, texts: dict[str, Script], actions: list[str], virtuals: dict[str, list[str]], strict: bool) -> Iterator[dict[str, Any]]:
     """With strict also what could be made while the game runs: for comparing before and after a change."""
-    from .scenes import near
+    from .scenes import near, near_path
 
     def problem(code: str, message: str, file: str, line: int, hint: str) -> dict[str, Any]:
         return {"code": code, "message": message, "severity": "warning", "file": file, "line": line, "hint": hint}
@@ -193,9 +199,7 @@ def compare(scenes: Scenes, texts: dict[str, Script], actions: list[str], virtua
                 continue
             scene, at = places[0]
             below = {posixpath.relpath(p, at): p for p in scenes.tree(scene) if p != at}
-            same = [p for p in below if p.rpartition("/")[2] == parts[-1]]
-            meant = same[0] if len(same) == 1 else near(path, below)
-            yield problem("script_node_missing", f"\"{path}\" leads to no node, seen from {'the root' if at == '.' else at} in {scene}.", file, line, scenes.meant(meant) or "If a script adds it later: get_node_or_null() doesn't give this warning.")
+            yield problem("script_node_missing", f"\"{path}\" leads to no node, seen from {'the root' if at == '.' else at} in {scene}.", file, line, near_path(path, below) or "If a script adds it later: get_node_or_null() doesn't give this warning.")
     for file, line, name, hint in _never_called(scenes, texts, virtuals):
         yield problem("script_never_called", f"Nothing calls {name}(), and the engine doesn't either.", file, line, hint)
     said = set().union(*(s.texts for s in texts.values()))  # A script that writes the file, or asks whether it exists, names it too.

@@ -94,11 +94,11 @@ def hint(message: str) -> str:
 
 _MISSING = [
     re.compile(r"Identifier \"(?P<name>\w+)\" not declared in the current scope"),
-    re.compile(r"(?:Function|Static function) \"(?P<name>\w+)\(\)\" not found in base (?P<base>\w+)"),
+    re.compile(r"(?:Function|Static function) \"(?P<name>\w+)\(\)\" not found in base \"?(?P<base>\w+)"),
     re.compile(r"Cannot find member \"(?P<name>\w+)\" in base \"(?P<base>\w+)\""),
     re.compile(r"Nonexistent (?:static )?function '(?P<name>\w+)' in base '(?P<base>\w+)(?: \((?P<file>[^)]*)\))?'"),
     re.compile(r"(?:property or key|to property or key) '(?P<name>\w+)' .*?(?:of|on a base object of) type '(?P<base>\w+)(?: \((?P<file>[^)]*)\))?'"),
-    re.compile(r"Could not find type \"(?P<name>\w+)\""),
+    re.compile(r"Could not find (?:type|base class) \"(?P<name>\w+)\""),
 ]
 _SYNTAX = re.compile(r"Parse Error: (?:Unexpected|Expected|Assignment is not allowed|Used |Unindent|Mismatched|Unterminated)")
 _DECLARED = re.compile(r"\b(?:var|const|func|signal|enum|class|for)\s+([A-Za-z_]\w*)|[(,]\s*([a-z_]\w*)\s*(?=[:,)=])")
@@ -141,20 +141,21 @@ class _Meant:
         return found
 
     def near(self, name: str, names: set[str]) -> str:
+        names = names - {name}
         for same in (name, snake(name), name.upper(), snake(name).upper()):
-            if same in names and same != name:
+            if same in names:
                 return same
         # A word more or less is a likelier mistake than other letters: apply_force_central.
         words = sorted(snake(name).split("_"))
         turned = [n for n in names if len(words) > 1 and sorted(n.lower().split("_")) == words]
-        close = sorted(turned) or difflib.get_close_matches(name, sorted(names - {name}), 1, 0.75)
+        close = sorted(turned) or difflib.get_close_matches(name, sorted(names), 1, 0.75)
         return close[0] if close else ""
 
     def hint(self, p: dict[str, Any]) -> str:
         found = next((m for m in (part.search(p["message"]) for part in _MISSING) if m), None)
         if not found:
             return ""
-        name, base, file = found["name"], found.groupdict().get("base") or "", found.groupdict().get("file") or ""
+        name, base, file = found["name"], base_of(found, "\n".join(_lines(self.folder, p.get("file", ""))[p.get("line", 0) - 1:][:1])), found.groupdict().get("file") or ""
         same = others.MEMBERS.get(base, {})
         if name in same:
             return f"With {'an' if base[0] in 'AEIO' else 'a'} {base} it is: {same[name]}."
@@ -176,6 +177,15 @@ class _Meant:
         return f"Did you mean {meant}?" if meant else ""
 
 
+def base_of(found: re.Match[str], line: str) -> str:
+    """What the name was asked of. For OS.shell_opn() the engine doesn't say it, but the line does."""
+    base = found.groupdict().get("base") or ""
+    if base == "GDScriptNativeClass":
+        asked = re.search(rf"\b(\w+)\s*\.\s*{found['name']}\b", line)
+        base = asked[1] if asked else base
+    return base
+
+
 def improve(result: Result, engine: str, folder: Path) -> None:
     """Says what was meant, where the message alone isn't enough to know that."""
     known: _Meant | None = None
@@ -186,7 +196,7 @@ def improve(result: Result, engine: str, folder: Path) -> None:
             lines = _lines(folder, p["file"])
             at = p.get("line", 0) - 1
             if "\"Indent\"" in p["message"]:  # Then the line above it isn't right.
-                at = next((n for n in range(at - 1, -1, -1) if lines[n:n + 1] and lines[n].strip()), -1)
+                at = next((n for n in range(at - 1, -1, -1) if lines[n:n + 1] and lines[n].strip()[:1] not in ("", "#")), -1)
             line = lines[at] if 0 <= at < len(lines) else ""
             meant = next((f"In GDScript: {h}" for part, h in others.LINES if re.search(part, line)), "")
         elif any(part.search(p["message"]) for part in _MISSING):

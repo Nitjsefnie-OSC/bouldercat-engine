@@ -21,6 +21,7 @@ from typing import Any, Iterator
 
 from . import hints
 from .engine import USER_FOLDER, work
+from .members import unknown
 from .result import REPO, Result, Stop, TemporaryFolder, together
 from .scenes import Scenes
 
@@ -484,6 +485,10 @@ def check(result: Result, engine: str, project: Path, timeout: float) -> None:
     if facts:
         for p in scenes.compare(facts):
             result.problem(**p)
+        wrong = {(p.get("file"), p.get("line")) for p in result.problems}
+        for p in unknown(scenes, scenes.texts or {}, engine):
+            if (p["file"], p["line"]) not in wrong:
+                result.problem(**p)
     result.data.update(second.data)
     result.data.update(answer)
     if any(re.search(r"not found in base|Cannot find member|not declared in|Could not find type|call\. Expected", p["message"]) for p in result.problems):

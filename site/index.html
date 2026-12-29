@@ -245,6 +245,7 @@ footer p { max-width: 60rem; margin: 0 0 0.75rem; }
 <div>
 <h2>Errors that say where and why</h2>
 <p>An agent can't look over at a red line in an editor. So <code>check</code> loads every script, scene, shader and resource, and returns the file, the line and a hint.</p>
+<p><code>check --fix</code> repairs what can only have been meant in one way: this typing error, a file that was moved, or a line of Godot 3, Python or C#. It takes back what didn't help, and tells every line it changed.</p>
 <p>The answer always has the same shape, and the exit code says whether it went well.</p>
 </div>
 <div class="paper">
@@ -255,7 +256,7 @@ footer p { max-width: 60rem; margin: 0 0 0.75rem; }
  "message": "Parse Error: Identifier \"velocty\" not declared in the current scope.",
  "file": "res://player.gd",
  "line": <mark>7</mark>,
- "hint": "A typing error, a missing 'var', or a class or function of an older engine version."}</pre>
+ "hint": "Did you mean velocity?"}</pre>
 </div>
 </div>
 </section>

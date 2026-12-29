@@ -51,6 +51,11 @@ Added for finding mistakes:
 
 - An error in a script says what was probably meant: `Did you mean move_and_slide?`, `append()` instead of `push()`, or how a line of C#,
   Python or JavaScript goes in GDScript. A name of Unity or Unreal gives the one to use here, in `check`, `run` and `api`.
+- `check --fix` repairs what can only have been meant in one way: typing errors, files that were moved, and lines of Godot 3, Python, C# or
+  JavaScript. It checks after each repair and takes back what didn't help: `docs/writing-games.md`.
+- `check` finds `foe.hrut(3)` also when the compiler can't know what `foe` is: `script_unknown_member`.
+- `format` gives all scripts the style of the Godot guide, and they do exactly the same afterwards: `docs/writing-games.md`.
+- `docs` understands a question: `docs how do I save a game` finds the page about saving, also in other words.
 - `check` warns for functions that look like one the engine calls and are not, such as `Update()` and `_phisics_process()`:
   `script_never_called`.
 - A page for who comes from Unity: `docs/unity.md`.

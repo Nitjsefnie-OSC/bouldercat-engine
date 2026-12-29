@@ -145,8 +145,20 @@ def _kind_of(value: str) -> str:
 
 
 def near(name: str, names: Any) -> str:
+    same = [n for n in names if n.lower() == name.lower() and n != name]
+    if len(same) == 1:
+        return same[0]
     close = difflib.get_close_matches(name, list(names), 1, 0.7)
     return close[0] if close else ""
+
+
+def near_path(path: str, paths: Any) -> str:
+    """What to say about the path of a node that isn't there."""
+    name = path.rpartition("/")[2].lower()
+    same = [p for p in paths if p != path and p.rpartition("/")[2].lower() == name]
+    if len(same) > 1:
+        return "Did you mean one of these? " + ", ".join(f'"{p}"' for p in same[:6])
+    return Scenes.meant(same[0] if same else near(path, paths))
 
 
 class Scenes:
@@ -313,8 +325,8 @@ class Scenes:
                 path = self.path_of(s)
                 parent = plain_text(s.attributes.get("parent", "."))
                 if self.find(tree, parent) is None:
-                    meant = near(parent, [p for p in tree if p != parent and not p.startswith(parent + "/")])
-                    self._add("scene_parent_missing", f"The parent \"{parent}\" of node \"{s.get('name')}\" doesn't exist, so the node is left out.", file, s.line, self.meant(meant) or "The path is written from the root, without the name of the root: parent=\".\" is a child of the root.")
+                    meant = near_path(parent, [p for p in tree if p != parent and not p.startswith(parent + "/")])
+                    self._add("scene_parent_missing", f"The parent \"{parent}\" of node \"{s.get('name')}\" doesn't exist, so the node is left out.", file, s.line, meant or "The path is written from the root, without the name of the root: parent=\".\" is a child of the root.")
                     continue
                 if "type" in s.attributes:
                     if not self._type(file, s, s.get("type")):
@@ -378,7 +390,8 @@ class Scenes:
             elif name == "libraries" and node.type in ("AnimationPlayer", "AnimationTree"):
                 pass  # How Godot 4.0 wrote them. It still reads that.
             elif (not re.search(r"/|_\d+$", name) or name.startswith("theme_override_")) and not (script and script["own_set"]):
-                self._add("scene_unknown_property", f"{node.type}{' with ' + node.script if node.script else ''} has no property \"{name}\", so the engine leaves it out.", file, line, self.meant(near(name, known)))
+                now = api.OLD.get(name, "").rpartition(".")[2]
+                self._add("scene_unknown_property", f"{node.type}{' with ' + node.script if node.script else ''} has no property \"{name}\", so the engine leaves it out.", file, line, self.meant(now if now in known else near(name, known)))
 
     def _value(self, file: str, name: str, value: str, line: int, wanted: Any, inner: dict[str, Section]) -> None:
         number, classes = wanted if isinstance(wanted, list) else (wanted, [])
@@ -403,7 +416,7 @@ class Scenes:
         for end in ("from", "to"):
             node = self.find(tree, s.get(end))
             if node is None:
-                self._add("scene_node_missing", f"The connection of \"{s.get('signal')}\" is {end} \"{s.get(end)}\", but that node doesn't exist.", file, s.line, self.meant(near(s.get(end), tree)))
+                self._add("scene_node_missing", f"The connection of \"{s.get('signal')}\" is {end} \"{s.get(end)}\", but that node doesn't exist.", file, s.line, near_path(s.get(end), tree))
                 return
             nodes.append(node)
         for node, what, name in ((nodes[0], "signals", s.get("signal")), (nodes[1], "methods", s.get("method"))):

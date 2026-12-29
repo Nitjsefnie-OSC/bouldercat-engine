@@ -50,7 +50,7 @@ For people there is `--text`.
 | Tests | `docs/testing.md` |
 | What a problem code means | `docs/problems.md` |
 | Seeing and controlling a game | `docs/playing.md` |
-| A finished game for Windows, Linux or the web | `docs/export.md` |
+| A finished game for Windows, Linux, macOS or the web | `docs/export.md` |
 | A game from the side with running and jumping | `docs/platform-games.md` |
 | A race with cars and rivals | `docs/racing-games.md` |
 | Start menu, settings, other keys, pause, saving, credits, languages | `docs/complete-games.md` |
@@ -76,7 +76,7 @@ For people there is `--text`.
 
 ## Working on this repository itself
 
-- `python3 -m unittest discover -s tests` tests the tools. `engine/` holds only our changes to Godot, not Godot itself.
+- `python3 tests` tests the tools, `python3 tests export` only the tests with that word in their name. `engine/` holds only our changes to Godot, not Godot itself.
 - After changing a command, a switch or a template: update its page in `docs/`, `README.md` and `site/index.html`.
 - Plain English, short sentences. One way to do a thing, described in one place.
 - Agents of the maintainer commit as `laaielichter <laaielichter@users.noreply.github.com>`. Everyone else commits under

@@ -47,6 +47,8 @@ Added for seeing:
 - `touch` in a step of `play`: fingers that tap, swipe and pinch. `--touch` tells the game that there is a touch screen.
 - MCP: `timeout`, `size`, `image_width`, `shapes` and `touch`.
 
+- `setup` works on a Mac and on Linux with an ARM processor, and `export --platform macos` makes a game for the Mac:
+  `docs/export.md`.
 - `export --platform web` opens the finished game in a browser without a window, when one is installed. It reports the errors
   and gives a picture: `docs/export.md`.
 

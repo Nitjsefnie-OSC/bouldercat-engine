@@ -231,8 +231,8 @@ Tests, `play` and learning use the names of the actions, not the keys.
 ./bouldercat move my_game icon.svg pictures/             # into a folder, with the same name
 ```
 
-It repairs the paths in scenes, scripts, shaders, `project.godot` and other texts, and takes along what Godot keeps next to a
-file (`.uid`, `.import`). `data.changed` says where. Two things it can't do, so it tells about them:
+It repairs the paths in scenes, scripts, shaders, models (`.gltf`, `.obj`), `project.godot` and other texts, and
+takes along what Godot keeps next to a file (`.uid`, `.import`). `data.changed` says where. Two things it can't do, so it tells about them:
 
 | Code | What it means, and what to do |
 |---|---|

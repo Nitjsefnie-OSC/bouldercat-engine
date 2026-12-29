@@ -105,6 +105,8 @@ class WithoutEngine(unittest.TestCase):
                 "base/base.gd": 'extends Node\n\nconst OTHER = preload("../player.gd")\n\nfunc level(n: int) -> String:\n\treturn "res://levels/%d.tscn" % n\n\nfunc own() -> String:\n\treturn "res://levels/" + name\n',
                 "game.gd": "extends Node\n", "things/coin.tscn": "[gd_scene format=3]\r\n", "levels/1.tscn": "[gd_scene format=3]\n", "levels/list.txt": "res://levels/1.tscn\n",
                 "levels/sky.png.import": 'source_file="res://levels/sky.png"\n', "levels/sky.png": "x", "old.res": "RSRC res://game.gd", "sun.gdshader": '#include "light.gdshaderinc"\n', "light.gdshaderinc": "\n",
+                "cat/cat.gltf": '{"buffers": [{"uri": "cat.bin"}, {"uri": "data:x;base64,AA=="}], "images": [{"uri": "big%20eyes.png"}]}', "cat/cat.bin": "x", "cat/big eyes.png": "x",
+                "cat/box.obj": "mtllib box.mtl\r\nv 1 2 3\r\n", "cat/box.mtl": "newmtl a\nmap_Kd -s 1 1 big eyes.png\n",
             }
             for name, text in files.items():
                 (game / name).parent.mkdir(parents=True, exist_ok=True)
@@ -133,6 +135,12 @@ class WithoutEngine(unittest.TestCase):
             self.assertEqual(read("worlds/levels/sky.png.import"), 'source_file="res://worlds/levels/sky.png"\n')
             self.assertEqual(codes(run("move", str(game), "game.gd", "state.gd")), ["path_in_binary"])
             self.assertIn('Game="*res://state.gd"', read("project.godot"))
+            # What models say about their pictures.
+            run("move", str(game), "cat/big eyes.png", "pictures/two eyes.png")
+            self.assertIn('{"uri": "cat.bin"}, {"uri": "data:x;base64,AA=="}], "images": [{"uri": "../pictures/two%20eyes.png"}]', read("cat/cat.gltf"))
+            self.assertEqual(read("cat/box.mtl"), "newmtl a\nmap_Kd -s 1 1 ../pictures/two eyes.png\n")
+            run("move", str(game), "cat/box.obj", "boxes/")
+            self.assertEqual(read("boxes/box.obj"), "mtllib ../cat/box.mtl\r\nv 1 2 3\r\n")
             run("move", str(game), "sun.gdshader", "shaders/")
             self.assertEqual(read("shaders/sun.gdshader"), '#include "../light.gdshaderinc"\n')
             for given, code in ((("nothing.gd", "a.gd"), "file_not_found"), (("state.gd", "actors/hero.gd"), "file_exists"), (("state.gd", "../state.gd"), "outside_project"), (("../x.gd", "x.gd"), "outside_project"),

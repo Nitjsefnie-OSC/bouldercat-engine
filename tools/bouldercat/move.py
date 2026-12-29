@@ -6,11 +6,12 @@ import posixpath
 import re
 from pathlib import Path
 from typing import Any, Iterator
+from urllib.parse import quote, unquote
 
 from .result import EXIT_USAGE, Result, Stop
 from .scenes import _walk, near
 
-_TEXTS = {".tscn", ".tres", ".gd", ".gdshader", ".gdshaderinc", ".godot", ".cfg", ".json", ".import", ".csv", ".txt", ".md", ".talk"}
+_TEXTS = {".tscn", ".tres", ".gd", ".gdshader", ".gdshaderinc", ".godot", ".cfg", ".json", ".import", ".csv", ".txt", ".md", ".talk", ".gltf", ".obj", ".mtl"}
 _BINARY = {".res", ".scn"}
 _ALONG = (".import", ".uid")  # What the engine keeps next to a file.
 # In load() and the like a path without res:// counts from the folder of the project.
@@ -19,6 +20,9 @@ _LOADS = re.compile(r"""(\b(?:load|load_threaded_request|change_scene_to_file)\s
 _RELATIVE = {
     ".gd": re.compile(r"""(\bpreload\s*\(\s*|^\s*extends\s+|@icon\s*\(\s*|^\s*class_name\s+\w+\s+extends\s+)(["'])([^"'\n]+)\2""", re.M),
     ".gdshader": re.compile(r"""(#include\s+)(")([^"\n]+)\2"""),
+    ".gltf": re.compile(r"""("uri"\s*:\s*)(")([^":\n]+)\2"""),
+    ".obj": re.compile(r"^(mtllib\s+)()(\S.*?)(?=\s*$)", re.M),
+    ".mtl": re.compile(r"^(\s*(?:map_\w+|bump|disp|decal|refl|norm)\s+(?:-[a-z]+(?:\s+(?:on|off|[rgbml]|-?[\d.]+))+\s+)*)()(\S.*?)(?=\s*$)", re.M),
 }
 _RELATIVE[".gdshaderinc"] = _RELATIVE[".gdshader"]
 _TEXT = re.compile(r"""(["'])(res://[^"'\n]*)\1""")
@@ -76,19 +80,22 @@ class Paths:
         text = self.find.sub(lambda _: self.new, text)
         if file.endswith(".gd"):
             text = _LOADS.sub(lambda m: m[0] if "://" in m[3] else f"{m[1]}{m[2]}{self.of('res://' + m[3]).removeprefix('res://')}{m[2]}", text)
-        relative = _RELATIVE.get(posixpath.splitext(file)[1])
+        kind = posixpath.splitext(file)[1]
+        relative = _RELATIVE.get(kind)
         if not relative:
             return text
+        read, write = (unquote, quote) if kind == ".gltf" else (str, str)  # With %20 for a space.
         here, there = (posixpath.dirname(f.removeprefix("res:/")) for f in (file, self.of(file)))
 
         def one(m: re.Match[str]) -> str:
-            if "://" in m[3] or m[3].startswith("/") or "%" in m[3]:
+            path = read(m[3])
+            if "://" in path or path.startswith("/") or "%" in path:
                 return m[0]
-            leads_to = "res:/" + posixpath.normpath(posixpath.join(here, m[3]))
+            leads_to = "res:/" + posixpath.normpath(posixpath.join(here, path))
             now = self.of(leads_to)
             if now == leads_to and here == there:
                 return m[0]
-            return f"{m[1]}{m[2]}{posixpath.relpath(now.removeprefix('res:/'), there)}{m[2]}"
+            return f"{m[1]}{m[2]}{write(posixpath.relpath(now.removeprefix('res:/'), there))}{m[2]}"
 
         return relative.sub(one, text)
 

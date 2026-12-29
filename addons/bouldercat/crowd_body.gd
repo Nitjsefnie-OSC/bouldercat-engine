@@ -21,7 +21,7 @@ var lengths := PackedFloat32Array()
 
 var _model: Node3D
 var _to_crowd := Transform3D.IDENTITY # From the model to a figure that looks to -z.
-var _binds: Array[Bind] = []
+var _binds: Array[_Bind] = []
 var _bind_of := {}
 var _arrays := []
 var _layers: Array[Image] = []
@@ -29,7 +29,7 @@ var _layer_of := {}
 
 
 ## What a vertex can follow: a bone, or a part of the model that doesn't move.
-class Bind:
+class _Bind:
 	extends RefCounted
 	var skeleton: Skeleton3D
 	var bone := -1
@@ -85,7 +85,7 @@ func _place_in_model(node: Node) -> Transform3D:
 func _bind(skeleton: Skeleton3D, bone: int, pose: Transform3D) -> int:
 	var key := [skeleton, bone, pose]
 	if not _bind_of.has(key):
-		var bind := Bind.new()
+		var bind := _Bind.new()
 		bind.skeleton = skeleton
 		bind.bone = bone
 		bind.pose = pose

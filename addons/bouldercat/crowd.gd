@@ -39,13 +39,13 @@ const FRAMES := 6 # Every group decides once in this many physics frames.
 ## scene; after a later change call find_ways().
 var blocked := Callable()
 
-var _groups: Array[Group] = []
+var _groups: Array[_Group] = []
 var _clock := 0.0
 var _tick := 1.0 / 60.0
 var _frame := 0
-var _map := Map.new()
-var _lines := Lines.new()
-var _lines_next := Lines.new()
+var _map := _Map.new()
+var _lines := _Lines.new()
+var _lines_next := _Lines.new()
 var _lines_task := -1
 var _model: PackedScene
 var _clips := {}
@@ -56,7 +56,7 @@ var _reach := 0.0 # How far a figure sticks out from its place, at most.
 
 
 ## Figures that decide together, on one thread. Only that thread touches them, until the main thread has waited for it.
-class Group:
+class _Group:
 	extends RefCounted
 	var first := 0
 	var places := PackedVector2Array()
@@ -87,7 +87,7 @@ class Group:
 
 
 ## Which squares are walls, and for each goal the way there from every square.
-class Map:
+class _Map:
 	extends RefCounted
 	var size := Vector2i.ZERO
 	var walls := PackedByteArray()
@@ -95,7 +95,7 @@ class Map:
 
 
 ## All figures sorted by the square they stand in, so that a figure finds its neighbors quickly.
-class Lines:
+class _Lines:
 	extends RefCounted
 	const PLACES := 16384
 	var starts := PackedInt32Array()
@@ -234,7 +234,7 @@ func load_state(state: Dictionary) -> void:
 ## Looks at the walls again and finds the ways to the goals, after either of them changed. It waits until that is done.
 func find_ways() -> void:
 	_wait_for_all()
-	_map = Map.new()
+	_map = _Map.new()
 	_map.size = Vector2i(maxi(1, ceili(area.size.x / square)), maxi(1, ceili(area.size.y / square)))
 	if not blocked.is_valid():
 		return
@@ -250,7 +250,7 @@ func find_ways() -> void:
 		WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(_find_way, goals.size(), -1, true, "BcCrowd"))
 
 
-func _group_of(number: int) -> Group:
+func _group_of(number: int) -> _Group:
 	@warning_ignore("integer_division")
 	var group := _groups[number / GROUP]
 	_wait(group)
@@ -258,7 +258,7 @@ func _group_of(number: int) -> Group:
 
 
 ## Where a figure is at this moment, between two decisions. After waiting for a group its places can be of the next frame.
-func _now(group: Group, i: int) -> Vector2:
+func _now(group: _Group, i: int) -> Vector2:
 	return group.places[i] + group.speeds[i] * (_clock - group.time)
 
 
@@ -286,7 +286,7 @@ func _begin() -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = crowd_seed
 	for first in range(0, count, GROUP):
-		var group := Group.new()
+		var group := _Group.new()
 		group.first = first
 		group.random.seed = hash([crowd_seed, first])
 		for i in mini(GROUP, count - first):
@@ -319,7 +319,7 @@ func _begin() -> void:
 		load_state(_kept)
 
 
-func _drawing(group: Group, shape: Mesh) -> MultiMeshInstance3D:
+func _drawing(group: _Group, shape: Mesh) -> MultiMeshInstance3D:
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
 	many.use_colors = true
@@ -370,7 +370,7 @@ func _process(_delta: float) -> void:
 			group.look.set_shader_parameter(&"stand_phase", fposmod(now / _body.lengths[0], 1.0))
 
 
-func _show(group: Group) -> void:
+func _show(group: _Group) -> void:
 	_give(group.node.multimesh, group.buffer, group.drawn, group.box)
 	if group.far_node:
 		_give(group.far_node.multimesh, group.far_buffer, group.far_drawn, group.box)
@@ -384,7 +384,7 @@ func _give(many: MultiMesh, buffer: PackedFloat32Array, drawn: int, box: AABB) -
 		many.buffer = buffer
 
 
-func _wait(group: Group) -> void:
+func _wait(group: _Group) -> void:
 	if group.task >= 0:
 		WorkerThreadPool.wait_for_task_completion(group.task)
 		group.task = -1
@@ -397,7 +397,7 @@ func _wait_for_all() -> void:
 		WorkerThreadPool.wait_for_task_completion(_lines_task)
 		_lines_task = -1
 		_lines = _lines_next
-		_lines_next = Lines.new()
+		_lines_next = _Lines.new()
 
 
 func _exit_tree() -> void:
@@ -491,22 +491,22 @@ func _find_way(goal: int) -> void:
 	_map.ways[goal] = ways
 
 
-func _sort(lines: Lines, absent: PackedByteArray) -> void:
+func _sort(lines: _Lines, absent: PackedByteArray) -> void:
 	var wide := radius * 3.0
 	var keys := PackedInt32Array()
 	keys.resize(lines.places.size())
 	var starts := PackedInt32Array()
-	starts.resize(Lines.PLACES + 1)
+	starts.resize(_Lines.PLACES + 1)
 	for i in keys.size():
 		var place := lines.places[i]
-		var key := (floori(place.x / wide) * 73 + floori(place.y / wide) * 9157) & (Lines.PLACES - 1)
+		var key := (floori(place.x / wide) * 73 + floori(place.y / wide) * 9157) & (_Lines.PLACES - 1)
 		keys[i] = key
 		starts[key + 1] += 1 - absent[i]
-	for i in Lines.PLACES:
+	for i in _Lines.PLACES:
 		starts[i + 1] += starts[i]
 	var filled := starts.duplicate()
 	var numbers := PackedInt32Array()
-	numbers.resize(starts[Lines.PLACES])
+	numbers.resize(starts[_Lines.PLACES])
 	for i in keys.size():
 		if absent[i] == 0:
 			numbers[filled[keys[i]]] = i
@@ -515,7 +515,7 @@ func _sort(lines: Lines, absent: PackedByteArray) -> void:
 	lines.numbers = numbers
 
 
-func _decide(group: Group, time: float) -> void:
+func _decide(group: _Group, time: float) -> void:
 	var past := time - group.time
 	var ahead := FRAMES * _tick
 	var wide := radius * 3.0
@@ -555,7 +555,7 @@ func _decide(group: Group, time: float) -> void:
 			var aside := Vector2.ZERO
 			for y in range(cell_y - 1, cell_y + 2):
 				for x in range(cell_x - 1, cell_x + 2):
-					var key := (x * 73 + y * 9157) & (Lines.PLACES - 1)
+					var key := (x * 73 + y * 9157) & (_Lines.PLACES - 1)
 					for k in range(lines.starts[key], mini(lines.starts[key + 1], lines.starts[key] + 4)):
 						var other := lines.numbers[k]
 						var apart := place - lines.places[other]
@@ -584,7 +584,7 @@ func _decide(group: Group, time: float) -> void:
 
 
 ## Writes a group the way the graphics card wants it: the near figures in one list and the far ones in another.
-func _write(group: Group) -> void:
+func _write(group: _Group) -> void:
 	var ahead := FRAMES * _tick
 	var near_buffer := group.buffer
 	var far_buffer := group.far_buffer

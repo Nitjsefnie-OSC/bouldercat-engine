@@ -38,13 +38,13 @@ var only := Callable()
 ## What was taken away, by cell. Put it in a saved game, and set it again before the first frame.
 var gone: Dictionary[Vector2i, PackedInt32Array] = {}
 
-var _made: Dictionary[Vector2i, Cell] = {}
+var _made: Dictionary[Vector2i, _Cell] = {}
 var _bodies: Dictionary[Vector2i, StaticBody3D] = {}
 var _clumps: FastNoiseLite
 
 
 ## The things in one cell, found on another thread.
-class Cell:
+class _Cell:
 	extends RefCounted
 	var task := -1
 	var numbers := PackedInt32Array()
@@ -61,7 +61,7 @@ func _init() -> void:
 func things_in(cell: Vector2i) -> Array[Transform3D]:
 	if _made.has(cell) and not _started.has(cell):
 		return _made[cell].things.duplicate()
-	var found := Cell.new()
+	var found := _Cell.new()
 	_find(found, cell, _taken_from(cell))
 	return found.things
 
@@ -75,7 +75,7 @@ func nearest(place: Vector3, within: float) -> Dictionary:
 	for z in range(first.y, last.y + 1):
 		for x in range(first.x, last.x + 1):
 			var cell := Vector2i(x, z)
-			var found: Cell = _made[cell] if _made.has(cell) and not _started.has(cell) else Cell.new()
+			var found: _Cell = _made[cell] if _made.has(cell) and not _started.has(cell) else _Cell.new()
 			if found.task < 0:
 				_find(found, cell, _taken_from(cell))
 			for i in found.things.size():
@@ -165,7 +165,7 @@ func _make_solid() -> void:
 
 
 func _start_cell(cell: Vector2i) -> bool:
-	var made := Cell.new()
+	var made := _Cell.new()
 	_made[cell] = made
 	made.task = WorkerThreadPool.add_task(_find.bind(made, cell, _taken_from(cell)), false, "BcScatter")
 	return true
@@ -217,7 +217,7 @@ func _draw(shape: Mesh, things: Array[Transform3D], from: float, to: float) -> M
 
 
 ## On another thread. Every place takes the same random numbers whether it is used or not, so one rule doesn't move the rest.
-func _find(into: Cell, cell: Vector2i, taken: PackedInt32Array) -> void:
+func _find(into: _Cell, cell: Vector2i, taken: PackedInt32Array) -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = hash([scatter_seed, cell.x, cell.y])
 	var row := maxi(1, roundi(cell_size / spacing))
@@ -236,11 +236,14 @@ func _find(into: Cell, cell: Vector2i, taken: PackedInt32Array) -> void:
 		var up := Vector3.UP
 		if terrain:
 			place.y = terrain.height_at(place.x, place.z)
+		if place.y < lowest or place.y > highest: # The cheapest question first.
+			continue
+		if terrain:
+			if not terrain.is_ground(place.x, place.z): # A road, or the mouth of a cave.
+				continue
 			up = terrain.normal_at(place.x, place.z)
-		if place.y < lowest or place.y > highest or up.y < cos(deg_to_rad(steepest)):
-			continue
-		if terrain and not terrain.is_ground(place.x, place.z): # The mouth of a cave.
-			continue
+			if up.y < cos(deg_to_rad(steepest)):
+				continue
 		if only.is_valid() and not only.call(place, up):
 			continue
 		var stand := Basis(Vector3.UP, turn)

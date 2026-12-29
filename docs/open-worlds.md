@@ -8,6 +8,7 @@ game with ground, trees, water, weather and lights in cells.
 |---|---|
 | `BcTerrain` | ground with hills: fine near by, coarse far away, solid near the player |
 | `BcCaves` | a part with caves and overhangs, in which can be dug |
+| `BcRoad` | a road or a river bed along a line, over the hills |
 | `BcScatter` | strews trees, stones or grass by rules |
 | `BcWorld` | cuts everything else into cells, and has only the near ones in the game |
 | `BcWater` | a sea or a lake with waves, on which things float |
@@ -39,7 +40,7 @@ func _ready() -> void:
 
 Without more it makes hills from noise. There are three other ways to give it a form, and the first of these that is set wins:
 
-- `shape`: a function `func(x: float, z: float) -> float` that gives the height. Use it for roads, rivers and flat places to
+- `shape`: a function `func(x: float, z: float) -> float` that gives the height. Use it for islands and flat places to
   build on. It runs on several threads at once, so it may only read.
 - `height_map`: a picture, black is low and white is high, `map_size` meters wide around the origin. Use EXR or 16 bits; with
   8 bits the ground has steps.
@@ -83,6 +84,43 @@ func hollow(ground: BcTerrain, player: Node3D) -> BcCaves:
 - Measured on 4 cores of a 2.1 GHz server processor: 1.1 seconds to make an area of 96 x 50 x 96 m at the start. A hole with a
   radius of 2 m takes 0.5 ms at once, and about 6 ms on other threads before it is seen.
 
+## Roads
+
+`BcRoad` goes through a list of places. The ground becomes flat along it, trees of `BcScatter` stay away, and it has asphalt with lines.
+
+```gdscript
+extends Node3D
+
+
+func pave(ground: BcTerrain) -> BcRoad:
+	var road := BcRoad.new()
+	road.terrain = ground
+	road.width = 7.0
+	road.through([Vector2(-200, 40), Vector2(-60, -30), Vector2(50, 60), Vector2(180, 0)]) # x and z
+	add_child(road)
+	return road
+```
+
+`through(places, true)` closes it, as for a race track. You can also draw its curve in the editor.
+
+- It cuts through hills and stands on banks, so that it never goes up more than `steepest` degrees. `smoothing` takes the bumps
+  out, `banking` lets it lean in bends, and `lowest` keeps it above the sea.
+- Where roads cross, the one that was added first stays as it is, and the other comes to its height. Hairpins on a hill work too. A
+  road can't cross itself: make it two.
+- With `depth` it is the bed of a river, that many meters deep. Put water in it with `BcWater` or `BcFlow`.
+- `lines` and `color` change its look, `material` replaces it.
+
+What a game needs to know of it, in meters:
+
+- `at(along, side)` is a place on the road, looking along it. `find(place)` is the other way around: how far along and how far to
+  the right a place is. `length()` is the whole.
+- `bend_at(along)` is how sharp a bend is: 1 / radius, above 0 to the right. `covers(x, z)` says whether a place is on the road.
+- `strip(from, to, left, right)` makes a mesh along it, for a kerb, a rail or a start line.
+
+The [racing template](racing-games.md) uses all of it.
+
+![A red and a blue car slide through a hairpin on an island with a mountain](../site/img/racing-still.webp)
+
 ## Trees and stones
 
 ```gdscript
@@ -98,7 +136,7 @@ func plant(ground: BcTerrain, tree: Mesh, player: Node3D) -> BcScatter:
 	forest.cover = 0.5 # Half of the places, in groups of about 40 m.
 	forest.clump_size = 40.0
 	forest.steepest = 28.0
-	forest.only = func(place: Vector3, _up: Vector3) -> bool: return absf(place.x) > 4.0 # A road along x = 0.
+	forest.only = func(place: Vector3, _up: Vector3) -> bool: return place.length() > 20.0 # An open spot around the origin.
 	add_child(forest)
 	return forest
 ```
@@ -125,6 +163,9 @@ node that is away isn't found by `get_node()` or a group.
 To save a game with all of this in it, use `BcSave`: `docs/gameplay.md`.
 
 After a jump to the other side of the world, call `load_now()` of each to have everything there at once.
+
+A race that always stays on one road can have everything along it from the start, so nothing has to come while driving: put a
+`Marker3D` every 60 m along the road in `follow` instead of the car, as `track.gd` in the racing template does.
 
 ## Water
 

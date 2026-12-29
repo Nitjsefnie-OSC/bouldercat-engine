@@ -83,11 +83,11 @@ func test_formulas(t) -> void:
 	talk.values = {"a": 7, "b": 2.5, "c": "x", "yes": true}
 	for pair: Array in [["a + b * 2", 12.0], ["(a + 1) * 2", 16], ["a - 1 - 1", 5], ["-a + 1", -6], ["a / 2", 3.5], ["a % 4", 3], ["c + \"y\"", "xy"], ["c == \"x\" and a > 6", true],
 			["not yes or a <= 7", true], ["not a == 7", false], ["nothing", null], ["nothing == false", true], ["nothing + 1", 1], ["c == 1", false], ["yes && !nothing", true]]:
-		var formula := BcTalk.Formula.new()
+		var formula := BcTalk._Formula.new()
 		t.eq(formula.read(pair[0]), "", pair[0])
 		t.eq(talk._value(formula.made, 1), pair[1], pair[0])
 	for text: String in ["", "a +", "(a", "a b", "a = 1", "quit()", "OS.execute(1)", "[1]", "a.b", "\"x", "not", "visits()", "((((((((((((((((((((((((((((((((((((1"]:
-		t.ok(BcTalk.Formula.new().read(text) != "", text)
+		t.ok(BcTalk._Formula.new().read(text) != "", text)
 
 
 func test_values_are_not_properties_of_the_engine(t) -> void:

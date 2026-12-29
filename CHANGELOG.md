@@ -38,6 +38,8 @@ Added for every agent:
 
 - `connect` makes a game known to Claude Code, Codex, Cursor, VS Code, Copilot CLI, Gemini CLI, Antigravity, opencode, Kilo Code,
   Qwen Code, Crush, Kiro and Zed: `docs/mcp.md`.
+- A `Dockerfile` with everything in it, for games and agents you don't trust: no network, no root, only your folder:
+  `docs/container.md`.
 - A game made with `new` has an `AGENTS.md` that says in a few lines how to work on it.
 
 Added for writing:

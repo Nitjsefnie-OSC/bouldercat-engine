@@ -62,6 +62,7 @@ For people there is `--text`.
 | Measuring speed | `docs/measuring.md` |
 | MCP, and setting it up in your program | `docs/mcp.md` |
 | The npm package | `docs/npm.md` |
+| In a container, without a network | `docs/container.md` |
 | What the engine adds to Godot | `docs/engine/overview.md` |
 | Changing the engine | `docs/engine/changing.md` |
 

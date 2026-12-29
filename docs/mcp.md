@@ -50,7 +50,8 @@ should be. The list of tools takes about 13,200 characters of context.
   `docs/export.md`.
 - Paths outside `--root` are refused, also through `..` and symbolic links.
 - There is no tool that runs a shell command or a piece of code. But a game is code: `check`, `run`, `test`, `shot`, `bench`
-  and `play` run the scripts of the project with your rights. Only point it at projects you trust, or use a container.
+  and `play` run the scripts of the project with your rights. Only point it at projects you trust, or use
+  `docs/container.md`.
 
 ## Versions
 

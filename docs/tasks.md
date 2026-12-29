@@ -67,7 +67,7 @@ with other settings, and `result_not_found` or `result_unreadable` for `task res
 - Every try happens in a new temporary folder with its own copy of the engine and the tools, and goes to `--output` afterwards.
   So an agent doesn't come across an earlier try. Choose an `--output` outside this repository all the same.
 - Your own settings of an agent, such as a general `AGENTS.md`, count too. Switch them off if you can, and say so if not.
-- The agent runs with your rights, not in a sandbox. Use a container for one you don't trust.
+- The agent runs with your rights, not in a sandbox. For one you don't trust: `docs/container.md`.
 - It gets a copy of the tools without the tests and solutions. But they are public in this repository, so an agent that goes
   looking can find them, and a later model may have learned from them. Read the logs before you publish a score.
 - One try says little. Do five with `--tries 5`, and give the model, its version, the date and the limit with the result.

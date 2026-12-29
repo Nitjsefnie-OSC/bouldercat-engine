@@ -44,7 +44,7 @@ npx bouldercat connect my_game              # lists the programs it knows
 npx bouldercat connect my_game claude codex # writes the file that each of them reads
 ```
 
-[About MCP](docs/mcp.md) · [About the npm package](docs/npm.md)
+[About MCP](docs/mcp.md) · [About the npm package](docs/npm.md) · [In a container](docs/container.md)
 
 > **Experimental.** There are no ready-made downloads of the engine itself yet, and speed hasn't been measured on ordinary
 > computers. What was tested, and how, is [below](#what-was-tested).
@@ -185,8 +185,8 @@ Everything here is open source, and work done with any model, or by hand, is wel
 
 ## Safety
 
-The tools open no port, send nothing, and use no shell. They do run the games you point them at, so use a container for
-projects you don't trust. [SECURITY.md](SECURITY.md) has the details.
+The tools open no port, send nothing, and use no shell. They do run the games you point them at, so use
+[the container](docs/container.md) for projects you don't trust. [SECURITY.md](SECURITY.md) has the details.
 
 ## License
 

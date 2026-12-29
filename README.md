@@ -86,7 +86,7 @@ npx bouldercat connect my_game claude codex # writes the file that each of them 
 |---|---|
 | `doctor` | what is there and what is missing |
 | `setup` | download the official Godot 4.8 |
-| `new` | make a project: `2d`, `3d`, `world` with endless ground and forests, or `balance` to learn in |
+| `new` | make a project: `2d`, `platformer`, `racing`, `3d`, `world` with endless ground and forests, or `balance` to learn in |
 | `check` | load every script, scene, shader and resource, and find what Godot leaves out of a scene in silence |
 | `tree` | show the nodes of a scene in a few lines, or everything of one node |
 | `scene` | add, change, move, remove and connect nodes: all changes happen or none |
@@ -109,6 +109,13 @@ npx bouldercat connect my_game claude codex # writes the file that each of them 
 | `mcp` | start the MCP server |
 | `build` | build Bouldercat Engine from source |
 | `engine-save` | keep changes made to the engine |
+
+## A look of its own
+
+<img src="site/img/looks-film.webp" alt="The same race goes on while it changes from a comic into pixels, ink, a cartoon, a painting, a black and white film, an old television and a color film" width="560">
+
+One node, `BcLook`, draws a whole game in one style, in 2D and 3D: film, black and white, cartoon, comic, ink, paint, pixels or an old
+television. With a palette of your own even parts from different places fit together. [More](docs/looks.md)
 
 ## The engine
 

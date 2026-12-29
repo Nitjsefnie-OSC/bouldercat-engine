@@ -1,6 +1,6 @@
 """Runs the tests side by side, each in a process of its own: python3 tests
 
-With a word after it, only the tests that have this in their name: python3 tests export
+With words after it, only the tests that have one of them in their name: python3 tests export
 """
 
 import os
@@ -35,7 +35,11 @@ def run(name: str) -> tuple[str, float, int, str]:
 
 def main() -> int:
     began, failed = time.monotonic(), []
-    names = [name for name in jobs(unittest.defaultTestLoader.discover(str(HERE))) if all(word in name for word in sys.argv[1:])]
+    loader, wanted = unittest.TestLoader(), sys.argv[1:] or [""]
+    names = [name for name in jobs(loader.discover(str(HERE))) if any(word in name for word in wanted)]
+    if loader.errors:
+        print("\n".join(loader.errors))
+        return 1
     with ThreadPoolExecutor(max(1, (os.cpu_count() or 1) - 1)) as workers:
         for done in as_completed([workers.submit(run, name) for name in names]):
             name, seconds, code, said = done.result()

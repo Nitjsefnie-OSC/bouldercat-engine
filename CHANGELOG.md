@@ -22,6 +22,8 @@ Added for finding mistakes:
 
 - An error in a script tells what the variables held at that moment and who called the function, and a failed check in a
   test does too: `docs/problems.md`.
+- `check` passes on what the compiler doubts in a script, such as a line that does nothing or a variable that is never used:
+  `docs/writing-games.md`.
 - `bench --profile` finds the functions of scripts and the passes of the graphics card that take the most time:
   `docs/measuring.md`.
 - `agent_rules()`: what must hold in every frame of a game, checked by `run`, `test`, `shot`, `play` and `fuzz`: `docs/testing.md`.

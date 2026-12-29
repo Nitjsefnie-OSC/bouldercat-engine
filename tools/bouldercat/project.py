@@ -62,11 +62,11 @@ _PLACE = re.compile(r"\((?P<file>(?:res|user)://[^()]*?)?:(?P<line>\d+)\)")
 _PLACE_IN_TEXT = re.compile(r"^(?P<file>res://.+?):(?P<line>\d+) - (?P<message>.+)$")
 _CODE = {"SCRIPT ERROR": "script_error", "SHADER ERROR": "shader_error", "USER ERROR": "push_error", "USER WARNING": "push_warning"}
 # Remarks of the engine that say nothing about the project.
-_IGNORE = ("ObjectDB instances leaked at exit", "resources still in use at exit", "RID allocations of type", "Pages in use exist at exit", "were leaked at exit", "was leaked at exit", "Stack underflow! (Engine Bug)", "changing V-Sync mode is not supported", "Failed to read the root certificate store", "Plugin is not attached to debugger")
+_IGNORE = ("ObjectDB instances leaked at exit", "resources still in use at exit", "RID allocations of type", "Pages in use exist at exit", "were leaked at exit", "was leaked at exit", "Stack underflow! (Engine Bug)", "Index p_level = ", "changing V-Sync mode is not supported", "Failed to read the root certificate store", "Plugin is not attached to debugger")
 
 # Godot 4.8 sometimes crashes while quitting after an import, when all work is done: the thread that reads the class
 # reference still asks for the editor.
-_IGNORE_FROM = ("at: is_cmdline_mode (", "drivers/alsa/", "drivers/pulseaudio/", "drivers/wasapi/", "audio_driver.cpp")  # And a computer without sound.
+_IGNORE_FROM = ("at: is_cmdline_mode (", "at: _ScriptErrors._log_error (", "drivers/alsa/", "drivers/pulseaudio/", "drivers/wasapi/", "audio_driver.cpp")  # And a computer without sound.
 
 
 # Warnings of the compiler about taste: a parameter that every _process() has, and "as", which is there to give null.
@@ -278,14 +278,21 @@ class Game:
             if line is None:
                 self.log.close()
                 return
-            message = self.log.feed(line)
+            if "Debugger Break, Reason:" in line:
+                self._write(b"c")  # Go on. With --debug a stack overflow still waits for a person, whatever else was asked.
+                self.log.close()
+                continue
+            message = self.log.feed(line.replace("debug> ", "", 1) if line.startswith("debug> ") else line)
             if message is not None:
                 yield message
 
     def send(self, command: dict[str, Any]) -> None:
+        self._write(json.dumps(command).encode())
+
+    def _write(self, line: bytes) -> None:
         assert self.process.stdin
         try:
-            self.process.stdin.write(json.dumps(command).encode() + b"\n")
+            self.process.stdin.write(line + b"\n")
             self.process.stdin.flush()
         except (OSError, ValueError):
             pass  # It has stopped; messages() finds out.

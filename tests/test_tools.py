@@ -1151,6 +1151,7 @@ theme_override_colors/font_colour = Color(1, 0, 0, 1)
         wrong = {
             "speling": "print(speeed)", "no_class": "var a: Enemmy = null", "waits": "var a := later()", "old_call": "move_and_slide(velocity, Vector2.UP)",
             "anything": "for one: Variant in [1]: var a := one", "no_kind": "var a := null", "old_class": "var a := KinematicBody2D.new()", "old_function": "var a := OS.get_unix_time()",
+            "rounds": "print(7 / get_index())", "hides": "for rotation in 3: print(rotation)",
         }
         project = self.folder / "wrong"
         project.mkdir()
@@ -1165,6 +1166,30 @@ theme_override_colors/font_colour = Color(1, 0, 0, 1)
         said = {p["file"][6:-3]: [q["hint"] for q in checked if q["file"] == p["file"] and q["code"] == "script_error"] for p in checked}
         self.assertEqual(said["old_class"], ["KinematicBody2D is a name of Godot 3. Now it is CharacterBody2D."])  # And nothing about its type.
         self.assertEqual(said["old_function"], ["get_unix_time is a name of Godot 3. Now it is Time.get_unix_time_from_system."])
+
+    def test_doubts_of_the_compiler(self) -> None:
+        path = self.write({"main.gd": """extends Node2D
+
+
+func _process(delta: float) -> void:
+	var speed := 3
+	position == Vector2.ZERO
+	print(7 / 2)
+	@warning_ignore("integer_division")
+	print(9 / 2)
+	return
+	print("never")
+
+
+func _input(_event: InputEvent) -> void:
+	var body := get_child(0) as CharacterBody2D
+	if body:
+		body.velocity = Vector2.ZERO
+"""})
+        answer = run("check", path)
+        self.assertTrue(answer["ok"], answer)
+        self.assertEqual({(p["code"], p["file"], p["line"]) for p in answer["problems"]}, {("script_warning", "res://main.gd", line) for line in (5, 6, 7, 11)}, answer["problems"])
+        self.assertEqual(run("run", path, "--seconds", "0.2")["problems"], [])
 
     def test_names_in_scripts_that_lead_nowhere(self) -> None:
         path = self.write({

@@ -37,6 +37,8 @@ HINTS = [
     ("on read-only value", _READ_ONLY),
     ("Stack overflow", "A function calls itself without end, maybe through another one or through a setter. Give it a moment to stop."),
     ("in the same position, look_at() failed", "Leave look_at() out when the target is at the same place: is_equal_approx() tells."),
+    ("Integer division", "7 / 2 is 3 here. When the rest matters, write a decimal: 7 / 2.0. When it doesn't, floori(7 / 2.0) says so."),
+    ("is shadowing an already-declared", "Until the end of this block the name means the new one, and the other is out of reach. Give the new one another name."),
     ("Division by zero", "Look at the divisor first. With decimals (1.0) the answer is inf instead of an error."),
     ("Trying to assign an array of type", "An array with a type only takes an array of that same type. mine.assign(other) copies and converts."),
     ("Trying to assign value of type", "The value is something else than the variable says. Compare the type in the scene, or convert it: int(text), str(number)."),

@@ -92,7 +92,7 @@ codex mcp add bouldercat -- npx -y bouldercat mcp --root .
 | `move` | move or rename a file or folder, and repair every path that leads to it |
 | `run` | run the game and report every error |
 | `test` | run `test_*` functions and games that were kept as a test, with one seed or many, and with a report for CI |
-| `shot` | make pictures, tell in words what is in them, find what changed since an earlier one, and texts and buttons that are off screen, cut off or covered |
+| `shot` | make pictures, in one size of the window or several; tell in words what is in them, find what changed since an earlier one, and find texts and buttons that are off screen, cut off, covered or hard to read |
 | `play` | control the game step by step |
 | `fuzz` | play at random to find mistakes, and keep the shortest way to each one as a test |
 | `export` | make a finished game for Windows, Linux or a web page |

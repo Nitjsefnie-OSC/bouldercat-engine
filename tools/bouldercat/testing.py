@@ -11,7 +11,7 @@ from xml.etree import ElementTree
 
 from . import recording
 from .project import Game, ensure_imported
-from .result import Result, Stop, usable_cores
+from .result import Result, Stop, together, usable_cores
 
 _NOT_IN_XML = re.compile("[^\t\n\r\u0020-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
 
@@ -57,23 +57,15 @@ def _with_seeds(result: Result, engine: str, project: Path, job: dict[str, Any],
                 game.stop()
             raise
     tests: dict[tuple[str, str], dict[str, Any]] = {}
-    problems: dict[tuple[Any, ...], tuple[dict[str, Any], list[int]]] = {}
     for seed, answer in answers.items():
         for t in answer.data.get("tests", []):
             known = tests.setdefault((t["file"], t["name"]), {**t, "failed_with": []})
             if not t["ok"]:
                 known.update(ok=False)
                 known["failed_with"].append(seed)
-        for p in answer.problems:
-            # The numbers in a message can be different for each seed.
-            key = (p["severity"], p["code"], p.get("test"), p.get("file"), p.get("line") or p["message"])
-            problems.setdefault(key, (p, []))[1].append(seed)
         if "log_tail" in answer.data:
             result.data.setdefault("log_tail", answer.data["log_tail"])
-    for p, found in problems.values():
-        if len(found) < len(seeds):
-            p = {**p, "message": f"{p['message']} (with seed {_listed(found)}, not with the others)"}
-        result.problems.append(p)
+    result.problems += together([(seed, answer.problems) for seed, answer in answers.items()], "seed")
     for t in tests.values():
         if t["ok"]:
             del t["failed_with"]
@@ -81,10 +73,6 @@ def _with_seeds(result: Result, engine: str, project: Path, job: dict[str, Any],
     result.data.update({"seeds": [seeds[0], seeds[-1]], "tests": list(tests.values()), "passed": good, "failed": len(tests) - good})
     for t in [t for t in tests.values() if not t["ok"]][:3]:
         result.next.append(f'./bouldercat test "{project}" --seed {t["failed_with"][0]} --filter {shlex.quote(Path(t["file"]).name + ":" + t["name"])}')
-
-
-def _listed(seeds: list[int]) -> str:
-    return ", ".join(map(str, seeds[:8])) + (f" and {len(seeds) - 8} more" if len(seeds) > 8 else "")
 
 
 def _as_junit(result: Result, name: str) -> ElementTree.Element:

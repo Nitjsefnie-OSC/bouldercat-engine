@@ -115,3 +115,19 @@ class Result:
             lines.append(f"  {key}: {value if isinstance(value, (str, int, float)) else json.dumps(value, ensure_ascii=False)}")
         lines += [f"  next: {as_called(n)}" for n in self.next]
         return "\n".join(lines)
+
+
+def together(answers: list[tuple[Any, list[dict[str, Any]]]], what: str) -> list[dict[str, Any]]:
+    """The problems of several runs, such as one for each seed. What went wrong in more than one is told once, and tells where."""
+    found: dict[tuple[Any, ...], tuple[dict[str, Any], list[str]]] = {}
+    for name, problems in answers:
+        for p in problems:
+            # With a line, the rest of the message may differ: often there are numbers in it.
+            found.setdefault((p["severity"], p["code"], p.get("test"), p.get("file"), p.get("line") or p["message"]), (p, []))[1].append(str(name))
+    result = []
+    for p, names in found.values():
+        if len(names) < len(answers):
+            listed = ", ".join(names[:8]) + (f" and {len(names) - 8} more" if len(names) > 8 else "")
+            p = {**p, "message": f"{p['message']} (with {what} {listed}, not with the {'other' if len(answers) - len(names) == 1 else 'others'})"}
+        result.append(p)
+    return result

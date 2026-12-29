@@ -1387,6 +1387,103 @@ func _ready() -> void:
         self.assertFalse(answer["ok"], answer)
         self.assertEqual(len(answer["problems"]), 5, answer)
 
+    @unittest.skipUnless(has_screen() or shutil.which("xvfb-run"), "no screen")
+    def test_texts_that_are_hard_to_read(self) -> None:
+        path = str(self.folder / "reading")
+        shutil.copytree(REPO / "tests" / "projects" / "reading", path)
+        answer = run("shot", path, "--size", "1152x648")
+        found = {re.search(r'"(.+?)"', p["message"])[1]: float(re.search(r"behind it is ([\d.]+)", p["message"])[1]) for p in answer["problems"] if p["code"] == "layout_contrast"}
+        expected = {"grey on white": 1.6, "white on white": 1.0, "nearly white": 1.0, "half there": 2.1, "grey on a picture": 1.7, "Bad button": 1.8, "rich text": 1.0}
+        self.assertEqual(set(found), set(expected), answer)
+        for name, contrast in expected.items():
+            self.assertAlmostEqual(found[name], contrast, delta=0.3, msg=name)
+        small = [p["message"] for p in answer["problems"] if p["code"] == "layout_small_text"]
+        self.assertEqual(len(small), 1, answer)
+        self.assertIn('Main/small letters "small letters", Main/small too "small too" are small: 1', small[0])
+
+    @unittest.skipUnless(has_screen() or shutil.which("xvfb-run"), "no screen")
+    def test_several_sizes_and_shapes(self) -> None:
+        body = 'var {0} := {1}.new()\n\t{0}.position = Vector2({2}, 100)\n\tvar {0}_shape := CollisionShape2D.new()\n\t{0}_shape.shape = RectangleShape2D.new()\n\t{0}_shape.shape.size = Vector2(60, 60)\n\t{0}.add_child({0}_shape)\n\tadd_child({0})\n'
+        script = "extends Node2D\n\n\nfunc _ready() -> void:\n\t" + "\t".join(body.format(*b) for b in (("area", "Area2D", 100), ("wall", "StaticBody2D", 200), ("cat", "CharacterBody2D", 300))) + "\tvar label := Label.new()\n\tlabel.name = \"Wide\"\n\tlabel.text = \"wide\"\n\tlabel.position.x = 500\n\tvar layer := CanvasLayer.new()\n\tadd_child(layer)\n\tlayer.add_child(label)\n\tpush_warning(\"the same\")\n"
+        settings = 'config_version=5\n\n[application]\n\nrun/main_scene="res://main.tscn"\n\n[rendering]\n\nrenderer/rendering_method="gl_compatibility"\nenvironment/defaults/default_clear_color=Color(0, 0, 0, 1)\n'
+        path = self.write({"main.gd": script, "project.godot": settings})
+        answer = run("shot", path, "--size", "640x360,300x400", "--at", "0.1,0.2", "--shapes")
+        pictures = answer["data"]["pictures"]
+        self.assertEqual([(p["size"], p["width"], Path(p["path"]).name) for p in pictures], [(s, int(s[:3]), f"shot_{n}_{s}.png") for s in ("640x360", "300x400") for n in (0, 1)])
+        self.assertEqual([p["message"] for p in answer["problems"] if "same" in p["message"]], ["the same"], answer)
+        outside = [p["message"] for p in answer["problems"] if p["code"] == "layout_outside"]
+        self.assertEqual(len(outside), 1, answer)
+        self.assertIn("(with size 300x400, not with the other)", outside[0])
+        seen = {n["color"] for n in run("shot", path, "--size", "640x360", "--at", "0.1", "--describe", "--shapes")["data"]["pictures"][0].get("seen", [])}
+        self.assertTrue(seen, seen)
+        self.assertLess(run("shot", path, "--size", "640x360", "--at", "0.1")["data"]["pictures"][0]["lightest"], pictures[0]["lightest"])
+        self.assertEqual(codes(run("shot", path, "--size", "640x360,300x400", "--baseline", "a.png")), ["usage"])
+        self.assertEqual(codes(run("shot", path, "--size", "640x360,big")), ["usage"])
+
+    def test_animations_in_an_observation(self) -> None:
+        path = self.write({"main.tscn": '[gd_scene format=3]\n\n[ext_resource type="Script" path="res://main.gd" id="1"]\n\n[node name="Main" type="Node2D"]\nscript = ExtResource("1")\n\n[node name="Player" type="AnimationPlayer" parent="."]\n\n[node name="Tree" type="AnimationTree" parent="."]\n\n[node name="Sprite" type="AnimatedSprite2D" parent="."]\n', "main.gd": """extends Node2D
+
+
+func _ready() -> void:
+	var library := AnimationLibrary.new()
+	for given: String in ["walk", "jump"]:
+		var animation := Animation.new()
+		animation.length = 1.0 if given == "walk" else 0.5
+		animation.loop_mode = Animation.LOOP_LINEAR if given == "walk" else Animation.LOOP_NONE
+		library.add_animation(given, animation)
+	$Player.add_animation_library("", library)
+	$Player.play("walk")
+	var frames := SpriteFrames.new()
+	frames.add_animation("spin")
+	for i in 5:
+		frames.add_frame("spin", PlaceholderTexture2D.new())
+	$Sprite.sprite_frames = frames
+	$Sprite.play("spin")
+	$Tree.active = false
+
+
+func _physics_process(_delta: float) -> void:
+	if Input.is_action_just_pressed("ui_accept"):
+		$Player.play("jump")
+		$Sprite.stop()
+	if Input.is_action_just_pressed("ui_cancel"):
+		var machine := AnimationNodeStateMachine.new()
+		for given: String in ["walk", "jump"]:
+			var node := AnimationNodeAnimation.new()
+			node.animation = given
+			machine.add_node(given, node)
+		$Tree.tree_root = machine
+		$Tree.anim_player = NodePath("../Player")
+		$Tree.active = true
+		$Tree.get("parameters/playback").start("walk")
+"""})
+        answer = run("play", path, "--steps", '[{"frames": 30}, {"frames": 6, "actions": ["ui_accept"]}, {"frames": 60}, {"frames": 16, "actions": ["ui_cancel"]}, {"limit": 0}]')
+        self.assertTrue(answer["ok"], answer)
+        nodes = [{n["path"]: (n["type"], n["animation"], n["progress"]) for n in o["nodes"]} for o in answer["data"]["observations"]]
+        for number, expected in ((1, {"Main/Player": ("AnimationPlayer", "walk", 0.5), "Main/Sprite": ("AnimatedSprite2D", "spin", 0.5)}), (2, {"Main/Player": ("AnimationPlayer", "jump", 0.15)}), (3, {}), (4, {"Main/Tree": ("AnimationTree", "walk", 0.25)}), (5, {})):
+            self.assertEqual({k: v[:2] for k, v in nodes[number].items()}, {k: v[:2] for k, v in expected.items()}, nodes)
+            for name, value in expected.items():
+                self.assertAlmostEqual(nodes[number][name][2], value[2], delta=0.05, msg=str(nodes[number]))
+
+    @unittest.skipUnless(has_screen() or shutil.which("xvfb-run"), "no screen")
+    def test_mcp_with_small_pictures(self) -> None:
+        path = Path(self.new("2d"))
+        server = Server(path, None)
+
+        def ask(tool: str, **arguments: object) -> dict:
+            return server.answer({"id": 1, "method": "tools/call", "params": {"name": tool, "arguments": arguments}})["result"]["structuredContent"]
+
+        try:
+            session = ask("play_start", window=True, size="640x360", image_width=160, shapes=True, timeout=90)["data"]["session"]
+            image = ask("play_step", session=session, image=True)["data"]["image"]
+            self.assertEqual((image["width"], image["height"]), (160, 90))
+            pictures = ask("shot", size="320x180,180x320", at=[0.1], timeout=90)["data"]["pictures"]
+            self.assertEqual([p["size"] for p in pictures], ["320x180", "180x320"])
+            self.assertEqual([p["code"] for p in ask("test", timeout=0.01)["problems"]][:1], ["timeout"])
+            self.assertEqual([p["code"] for p in ask("check", timeout=0)["problems"]], ["usage"])
+        finally:
+            server.close()
+
     def test_bench(self) -> None:
         path = self.new("2d")
         answer = run("bench", path, "--headless", "--seconds", "1", "--warmup", "0.2")

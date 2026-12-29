@@ -7,6 +7,7 @@ import itertools
 import json
 import math
 import os
+import platform
 import queue
 import re
 import shutil
@@ -61,7 +62,7 @@ _PLACE = re.compile(r"\((?P<file>(?:res|user)://[^()]*?)?:(?P<line>\d+)\)")
 _PLACE_IN_TEXT = re.compile(r"^(?P<file>res://.+?):(?P<line>\d+) - (?P<message>.+)$")
 _CODE = {"SCRIPT ERROR": "script_error", "SHADER ERROR": "shader_error", "USER ERROR": "push_error", "USER WARNING": "push_warning"}
 # Remarks of the engine that say nothing about the project.
-_IGNORE = ("ObjectDB instances leaked at exit", "resources still in use at exit", "RID allocations of type", "Pages in use exist at exit", "were leaked at exit", "was leaked at exit", "Stack underflow! (Engine Bug)", "changing V-Sync mode is not supported", "Failed to read the root certificate store", "Plugin is not attached to debugger")
+_IGNORE = ("ObjectDB instances leaked at exit", "resources still in use at exit", "RID allocations of type", "Pages in use exist at exit", "were leaked at exit", "was leaked at exit", "Stack underflow! (Engine Bug)", "changing V-Sync mode is not supported", "Failed to read the root certificate store", "Plugin is not attached to debugger", "Couldn't get the CPU model.")
 
 # Godot 4.8 sometimes crashes while quitting after an import, when all work is done: the thread that reads the class
 # reference still asks for the editor.
@@ -117,7 +118,7 @@ class Log:
     def close(self) -> None:
         if self.open is not None:
             p, self.open = self.open, None
-            if "seem not to support" in p["message"] and "switching to" in p["message"]:
+            if re.search("seem not to support.*switching to|switching to ANGLE", p["message"]):  # The second also in a virtual Mac.
                 self._other_driver(p["message"])
             elif p["message"] == "Shader compilation failed." and any(key[0] == "shader_error" for key in self.seen):
                 pass  # The error itself has been reported.
@@ -130,7 +131,7 @@ class Log:
             self.result.problems.remove(self.seen.pop(key))
         if "switching to OpenGL 3" in message:
             self.add("warning", "no_graphics_card", message, "", 0, "It worked, but with a simpler renderer than the one of the project, so 3D can look different. See 'Without a graphics card' in docs/playing.md.")
-        elif "switching to ANGLE" not in message:  # That draws the same, through Direct3D.
+        elif "switching to ANGLE" not in message:  # That draws the same, through Direct3D or Metal.
             self.add("warning", "engine_warning", message, "", 0, "")
 
     def add(self, severity: str, code: str, message: str, file: str, line: int, hint: str) -> None:
@@ -591,10 +592,21 @@ def _find_stutters(result: Result, answer: dict[str, Any], times: list[float], c
         result.problem("shaders_in_game", f"{count} shader{' was' if count == 1 else 's were'} built while playing, after {moments}{' ...' if len(built) > 5 else ''} seconds. The first time, a player sees the game hang there.", severity="warning", hint="Have what appears later (effects, enemies, another weather) in the scene from the start, in view and very small, or show it once behind a loading screen. When it was only the game that starts, use a longer --warmup.")
 
 
+def _processor() -> str:
+    """Its name, on a computer where Godot doesn't find it: Linux with an ARM processor."""
+    try:
+        said = subprocess.run(["lscpu"], capture_output=True, text=True, timeout=10, env={**os.environ, "LC_ALL": "C"}).stdout
+    except (OSError, subprocess.SubprocessError):
+        said = ""
+    names = [name for name in re.findall(r"^Model name:[ \t]*(.+)$", said, re.MULTILINE) if name != "-"]
+    return names[0].strip() if names else platform.machine()
+
+
 def _find_limit(answer: dict[str, Any], window: bool) -> None:
     """Which of the two takes longest for a frame: the processor or the graphics card."""
     cpu, gpu = (sorted(answer.pop(name, [])) for name in ("cpu_ms", "gpu_ms"))
     kind = answer.pop("gpu_type", 0)
+    answer["processor"] = answer.get("processor") or _processor()
     if window:
         # 4 is a processor that imitates a graphics card. With OpenGL only its name tells.
         answer["graphics_card"] = kind != 4 and not re.search("llvmpipe|softpipe|swiftshader|basic render", answer["gpu"], re.IGNORECASE)

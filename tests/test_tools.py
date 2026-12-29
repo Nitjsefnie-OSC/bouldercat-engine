@@ -49,7 +49,7 @@ def codes(answer: dict) -> list[str]:
 
 class WithoutEngine(unittest.TestCase):
     def test_a_driver_that_draws_the_same_is_no_problem(self) -> None:
-        for message, expected in (("Your video card drivers seem not to support the required OpenGL 3.3 version, switching to ANGLE.", []), ("Your video card drivers seem not to support Vulkan, switching to OpenGL 3.", ["no_graphics_card"])):
+        for message, expected in (("Your video card drivers seem not to support the required OpenGL 3.3 version, switching to ANGLE.", []), ("Virtual Machine detected, switching to ANGLE.", []), ("Your video card drivers seem not to support Vulkan, switching to OpenGL 3.", ["no_graphics_card"])):
             result = Result("run")
             log = Log(result, REPO)
             for line in ("ERROR: Can't create an instance.", "   at: create (drivers/some/file.cpp:12)", f"WARNING: {message}", "   at: DisplayServer (platform/some/file.cpp:3)"):
@@ -109,6 +109,7 @@ class WithoutEngine(unittest.TestCase):
             "good": f"<script>{starts} flat.fillStyle = 'red'; flat.fillRect(0, 0, 9, 9); console.error('ERROR: It fell.'); console.error('   at: fall (res://cat.gd:3)');</script>",
             "empty": f"<script>{starts} nothing();</script><script src='gone.js'></script>",
             "stopped": "<script>document.getElementById('status-notice').textContent = 'No WebGL here'; document.getElementById('status-notice').style.display = 'block';</script>",
+            "blind": "<script>document.getElementById('status-notice').innerText = 'Error\\nThe following features required to run Godot projects on the Web are missing:\\nWebGL2 - Check web browser configuration and hardware support'; document.getElementById('status-notice').style.display = 'block';</script>",
         }
 
         def look(name: str) -> tuple[Result, bool]:
@@ -116,16 +117,17 @@ class WithoutEngine(unittest.TestCase):
             with tempfile.TemporaryDirectory() as folder:
                 (Path(folder) / "index.html").write_text("<!doctype html><html><head></head><body><canvas id=canvas></canvas><div id=status><div id=status-notice style='display: none'></div></div>" + pages[name], encoding="utf-8")
                 tried = browser.look(result, Path(folder), Path(folder) / "web.png", Log(result, Path(folder)))
-                self.assertEqual((Path(folder) / "web.png").is_file(), name != "stopped")
+                self.assertEqual((Path(folder) / "web.png").is_file(), name in ("good", "empty"))
             return result, tried
 
         with ThreadPoolExecutor(3) as together:
-            good, empty, stopped = together.map(look, pages)
+            good, empty, stopped, blind = together.map(look, pages)
         self.assertTrue(good[1] and empty[1] and stopped[1])
         self.assertEqual([(p["message"], p["file"], p["line"]) for p in good[0].problems], [("It fell.", "res://cat.gd", 3)])
         self.assertEqual([p["code"] for p in empty[0].problems], ["export_doesnt_run", "export_doesnt_run", "plain_picture"], empty[0].problems)
         self.assertIn("gone.js", empty[0].problems[1]["message"])
         self.assertIn("No WebGL here", stopped[0].problems[0]["message"])
+        self.assertEqual((blind[1], [(p["code"], p["severity"]) for p in blind[0].problems]), (False, [("browser_failed", "warning")]))  # The game can't help that.
         for given, found in (("", []), ("no-such-browser", [])):
             with unittest.mock.patch.dict(os.environ, {"BOULDERCAT_BROWSER": given}):
                 self.assertEqual(browser.find(), found)
@@ -726,7 +728,7 @@ func agent_reset(_seed: int) -> void:
         first, _, last = answer["data"]["observations"]
         self.assertEqual(first["size"], [640, 360])
         self.assertEqual(first["state"]["pressed"], 0)  # The start of the game, not of a reset.
-        self.assertEqual((last["state"]["pressed"], last["state"]["moved"]), (1, [place["x"], place["y"]]))
+        self.assertEqual((last["state"]["pressed"], [round(v, 2) for v in last["state"]["moved"]]), (1, [place["x"], place["y"]]))  # A Mac says 442.9999.
         if "--window" not in options or not has_screen():  # On a real screen the engine asks the real mouse, see docs/playing.md.
             self.assertEqual(last["state"]["mouse"], [place["x"], place["y"]])
         return answer
@@ -1758,8 +1760,8 @@ func _process(delta: float) -> void:
 """, encoding="utf-8")
         answer = run("bench", str(path), "--headless", "--seconds", "1", "--warmup", "0.2", "--most", "nodes=400,memory_mb=5000")
         self.assertEqual([p["message"].split(" is ")[0] for p in answer["problems"] if p["code"] == "over_limit"], ["nodes"])
-        worst = max(answer["data"]["stutters"], key=lambda s: s["ms"])
-        self.assertEqual((worst["new_nodes"], worst["ms"] >= 60), (500, True), answer["data"]["stutters"])
+        made = [s for s in answer["data"]["stutters"] if "new_nodes" in s]  # A busy computer adds others.
+        self.assertEqual([(s["new_nodes"], s["ms"] >= 60) for s in made], [(500, True)], answer["data"]["stutters"])
         for wrong in (["--most", "nodes"], ["--most", "nonsense=3", "--headless", "--seconds", "0.2"], ["--counts", "--headless"]):
             self.assertEqual(codes(run("bench", str(path), *wrong)), ["not_drawn", "usage"] if "0.2" in wrong else ["usage"], wrong)
 

@@ -77,7 +77,8 @@ For people there is `--text`.
 ## Working on this repository itself
 
 - `python3 -m unittest discover -s tests` tests the tools. `engine/` holds only our changes to Godot, not Godot itself.
-- After changing a command, a switch or a template: update its page in `docs/`, `README.md` and `site/index.html`.
+- After changing a command, a switch or a template: update its page in `docs/`, `README.md`, `site/index.html`, and
+  "Unreleased" in `CHANGELOG.md`. Releases go by themselves.
 - Plain English, short sentences. One way to do a thing, described in one place.
 - Agents of the maintainer commit as `laaielichter <laaielichter@users.noreply.github.com>`. Everyone else commits under
   their own name. No session links, `Co-Authored-By` or "Generated with" lines in commits and pull requests.

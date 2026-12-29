@@ -69,8 +69,10 @@ _IGNORE = ("ObjectDB instances leaked at exit", "resources still in use at exit"
 _IGNORE_FROM = ("at: is_cmdline_mode (", "at: _ScriptErrors._log_error (", "drivers/alsa/", "drivers/pulseaudio/", "drivers/wasapi/", "audio_driver.cpp")  # And a computer without sound.
 
 
-# Warnings of the compiler about taste: a parameter that every _process() has, and "as", which is there to give null.
-_NO_MISTAKE = re.compile(r'^The parameter ".*" is never used|^"as" will silently return')
+# Warnings of the compiler that are seldom a mistake: a parameter that every _process() has or with the name of a property,
+# "as", which is there to give null, a signal for others to emit, and a name that a function or a later line has as well.
+_NO_MISTAKE = re.compile(r'^The parameter ".*" is never used|^"as" will silently return|^The local function parameter ".*" is shadowing|^The signal ".*" is declared but never'
+                         r'|^The .* has the same name as a|^The .* is declared below in the parent block|^The identifier ".*" will be shadowed below')
 
 
 class Log:

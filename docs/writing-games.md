@@ -121,7 +121,7 @@ are warnings:
 | `script_node_missing` | `$Path`, `%Name` or `get_node("Path")` leads to no node in any scene that uses the script |
 | `script_action_missing` | `Input.is_action_pressed("jmp")` and the like, with an action that is neither in the project nor made by a script |
 | `script_file_missing` | `load()` or `change_scene_to_file()` with a file that isn't there |
-| `script_warning` | the compiler has a doubt: a variable that is never used, a line that does nothing or is never reached, a name that hides another, or a whole number that loses its rest |
+| `script_warning` | the compiler has a doubt: a variable that is never used, a line that does nothing or is never reached, a variable that hides one of the class, or a whole number that loses its rest |
 
 When a `script_warning` is meant that way, write `@warning_ignore("integer_division")` above the line: `./bouldercat api warnings`
 has all the names. Or turn that kind off in `project.godot`. Folders in `addons/` don't get them.

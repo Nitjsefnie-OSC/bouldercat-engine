@@ -1408,10 +1408,27 @@ func _input(_event: InputEvent) -> void:
 	var body := get_child(0) as CharacterBody2D
 	if body:
 		body.velocity = Vector2.ZERO
+
+
+signal hit(log: String)
+
+
+func move(name: String, position: Vector2) -> void:
+	var log := name + str(position)
+	for i in 2:
+		var twice := i * 2
+		log += str(twice)
+	var twice := 3
+	print(log, twice)
+
+
+func place() -> void:
+	var rotation := 3.0
+	print(rotation)
 """})
         answer = run("check", path)
         self.assertTrue(answer["ok"], answer)
-        self.assertEqual({(p["code"], p["file"], p["line"]) for p in answer["problems"]}, {("script_warning", "res://main.gd", line) for line in (5, 6, 7, 11)}, answer["problems"])
+        self.assertEqual({(p["code"], p["file"], p["line"]) for p in answer["problems"]}, {("script_warning", "res://main.gd", line) for line in (5, 6, 7, 11, 33)}, answer["problems"])
         self.assertEqual(run("run", path, "--seconds", "0.2")["problems"], [])
 
     def test_names_in_scripts_that_lead_nowhere(self) -> None:

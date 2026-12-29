@@ -94,7 +94,7 @@ codex mcp add bouldercat -- npx -y bouldercat mcp --root .
 | `sound` | make sounds and music, and tell in words how a sound sounds, for agents that can't hear |
 | `move` | move or rename a file or folder, and repair every path that leads to it |
 | `rename` | give a function, variable or signal another name, everywhere: in scripts, scenes and animations. The compiler says what belongs to it |
-| `run` | run the game and report every error |
+| `run` | run the game and report every error, and in a longer run what is never freed |
 | `test` | run `test_*` functions and games that were kept as a test, with one seed or many, and with a report for CI |
 | `shot` | make pictures, in one size of the window or several; tell in words what is in them, find what changed since an earlier one, and find texts and buttons that are off screen, cut off, covered or hard to read |
 | `play` | control the game step by step, with keys, mouse, gamepad or fingers |

@@ -21,6 +21,7 @@ during a collision or a name of Godot 3, the hint explains it in plain words.
 | `rule_broken` | something in `agent_rules()` didn't hold: `docs/testing.md` |
 | `not_loaded`, `scene_not_loaded` | a scene, script or resource can't be loaded. The real mistake is mostly another problem in the same answer |
 | `no_main_scene` | set `application/run/main_scene` in `project.godot`, or pass `--scene` |
+| `never_freed` | a warning of `run --seconds 10` or longer: of these nodes or objects there are more and more, so the game gets slower by the minute. The four numbers are the lowest in each part of the run. The hint says what to free. A level that is filled once and waves that come and go don't count |
 | `game_quit` | something calls `get_tree().quit()` |
 | `timeout` | it took longer than `--timeout`. Mostly a loop without an end; otherwise allow more time |
 | `engine_stopped` | the engine crashed or was stopped. The end of its output is in the message |

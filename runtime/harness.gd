@@ -28,6 +28,9 @@ var peaks := {}
 var counted := {} # Of what can make a frame slow, how much there was in the frame before.
 var came := {"shaders": [], "nodes": [], "resources": []} # And how much came in each frame.
 
+# run
+var growth: RefCounted # runtime/growth.gd
+
 # agent_rules()
 var rules_broken := {}
 
@@ -136,13 +139,23 @@ func _process(_delta: float) -> bool:
 	frame += 1
 	match mode:
 		"run":
-			if frame >= int(job.get("frames", 60)):
-				_finish({"frames": frame, "nodes": Performance.get_monitor(Performance.OBJECT_NODE_COUNT)})
+			_run_frame(int(job.get("frames", 60)))
 		"bench":
 			_bench_frame()
 		"play":
 			_play_frame()
 	return false
+
+
+func _run_frame(frames: int) -> void:
+	if growth == null:
+		growth = load((get_script() as Script).resource_path.get_base_dir() + "/growth.gd").new(frames)
+	if frames >= growth.SHORTEST:
+		growth.count(self, frame)
+	if frame >= frames:
+		for problem: Dictionary in growth.problems(frames):
+			_send(problem)
+		_finish({"frames": frame, "nodes": Performance.get_monitor(Performance.OBJECT_NODE_COUNT)})
 
 
 # What the game says must hold in every frame. Each rule is reported once, with what the game knew at that moment.

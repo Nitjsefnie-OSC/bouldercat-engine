@@ -29,6 +29,7 @@ First version, experimental.
   With `{"make": "person", ...}` a recipe adds a hat or a dance to one of them, and `--clip` shows a movement in one picture.
 - `shot --scene` shows a scene without a camera, such as one enemy or one model, from all sides.
 - `check` warns when an area, a body or a ray can never notice anything, because nothing is on a layer it looks at: `scene_never_touches`.
+- `run --seconds 10` and longer tells which nodes and objects a game keeps making and never frees: `never_freed`.
 - `rename` gives a function, variable, signal, constant or enum another name in every script, scene and animation, or nowhere:
   `docs/writing-games.md`.
 - `check --unused` lists the files that nothing in the game leads to: `docs/writing-games.md`.

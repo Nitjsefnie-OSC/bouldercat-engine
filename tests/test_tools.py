@@ -2009,6 +2009,24 @@ func agent_state() -> Dictionary:
         self.assertEqual((answer["problems"][0]["step"], answer["problems"][0]["file"]), (2, "res://tests/walks_right.play.json"))
         self.assertIn("player:x is", answer["problems"][0]["message"])
 
+    def test_what_is_never_freed(self) -> None:
+        path = self.folder / "growing"
+        shutil.copytree(REPO / "tests" / "projects" / "growing", path)
+
+        def found(what: str, seconds: int = 60) -> list[tuple[str, str]]:
+            with unittest.mock.patch.dict(os.environ, {"BC_WHAT": what}):
+                answer = run("run", str(path), "--seconds", str(seconds))
+            self.assertTrue(answer["ok"], answer)
+            return [(p["message"].partition(":")[0], p.get("file", "")) for p in answer["problems"] if p["code"] == "never_freed"]
+
+        self.assertEqual(found("bullets"), [("There are more and more of res", "res://bullet.tscn")])
+        self.assertEqual(found("lines"), [("There are more and more of Node2D", "res://main.gd")])
+        self.assertEqual(found("outside"), [("More and more nodes are kept outside the tree", "")])
+        self.assertEqual(found("pairs"), [("There are more and more objects that aren't nodes", "")])
+        for what in ("level", "waves"):
+            self.assertEqual(found(what), [])
+        self.assertEqual(found("bullets", 5), [])  # Too short to say anything.
+
     def test_renaming(self) -> None:
         path = self.folder / "renaming"
         shutil.copytree(REPO / "tests" / "projects" / "renaming", path)

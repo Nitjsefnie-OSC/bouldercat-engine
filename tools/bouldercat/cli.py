@@ -137,7 +137,7 @@ def parser() -> Parser:
     p.add_argument("new", help="the new name")
     p.add_argument("--dry-run", action="store_true", help="show what would change and write nothing")
     p = add("run", "Run the game without a window and report every error.", True)
-    p.add_argument("--seconds", type=above_zero, default=2.0, help="game time (default 2)")
+    p.add_argument("--seconds", type=above_zero, default=2.0, help="game time (default 2). From 10 on it also tells what is never freed")
     p.add_argument("--window", action="store_true", help="with drawing, so that shaders are checked too")
     p = add("test", "Run the test_* functions in test_*.gd.", True)
     p.add_argument("--filter", default="", help="only tests with this text in 'file:function'")

@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Any, Iterator
 
 from . import hints
 from .csharp import compile, inside, used
-from .engine import USER_FOLDER, work
+from .engine import BAD_START, USER_FOLDER, work
 from .members import unknown
 from .result import REPO, Result, Stop, TemporaryFolder, together
 from .scenes import Scenes
@@ -424,7 +424,7 @@ class Game:
         if answered and code not in (0, 1):  # The two that the harness gives.
             self.result.problem("crash_when_quitting", f"All work was done, but then the engine crashed while quitting (exit code {code}).", severity="warning", hint="Often a script that still runs on a thread. End it in _exit_tree(), with wait_to_finish().")
         if not answered and not any(p["code"] in ("timeout", "game_quit") for p in self.result.problems):
-            self.result.problem("engine_stopped", f"The engine stopped early (exit code {code}).", hint="The last lines of the log are in data.log_tail.")
+            self.result.problem("engine_stopped", f"The engine stopped early (exit code {code}).", hint="A fault of Godot on Windows, now and then while it starts. Try again." if code == BAD_START else "The last lines of the log are in data.log_tail.")
             self.result.data["log_tail"] = self.log.tail[-20:]
 
 

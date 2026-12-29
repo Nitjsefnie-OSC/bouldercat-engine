@@ -112,6 +112,7 @@ classes of the engine and the scripts of the project, and gives the line and oft
 | `scene_node_missing`, `scene_unknown_signal`, `scene_unknown_method` | a connection that leads nowhere |
 | `texture_flickers` | a warning: a picture in a 3D material has no smaller copies for far away. The hint says what to write in its `.import` file |
 | `scene_no_shape` | a warning: a `CollisionShape` without a shape, unless a script gives it one |
+| `scene_never_touches` | a warning: an area, a body or a ray looks only at layers that nothing in the game is on, or a `RigidBody` should say `body_entered` without `contact_monitor`. The hint names the layers that are in use. Layers that scripts set count too; when those can't be read as numbers, it says nothing |
 | `scene_empty_node` | a warning: a sprite without a texture, a mesh node without a mesh, particles without a material, or a sound that starts by itself without a stream. Not when a script, an animation or another scene gives that property to any node |
 
 In scripts it looks at names that are written as plain text. The engine would only find these when that line runs, so here they

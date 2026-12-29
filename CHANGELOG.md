@@ -28,6 +28,7 @@ First version, experimental.
   `spider` and `slime`. They walk, run, jump, attack and more. Below a `CharacterBody3D` the new `BcBody` plays the right clip by itself.
   With `{"make": "person", ...}` a recipe adds a hat or a dance to one of them, and `--clip` shows a movement in one picture.
 - `shot --scene` shows a scene without a camera, such as one enemy or one model, from all sides.
+- `check` warns when an area, a body or a ray can never notice anything, because nothing is on a layer it looks at: `scene_never_touches`.
 - `check --unused` lists the files that nothing in the game leads to: `docs/writing-games.md`.
 - `check` warns when a picture in 3D flickers far away, because nobody opened it in the editor: `texture_flickers`.
 - `sound` makes sounds and music for a game without the internet: 33 kinds from a jump to rain, and eight moods of music that go

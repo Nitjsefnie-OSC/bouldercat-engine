@@ -2009,6 +2009,66 @@ func agent_state() -> Dictionary:
         self.assertEqual((answer["problems"][0]["step"], answer["problems"][0]["file"]), (2, "res://tests/walks_right.play.json"))
         self.assertIn("player:x is", answer["problems"][0]["message"])
 
+    def test_what_can_never_touch(self) -> None:
+        body = 'extends CharacterBody2D\n\nfunc _ready() -> void:\n\t'
+        files = {
+            "listens.gd": "extends Area2D\n\nfunc _ready() -> void:\n\tbody_entered.connect(hit)\n\nfunc hit(_what: Node) -> void:\n\tpass\n",
+            "gate.tscn": '[gd_scene format=3]\n\n[ext_resource type="Script" path="res://listens.gd" id="1"]\n\n[node name="Gate" type="Area2D"]\ncollision_mask = 16\nscript = ExtResource("1")\n',
+            "main.tscn": """[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://gate.tscn" id="1"]
+[ext_resource type="Script" path="res://listens.gd" id="2"]
+
+[node name="Main" type="Node2D"]
+
+[node name="Player" type="CharacterBody2D" parent="."]
+collision_layer = 2
+collision_mask = 8
+
+[node name="Gate" parent="." instance=ExtResource("1")]
+collision_mask = 2
+
+[node name="Goal" type="Area2D" parent="."]
+script = ExtResource("2")
+
+[node name="Coin" type="Area2D" parent="."]
+collision_layer = 4
+collision_mask = 0
+
+[node name="Eye" type="RayCast2D" parent="."]
+collision_mask = 8
+
+[node name="Hand" type="RayCast2D" parent="."]
+collision_mask = 12
+
+[node name="Ball" type="RigidBody2D" parent="."]
+collision_layer = 2
+
+[connection signal="body_entered" from="Ball" to="Goal" method="hit"]
+[connection signal="body_exited" from="Gate" to="Goal" method="hit"]
+[connection signal="body_entered" from="Coin" to="Goal" method="hit"]
+""",
+        }
+        path = self.write(files)
+        with (Path(path) / "project.godot").open("a", encoding="utf-8") as settings:
+            settings.write('\n[layer_names]\n\n2d_physics/layer_2="Players"\n')
+
+        def found() -> list[tuple]:
+            answer = run("check", path)
+            self.assertEqual({*codes(answer)} - {"scene_never_touches"}, set(), answer["problems"])
+            return sorted((p["message"].split('"')[1], p["line"]) for p in answer["problems"])
+
+        # The Gate is given a mask that fits in main.tscn, and Hand can find the Coin.
+        self.assertEqual(found(), [("Ball", 31), ("Coin", 33), ("Eye", 23), ("Goal", 15), ("Player", 10)])
+        problems = {p["message"].split('"')[1]: p for p in run("check", path)["problems"]}
+        self.assertEqual(problems["Goal"]["message"], '"Goal" looks at layer 1, but no bodies are on that, so body_entered never comes.')
+        self.assertIn('on layer 2 ("Players") in main.tscn Player.', problems["Goal"]["hint"])
+        self.assertIn("contact_monitor = true", problems["Ball"]["hint"])
+        # A script that puts something on layer 1 and 4 counts, and after one that can't be read nothing is said, except about the Ball.
+        for script, left in (("set_collision_layer_value(4, true)\n\tcollision_layer |= 1 << 0", ["Ball", "Coin"]), ("$Wall.collision_layer = randi()", ["Ball"]), ("add_child(StaticBody2D.new())", ["Ball", "Coin", "Eye", "Player"])):
+            (Path(path) / "body.gd").write_text(body + script + "\n", encoding="utf-8")
+            self.assertEqual([name for name, _ in found()], left, script)
+
     def test_mistakes_are_found_by_playing_at_random(self) -> None:
         path = str(self.folder / "mistakes")
         shutil.copytree(REPO / "tests" / "projects" / "mistakes", path)

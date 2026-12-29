@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterator
 
-from . import api, scripts
+from . import api, scripts, touching
 
 SKIP_FOLDERS = {".godot", ".git", ".bouldercat"}  # The same as in runtime/harness.gd.
 
@@ -193,6 +193,7 @@ class Scenes:
         self.given = self._given()
         for file in self.files:
             self._file(file)
+        self.problems += touching.compare(self)
         self.problems += scripts.compare(self, self.texts, facts.get("actions", []), self.strict)
         return self.problems
 

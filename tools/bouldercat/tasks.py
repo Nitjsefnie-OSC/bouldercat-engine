@@ -76,7 +76,7 @@ def score(engine: str, name: str, folder: str | Path, timeout: float) -> dict[st
 def score_one(result: Result, engine: str, name: str, folder: str, timeout: float) -> None:
     found = score(engine, name, folder, timeout)
     for p in found.pop("problems"):
-        result.problem(**p)
+        result.problems.append(p)
     result.data.update(found)
 
 

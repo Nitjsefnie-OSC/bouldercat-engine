@@ -2888,7 +2888,7 @@ func test_a_level_that_was_too_heavy_waits(t) -> void:
         self.assertIn("no_adapt", codes(run("bench", self.new("2d"), *options, "--adapt")))
 
     def test_building_blocks_of_the_add_on(self) -> None:
-        for name, count in (("open_world", 48), ("gameplay", 34)):
+        for name, count in (("open_world", 48), ("gameplay", 38)):
             path = self.folder / name
             shutil.copytree(REPO / "tests" / "projects" / name, path)
             shutil.copytree(REPO / "addons", path / "addons")

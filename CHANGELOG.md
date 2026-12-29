@@ -131,7 +131,8 @@ Added for large games:
 - `BcWater` and `BcFloater`: a sea with waves on which things float. `BcCrowd`: thousands of figures that walk around walls and
   each other: `docs/open-worlds.md`.
 - `BcCaves`: caves and overhangs in a part of the ground, in which can be dug: `docs/open-worlds.md`.
-- `BcSpot` and `BcSearch`: places that characters can use, and finding the best place for something: `docs/gameplay.md`.
+- `BcSpot` and `BcSearch`: places that characters can use, and finding the best place for something, in 3D and in 2D:
+  `docs/gameplay.md`.
 - `BcCrowd.dress()`: a crowd of models with a skeleton, simpler far away. Its colors are now right in the Compatibility renderer.
 - `BcFlow`: water that runs down hills, fills hollows and breaks through dams: `docs/open-worlds.md`.
 - `BcMotion`: characters that move with recorded clips, without a state machine: `docs/gameplay.md`.

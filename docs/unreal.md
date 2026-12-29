@@ -74,7 +74,7 @@ Games. Nothing of theirs is in this repository; what is alike was written from w
 | StateTree, Behavior Tree | `BcStateTree`: `docs/gameplay.md` | There |
 | Navigation, crowd avoidance | `NavigationRegion3D`, `NavigationAgent3D` | There |
 | Navigation Invokers, dynamic navigation | `BcPaths`: ways around the player that follow what is built, broken and dug: `docs/open-worlds.md` | There |
-| EQS, Smart Objects | `BcSearch` and `BcSpot`: `docs/gameplay.md`. In 3D only; no editor to see a search in | Partly |
+| EQS, Smart Objects | `BcSearch` and `BcSpot`, and `BcSearch2D` and `BcSpot2D`: `docs/gameplay.md`. No editor to see a search in | Partly |
 | Mass, for tens of thousands of characters | `BcCrowd`: `docs/open-worlds.md`. Thousands, not tens of thousands. `dress()` gives them a model with a skeleton | Partly |
 | Learning Agents | `train` and `Env`: `docs/neural-networks.md` | There |
 | Enhanced Input | input actions in `project.godot`. No chords or combos | Partly |

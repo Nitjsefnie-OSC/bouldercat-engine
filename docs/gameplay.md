@@ -193,6 +193,31 @@ func cover_from(player: Node3D) -> Vector3:
 - Search when something changed or a few times each second, not in every frame. Measured on one core of a 2.1 GHz server
   processor: 4.6 ms for 441 places with `on_ground`, `near`, `room` and `unseen_from`.
 
+### The same in 2D
+
+`BcSpot2D` and `BcSearch2D` have the same functions, for games seen from above and from the side. This robot looks for cover in a game from
+above:
+
+```gdscript
+extends CharacterBody2D
+
+
+func cover_from(player: Node2D) -> Vector2:
+	var search := BcSearch2D.new(self).grid(global_position, 320.0).near(global_position)
+	var found := search.room(12.0).unseen_from(player.global_position).best()
+	return found.place if found else global_position
+```
+
+What differs:
+
+- Distances are in points: the steps of `grid` are 32 at first, and `reachable()` ends at most 16 from the place.
+- The way to look at a `BcSpot2D` is its x axis.
+- From above, leave out `on_ground()`. `room(12.0)` is a circle with the place in the middle, and `eye_height` is 0.
+- From the side, `on_ground()` only looks down, and drops places in a wall, so that each floor of a house can be found. Give
+  `room(12.0, 48.0)` a height, then the body stands on the place, and set `eye_height`.
+- For the ways of `reachable()` a `TileMapLayer` or `NavigationRegion2D` has to have navigation. They are for walking seen from above, not
+  for jumping.
+
 ## Characters that move naturally
 
 For most games clips named `idle`, `walk`, `run`, `jump` and `fall` are enough: `BcBody` plays the right one by itself, and

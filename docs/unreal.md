@@ -37,7 +37,7 @@ Games. Nothing of theirs is in this repository; what is alike was written from w
 | PCG, Foliage | `BcScatter`: rules in a script instead of a graph | Partly |
 | Large World Coordinates | only when Godot is built with `precision=double` | Partly |
 | Water | `BcWater` and `BcFloater`, and `BcFlow` for brooks and rivers with a current: `docs/open-worlds.md`. No view from below, and waves don't get lower near the shore | Partly |
-| Sky Atmosphere, volumetric clouds, weather | `BcSky`: time of day, seven kinds of weather, wet and white ground: `docs/open-worlds.md`. Clouds are a flat layer | Partly |
+| Sky Atmosphere, volumetric clouds, weather | `BcSky`, and `BcSky2D` for 2D: time of day, seven kinds of weather, wet and white ground: `docs/open-worlds.md`. Clouds are a flat layer | Partly |
 | Modeling tools | `model`: things from a list of parts; `CSGShape3D`, `GridMap`, `SurfaceTool`; models from Blender through glTF | Partly |
 | Fab, Megascans | `texture`, `model` and `sound` make them: 28 materials, 40 things, 11 people and animals, and 33 sounds, without a shop. No scans of real things | Partly |
 

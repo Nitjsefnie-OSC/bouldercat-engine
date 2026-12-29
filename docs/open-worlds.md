@@ -17,6 +17,7 @@ game with ground, trees, water, weather and lights in cells.
 | `BcFlow` | water that flows down hills, fills hollows and breaks through dams |
 | `BcCrowd` | thousands of figures that walk around walls and each other |
 | `BcSky` | sun, moon, clouds, fog, rain, snow and lightning, and the time of day |
+| `BcSky2D` | the same for a 2D game |
 
 They follow what is in `follow`, usually the player. When that is empty they follow the current camera. Work is done on
 other threads. What the player stands on is waited for, the rest arrives when it is ready.
@@ -392,6 +393,39 @@ func _ready() -> void:
 - It plays no sounds. For a saved game keep `save_state()`, and give it to `load_state()`.
 - To see a whole day in one picture: set `day_minutes = 0.1`, then `./bouldercat shot my_world --at 1,2,3,4,5,6 --strip`.
 - Clouds are a flat layer: a camera can't fly through them, and they throw no shadow on the ground.
+
+### Sky, light and weather in 2D
+
+`BcSky2D` takes the place of a background and a `CanvasModulate`. It has the kinds of weather, `hour`, `day_minutes`, `change_weather()`,
+`now()`, `wet`, `white` and `lightning` of `BcSky`.
+
+```gdscript
+extends Node2D
+
+
+func _ready() -> void:
+	var sky := BcSky2D.new()
+	sky.hour = 18.0
+	sky.day_minutes = 20.0
+	sky.point = 2.0 # The size of the points of the game.
+	add_child(sky)
+	sky.change_weather("storm", 30.0)
+	if not sky.is_dry(Vector2(200, 100)):
+		print("The fire goes out.")
+```
+
+![The same hill with a house at sunset, in a storm, in snow and at night with a lamp](../site/img/weather-2d.webp)
+
+- Rain and snow fall behind and in front of the game, stop at the ground and stay out from under roofs: everything solid in `mask`, but not
+  what moves by itself. The wind blows them in from the side. Snow stays on what lies flat.
+- Above the screen it looks for roofs up to `look_up` points away. For caves deep below a `BcWorld2D` give it the height of the ground:
+  `sky.surface = func(x: float) -> float: return top_of(x)`.
+- For a game seen from above set `from_above`. There is no sky then, drops make rings on the ground, and houses go in `dry`, as `Rect2`.
+- What is in the same canvas gets darker at night. Lamps are `PointLight2D`. Texts in a `CanvasLayer` stay as they are. `tint = false`
+  turns that off, and `draw_sky = false` leaves the background to you.
+- `wind_direction` is 0 to the right and 180 to the left.
+- Measured on a 2.1 GHz server processor with a camera that moves: 0.2 ms per frame in rain. In clear weather nothing falls and nothing is
+  drawn for it. What it costs a graphics card hasn't been measured. It was looked at in Chromium too.
 
 ## Thousands of figures
 

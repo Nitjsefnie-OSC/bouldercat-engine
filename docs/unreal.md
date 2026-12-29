@@ -39,7 +39,7 @@ Games. Nothing of theirs is in this repository; what is alike was written from w
 | Water | `BcWater` and `BcFloater`, and `BcFlow` for brooks and rivers with a current: `docs/open-worlds.md`. No view from below, and waves don't get lower near the shore | Partly |
 | Sky Atmosphere, volumetric clouds, weather | `BcSky`: time of day, seven kinds of weather, wet and white ground: `docs/open-worlds.md`. Clouds are a flat layer | Partly |
 | Modeling tools | `model`: things from a list of parts; `CSGShape3D`, `GridMap`, `SurfaceTool`; models from Blender through glTF | Partly |
-| Fab, Megascans | `texture`, `model` and `sound` make them: 28 materials, 40 things and 33 sounds, without a shop. No scans of real things | Partly |
+| Fab, Megascans | `texture`, `model` and `sound` make them: 28 materials, 40 things, 11 people and animals, and 33 sounds, without a shop. No scans of real things | Partly |
 
 ## Physics
 
@@ -59,7 +59,7 @@ Games. Nothing of theirs is in this repository; what is alike was written from w
 | Control Rig, IK | `TwoBoneIK3D`, `FABRIK3D`, `LookAtModifier3D`, in a game; no rig editor | Partly |
 | IK Retargeter | retargeting on import, `RetargetModifier3D` | There |
 | Motion Matching | `BcMotion`, and `BcBvh` for recorded clips: `docs/gameplay.md`. Tested with 11 minutes of recordings; no editor for its table | Partly |
-| MetaHuman | no; bring a character as glTF | Missing |
+| MetaHuman | `model --make person`: somebody else for every seed, with bones and clips, as in a cartoon. For real faces bring a glTF | Partly |
 | Sequencer | `AnimationPlayer` can move anything and call functions | Partly |
 
 ## Games

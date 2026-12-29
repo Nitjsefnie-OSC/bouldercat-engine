@@ -12,6 +12,9 @@ var _pieces: Array[_Piece] = []
 var _outs := PackedVector3Array() # Where each triangle faces, those of things first,
 var _firm_faces := 0 # and how many of those there are.
 var _solids := [] # For the physics: {"kind", "at", and what that kind needs}.
+var _face_bones := [] # Which bones each triangle follows, when there are bones,
+var _next_to := [] # and for each bone the bones that it touches: itself, the one above and those below it.
+var _bones := {} # {"at", "parent", "soles"} by name, for what moves by itself.
 
 
 ## One part, once. Points are shared by the triangles that touch, so that round things look round.
@@ -25,6 +28,8 @@ class _Piece:
 	var soft := 50.0 # An edge sharper than this many degrees is seen as an edge.
 	var levels: Array[_Piece] = [] # For leaves: what is drawn instead from further away.
 	var is_thing := true # And no leaves, which may hang in the air.
+	var bones: Array = [] # What it hangs on. With several, one after the other, it bends where the next one begins.
+	var blend := 0.05 # Over how many meters it bends.
 
 
 func _init() -> void:
@@ -42,7 +47,8 @@ func _make(job: Dictionary) -> Dictionary:
 	_moves = job.moves
 	_pieces.clear()
 	_solids = []
-	_add_all(job.recipe.parts, Transform3D.IDENTITY, "")
+	_bones = job.recipe.get("bones", {})
+	_add_all(job.recipe.parts, Transform3D.IDENTITY, "", [])
 	var all := AABB()
 	var is_first := true
 	for piece in _pieces:
@@ -63,12 +69,16 @@ func _make(job: Dictionary) -> Dictionary:
 	var error := ResourceSaver.save(mesh, job.file, ResourceSaver.FLAG_COMPRESS)
 	if error:
 		return {"wrong": "The mesh can't be saved: " + error_string(error)}
+	var clips := {}
+	if not _bones.is_empty():
+		mesh.take_over_path(job.mesh_path) # So that the scene names the file, and doesn't hold it.
+		clips = _living(job, mesh)
 	var names := []
 	triangles = 0
 	for surface in mesh.get_surface_count():
 		names.append(mesh.surface_get_name(surface))
 		triangles += mesh.surface_get_array_index_len(surface) / 3
-	return {"size": _list(all.size), "lowest": all.position.y, "middle": _list(all.get_center()), "triangles": triangles, "materials": names, "solids": _solids, "floats": _floating()}
+	return {"size": _list(all.size), "lowest": all.position.y, "middle": _list(all.get_center()), "triangles": triangles, "materials": names, "solids": _solids, "floats": _floating() if _bones.is_empty() else [], "clips": clips}
 
 
 static func _list(v: Vector3) -> Array:
@@ -92,12 +102,12 @@ static func _box_of(points: PackedVector3Array) -> AABB:
 # Parts
 
 
-func _add_all(parts: Array, where: Transform3D, above: String) -> void:
+func _add_all(parts: Array, where: Transform3D, above: String, bones: Array) -> void:
 	var number := 0
 	for part: Dictionary in parts:
 		number += 1
 		var turn := _vector(part.get("turn")) * PI / 180.0
-		var places: Array[Transform3D] = [Transform3D(Basis.from_euler(turn), _vector(part.get("at")))]
+		var places: Array[Transform3D] = [Transform3D(Basis.from_euler(turn) * Basis.from_scale(_vector(part.get("scale"), Vector3.ONE)), _vector(part.get("at")))]
 		var repeats: Variant = part.get("repeat", [])
 		for repeat: Dictionary in repeats if repeats is Array else [repeats]:
 			var more: Array[Transform3D] = []
@@ -112,16 +122,19 @@ func _add_all(parts: Array, where: Transform3D, above: String) -> void:
 			var flip := Transform3D(Basis.from_scale(Vector3(-1, 1, 1) if axis == "x" else Vector3(1, 1, -1)), Vector3.ZERO)
 			for place: Transform3D in places.duplicate():
 				places.append(flip * place)
+		var own: Array = bones if "bone" not in part else part.bone if part.bone is Array else [part.bone]
 		for place in places:
 			if "parts" in part:
-				_add_all(part.parts, where * place, above + "%d." % number)
+				_add_all(part.parts, where * place, above + "%d." % number, own)
 			else:
-				_add(part, where * place, above + str(number))
+				_add(part, where * place, above + str(number), own)
 
 
-func _add(part: Dictionary, where: Transform3D, name: String) -> void:
+func _add(part: Dictionary, where: Transform3D, name: String, bones: Array) -> void:
 	var piece: _Piece = call("_" + part.shape, part)
-	if part.get("solid", piece.is_thing):
+	piece.bones = bones if not bones.is_empty() else [_bones.keys()[0]] if not _bones.is_empty() else []
+	piece.blend = float(part.get("blend", 0.05))
+	if _bones.is_empty() and part.get("solid", piece.is_thing):
 		_solid(part, piece, where)
 	if not part.get("shown", true):
 		return
@@ -284,6 +297,48 @@ func _turned(part: Dictionary) -> _Piece:
 				row.append(piece.points.size())
 				piece.points.append(Vector3(0, line[i][1], line[i][0]).rotated(Vector3.UP, TAU * k / sides))
 		rows.append(row)
+	_skin(piece, rows)
+	return piece
+
+
+## Something with a different size at every height: a body, a head, a shoe. A line of [height, width, depth, how far to the front].
+func _loft(part: Dictionary) -> _Piece:
+	var piece := _Piece.new()
+	var line: Array[Vector4] = []
+	for row: Array in part.line:
+		line.append(Vector4(row[0], row[1], row[2], row[3] if row.size() > 3 else 0.0))
+	var steps := int(part.get("steps", 1)) if line.size() > 2 else 1
+	var finer: Array[Vector4] = [line[0]]
+	for i in line.size() - 1:
+		for k in range(1, steps + 1):
+			if steps == 1:
+				finer.append(line[i + 1])
+			else:
+				var before := line[maxi(i - 1, 0)]
+				var after := line[mini(i + 2, line.size() - 1)]
+				var row := Vector4.ZERO
+				for axis in 4:
+					row[axis] = cubic_interpolate(line[i][axis], line[i + 1][axis], before[axis], after[axis], float(k) / steps)
+				finer.append(Vector4(row.x, maxf(row.y, 0.0), maxf(row.z, 0.0), row.w))
+	var sides := int(part.get("sides", 12))
+	var square := 2.0 / lerpf(2.0, 8.0, float(part.get("square", 0.0)))
+	var rows: Array[PackedInt32Array] = []
+	for i in finer.size():
+		var row := finer[i]
+		var ring := PackedInt32Array()
+		var is_tip := row.y < 0.0001 and row.z < 0.0001
+		if (i == 0 or i == finer.size() - 1) and not is_tip:
+			var middle := PackedInt32Array([piece.points.size()])
+			piece.points.append(Vector3(0, row.x, row.w))
+			if i == 0:
+				rows.append(middle)
+		for k in 1 if is_tip else sides:
+			var angle := TAU * (k + 0.5) / sides
+			ring.append(piece.points.size())
+			piece.points.append(Vector3(signf(sin(angle)) * pow(absf(sin(angle)), square) * row.y / 2.0, row.x, signf(cos(angle)) * pow(absf(cos(angle)), square) * row.z / 2.0 + row.w))
+		rows.append(ring)
+		if i == finer.size() - 1 and not is_tip:
+			rows.append(PackedInt32Array([ring[0] - 1]))
 	_skin(piece, rows)
 	return piece
 
@@ -700,6 +755,8 @@ func _split(piece: _Piece, longest: float) -> void:
 func _mesh(job: Dictionary, all: AABB) -> ArrayMesh:
 	var hindering := PackedVector3Array()
 	_outs.clear()
+	_face_bones.clear()
+	_next_to = _bones.keys().map(func(name: String) -> Array: return _bones.keys().filter(func(other: String) -> bool: return other == name or _bones[other].get("parent", "") == name or _bones[name].get("parent", "") == other))
 	for with_leaves: bool in [false, true]:
 		for piece in _pieces:
 			if piece.outs.is_empty() == with_leaves:
@@ -708,11 +765,13 @@ func _mesh(job: Dictionary, all: AABB) -> ArrayMesh:
 				var face := Plane(piece.points[piece.corners[i]], piece.points[piece.corners[i + 1]], piece.points[piece.corners[i + 2]])
 				hindering.append_array([piece.points[piece.corners[i]], piece.points[piece.corners[i + 1]], piece.points[piece.corners[i + 2]]])
 				_outs.append(face.normal)
+				if not _bones.is_empty():
+					_face_bones.append(piece.bones)
 		if not with_leaves:
 			_firm_faces = _outs.size()
 	var shape := TriangleMesh.new()
 	shape.create_from_faces(hindering)
-	var far := clampf(all.get_longest_axis_size() * 0.3, 0.05, 1.2)
+	var far := clampf(all.get_longest_axis_size() * (0.3 if _bones.is_empty() else 0.1), 0.05, 1.2)
 	var by_material := {}
 	for piece in _pieces:
 		by_material.get_or_add(piece.material, []).append(piece)
@@ -727,7 +786,7 @@ func _mesh(job: Dictionary, all: AABB) -> ArrayMesh:
 			arrays = _leafy(by_material[name], ways)
 		else:
 			arrays = _firm(by_material[name])
-		_shadows(arrays, shape, far, DARKEST if ways.is_empty() else DARKEST_LEAVES, ways.is_empty())
+		_shadows(arrays, shape, far, DARKEST if ways.is_empty() else DARKEST_LEAVES, ways.is_empty() and _bones.is_empty())
 		if ways.is_empty():
 			var simpler := ImporterMesh.new()
 			simpler.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays)
@@ -757,7 +816,9 @@ func _firm(pieces: Array) -> Array:
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	var indices := PackedInt32Array()
+	var ends := PackedInt32Array() # Where the points of each piece end.
 	for piece: _Piece in pieces:
+		ends.append(points.size())
 		if not piece.outs.is_empty():
 			var first := points.size()
 			points.append_array(piece.points)
@@ -794,12 +855,39 @@ func _firm(pieces: Array) -> Array:
 				colors.append(piece.colors[point])
 			indices.append(known[key])
 		indices.resize(indices.size() - indices.size() % 3)
+	ends.append(points.size())
 	var arrays := _empty()
+	if not _bones.is_empty():
+		var numbers := PackedInt32Array()
+		var weights := PackedFloat32Array()
+		for i in pieces.size():
+			_hang(pieces[i], points.slice(ends[i], ends[i + 1]), numbers, weights)
+		arrays[Mesh.ARRAY_BONES] = numbers
+		arrays[Mesh.ARRAY_WEIGHTS] = weights
 	arrays[Mesh.ARRAY_VERTEX] = points
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_INDEX] = indices
 	return arrays
+
+
+## Which bones each point follows, four at most, and how much.
+func _hang(piece: _Piece, points: PackedVector3Array, numbers: PackedInt32Array, weights: PackedFloat32Array) -> void:
+	var names := _bones.keys()
+	var chain := piece.bones.map(func(name: String) -> int: return names.find(name))
+	var places := piece.bones.map(func(name: String) -> Vector3: return _vector(_bones[name].at))
+	for point in points:
+		var shares: Array[float] = [1.0, 0.0, 0.0, 0.0]
+		for i in range(1, chain.size()):
+			var ahead: Vector3 = (places[i] - places[i - 1]).normalized()
+			if i + 1 < chain.size():
+				ahead = (ahead + (places[i + 1] - places[i]).normalized()).normalized()
+			var share := smoothstep(-piece.blend, piece.blend, (point - places[i]).dot(ahead))
+			shares[i] = shares[i - 1] * share
+			shares[i - 1] *= 1.0 - share
+		for i in 4:
+			numbers.append(chain[i] if i < chain.size() else 0)
+			weights.append(shares[i])
 
 
 ## Leaves can't be made simpler by leaving out points: nothing would be left. So they become fewer and larger, and then lumps.
@@ -836,6 +924,8 @@ func _shadows(arrays: Array, shape: TriangleMesh, far: float, darkest: float, le
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
 	var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var numbers: PackedInt32Array = arrays[Mesh.ARRAY_BONES] if arrays[Mesh.ARRAY_BONES] else PackedInt32Array()
+	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS] if arrays[Mesh.ARRAY_WEIGHTS] else PackedFloat32Array()
 	var rays := _directions(RAYS)
 	var lights := PackedFloat32Array()
 	var chunks := []
@@ -843,12 +933,16 @@ func _shadows(arrays: Array, shape: TriangleMesh, far: float, darkest: float, le
 	var work := func(chunk: int) -> void:
 		var own := PackedFloat32Array()
 		for i in range(chunk * 200, mini((chunk + 1) * 200, points.size())):
-			own.append(_light(points[i], normals[i], rays, shape, far))
+			var bone := -1
+			for k in range(i * 4, mini(i * 4 + 4, weights.size())):
+				if bone < 0 or weights[k] > weights[bone]:
+					bone = k
+			own.append(_light(points[i], normals[i], rays, shape, far, [] if bone < 0 else _next_to[numbers[bone]]))
 		chunks[chunk] = own
 	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(work, chunks.size()))
 	for own: PackedFloat32Array in chunks:
 		lights.append_array(own)
-	if leave_out:
+	if _firm_faces > 0:
 		var seen := PackedInt32Array()
 		var from_others := PackedVector2Array() # Points inside of something would make dark spots around it.
 		from_others.resize(points.size())
@@ -857,7 +951,7 @@ func _shadows(arrays: Array, shape: TriangleMesh, far: float, darkest: float, le
 			var hidden := 0
 			for k in 3:
 				hidden += int(lights[corners[i + k]] < 0.0)
-			if hidden == 3:
+			if hidden == 3 and leave_out:
 				var is_seen := false
 				for part: Vector3 in [Vector3.ONE / 3.0, Vector3(0.5, 0.5, 0), Vector3(0, 0.5, 0.5), Vector3(0.5, 0, 0.5), Vector3(0.7, 0.15, 0.15), Vector3(0.15, 0.7, 0.15), Vector3(0.15, 0.15, 0.7)]:
 					is_seen = is_seen or _light(points[corners[i]] * part.x + points[corners[i + 1]] * part.y + points[corners[i + 2]] * part.z, out.normalized(), rays, shape, far) >= 0.0
@@ -880,8 +974,9 @@ func _shadows(arrays: Array, shape: TriangleMesh, far: float, darkest: float, le
 	arrays[Mesh.ARRAY_INDEX] = corners
 
 
-## How much light comes to a point, from 0 to 1. Below 0: it is inside of something.
-func _light(point: Vector3, normal: Vector3, rays: PackedVector3Array, shape: TriangleMesh, far: float) -> float:
+## How much light comes to a point, from 0 to 1. Below 0: it is inside of something. With bones only what those carry takes light
+## away: a hand next to a leg goes somewhere else.
+func _light(point: Vector3, normal: Vector3, rays: PackedVector3Array, shape: TriangleMesh, far: float, bones := []) -> float:
 	var from := point + normal * minf(far * 0.02, 0.004)
 	var hidden := 0.0
 	var most := 0.0
@@ -898,7 +993,7 @@ func _light(point: Vector3, normal: Vector3, rays: PackedVector3Array, shape: Tr
 		count += 1
 		var share := 1.0
 		var hit := shape.intersect_segment(from, from + ray * far)
-		if not hit.is_empty():
+		if not hit.is_empty() and (bones.is_empty() or bones.any(func(bone: String) -> bool: return bone in _face_bones[hit.face_index])):
 			share = from.distance_to(hit.position) / far
 			if int(hit.face_index) < _firm_faces and _outs[hit.face_index].dot(ray) > 0.0:
 				inside += 1
@@ -932,3 +1027,155 @@ func _material(about: Dictionary, leaves: String) -> Material:
 		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		material.albedo_color.a = 1.0 - float(about.clear)
 	return material
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# What moves by itself
+
+
+## A scene with the skeleton, the mesh and an AnimationPlayer. Returns how long the clips are, and how fast they go.
+func _living(job: Dictionary, mesh: ArrayMesh) -> Dictionary:
+	var top := Node3D.new()
+	top.name = job.title
+	var skeleton := Skeleton3D.new()
+	skeleton.name = "Skeleton"
+	var names := _bones.keys()
+	for name: String in names:
+		var bone := skeleton.add_bone(name)
+		var above := ""
+		if _bones[name].get("parent"):
+			above = _bones[name].parent
+			skeleton.set_bone_parent(bone, names.find(above))
+		var place := _vector(_bones[name].at) - (_vector(_bones[above].at) if above else Vector3.ZERO)
+		skeleton.set_bone_rest(bone, Transform3D(Basis.IDENTITY, place))
+		skeleton.set_bone_pose_position(bone, place)
+	top.add_child(skeleton)
+	var body := MeshInstance3D.new()
+	body.name = "Mesh"
+	body.mesh = mesh
+	skeleton.add_child(body)
+	body.skeleton = NodePath("..")
+	var library := AnimationLibrary.new()
+	var answer := {}
+	var speeds := {}
+	for name: String in job.recipe.get("clips", {}):
+		var about: Dictionary = job.recipe.clips[name]
+		var clip := _clip(about, skeleton)
+		library.add_animation(name, clip[0])
+		answer[name] = {"seconds": snappedf(clip[0].length, 0.01)}
+		if clip[1] > 0.02 and about.get("loop", true):
+			answer[name]["speed"] = snappedf(clip[1], 0.01)
+			speeds[name] = snappedf(clip[1], 0.01)
+	if not answer.is_empty():
+		ResourceSaver.save(library, job.library)
+		library.take_over_path(job.library_path)
+		var player := AnimationPlayer.new()
+		player.name = "Clips"
+		player.add_animation_library("", library)
+		player.playback_default_blend_time = 0.15
+		if library.has_animation("idle"):
+			player.autoplay = "idle"
+		top.add_child(player)
+		if not speeds.is_empty():
+			top.set_meta("speeds", speeds) # Meters per second at which the feet stay in their place.
+	if job.script:
+		var script := GDScript.new()
+		script.source_code = "extends Node3D"
+		script.reload()
+		script.take_over_path(job.script)
+		top.set_script(script)
+	for node: Node in [skeleton, body] + top.find_children("*", "AnimationPlayer", false, false):
+		node.owner = top
+	var packed := PackedScene.new()
+	packed.pack(top)
+	ResourceSaver.save(packed, job.scene)
+	top.free()
+	return answer
+
+
+## Keys as [x, y, z] in degrees, or one number for around x, spread evenly over the clip.
+func _clip(about: Dictionary, skeleton: Skeleton3D) -> Array:
+	var clip := Animation.new()
+	var loop: bool = about.get("loop", true)
+	clip.length = about.seconds
+	clip.loop_mode = Animation.LOOP_LINEAR if loop else Animation.LOOP_NONE
+	for bone: String in about.get("turn", {}):
+		var track := clip.add_track(Animation.TYPE_ROTATION_3D)
+		clip.track_set_path(track, "Skeleton:" + bone)
+		clip.track_set_interpolation_type(track, Animation.INTERPOLATION_CUBIC)
+		var keys: Array = about.turn[bone]
+		for i in keys.size() + int(loop):
+			var key: Variant = keys[i % keys.size()]
+			var degrees := _vector(key) if key is Array else Vector3(key, 0, 0)
+			clip.rotation_track_insert_key(track, clip.length * i / maxi(keys.size() - int(not loop), 1), Quaternion.from_euler(degrees * PI / 180.0))
+	for bone: String in about.get("scale", {}):
+		var track := clip.add_track(Animation.TYPE_SCALE_3D)
+		clip.track_set_path(track, "Skeleton:" + bone)
+		clip.track_set_interpolation_type(track, Animation.INTERPOLATION_CUBIC)
+		var keys: Array = about.scale[bone]
+		for i in keys.size() + int(loop):
+			clip.scale_track_insert_key(track, clip.length * i / maxi(keys.size() - int(not loop), 1), _vector(keys[i % keys.size()]))
+	var soles := []
+	for bone: String in _bones:
+		for sole: Array in _bones[bone].get("soles", []):
+			soles.append([skeleton.find_bone(bone), _vector(sole) - _vector(_bones[bone].at)])
+	var moves: Dictionary = about.get("move", {})
+	var first: String = _bones.keys()[0]
+	var speed := 0.0
+	for bone: String in moves:
+		if bone != first or not about.get("ground", false):
+			_moving(clip, skeleton, bone, moves[bone], loop, PackedFloat32Array())
+	if about.get("ground", false) and not soles.is_empty():
+		# The body goes up and down as the feet push it, so that they stand on the ground and not in it.
+		var count := maxi(int(clip.length * 24.0), 24)
+		var heights := PackedFloat32Array()
+		var before := []
+		var pace: Array[float] = []
+		var gone := 0.0
+		var back := 0.0
+		for i in count + 1:
+			var places := _soles(clip, skeleton, soles, clip.length * i / count)
+			var lowest := 0
+			for k in places.size():
+				if places[k].y < places[lowest].y:
+					lowest = k
+			heights.append(-places[lowest].y)
+			if i > 0:
+				var step: float = before[lowest].z - places[lowest].z
+				gone += step
+				back += maxf(step, 0.0)
+				if step > 0.0:
+					pace.append(step * count / clip.length)
+			before = places
+		if gone > back * 0.5: # It goes somewhere, and doesn't just sway.
+			pace.sort()
+			speed = pace[pace.size() / 2]
+		_moving(clip, skeleton, first, moves.get(first, [[0, 0, 0]]), loop, heights)
+	return [clip, about.get("speed", speed)]
+
+
+func _moving(clip: Animation, skeleton: Skeleton3D, bone: String, keys: Array, loop: bool, heights: PackedFloat32Array) -> void:
+	var track := clip.add_track(Animation.TYPE_POSITION_3D)
+	clip.track_set_path(track, "Skeleton:" + bone)
+	clip.track_set_interpolation_type(track, Animation.INTERPOLATION_CUBIC)
+	var rest := skeleton.get_bone_rest(skeleton.find_bone(bone)).origin
+	var spans := maxi(keys.size() - int(not loop), 1)
+	var count := heights.size() - 1 if not heights.is_empty() else spans
+	for i in count + 1:
+		var place := float(i) / count * spans
+		var now := _vector(keys[int(place) % keys.size()])
+		var next := _vector(keys[(int(place) + 1) % keys.size()] if loop else keys[mini(int(place) + 1, keys.size() - 1)])
+		var offset := now.lerp(next, smoothstep(0.0, 1.0, place - int(place)))
+		clip.position_track_insert_key(track, clip.length * i / count, rest + offset + Vector3(0, heights[i] if not heights.is_empty() else 0.0, 0))
+
+
+func _soles(clip: Animation, skeleton: Skeleton3D, soles: Array, time: float) -> Array:
+	var poses: Array[Transform3D] = []
+	for bone in skeleton.get_bone_count():
+		var pose := skeleton.get_bone_rest(bone)
+		var track := clip.find_track("Skeleton:" + skeleton.get_bone_name(bone), Animation.TYPE_ROTATION_3D)
+		if track >= 0:
+			pose.basis = Basis(clip.rotation_track_interpolate(track, time))
+		var above := skeleton.get_bone_parent(bone)
+		poses.append(poses[above] * pose if above >= 0 else pose)
+	return soles.map(func(sole: Array) -> Vector3: return poses[sole[0]] * sole[1])

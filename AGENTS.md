@@ -52,7 +52,7 @@ For people there is `--text`.
 | Seeing and controlling a game | `docs/playing.md` |
 | A finished game for Windows, Linux, macOS, Android or the web | `docs/export.md` |
 | Sounds and music | `docs/sound.md` |
-| Brick, grass; trees, houses | `docs/materials.md`, `docs/models.md` |
+| Brick, grass; trees, people | `docs/materials.md`, `docs/models.md` |
 | A game from the side with jumping | `docs/platform-games.md` |
 | A race with cars and rivals | `docs/racing-games.md` |
 | Menus, settings, keys, pause, saving, languages | `docs/complete-games.md` |

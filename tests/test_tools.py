@@ -408,17 +408,30 @@ class WithoutEngine(unittest.TestCase):
             self.assertIn(word, str(caught.exception))
 
     def test_recipes_of_models(self) -> None:
-        for kind, (_, make) in models.KINDS.items():
+        for kind, (_, make) in model.KINDS.items():
             for seed in range(6):
                 recipe = make(Random(seed), "#3366cc" if seed % 2 else "")
                 model.check(json.loads(json.dumps(recipe)))
+                self.assertEqual(json.loads(model._lines(recipe)), json.loads(json.dumps(recipe)))
             self.assertEqual(make(Random(1), ""), make(Random(1), ""), kind)
         box = {"shape": "box", "size": 1}
         for recipe, word in (({}, "parts"), ({"parts": []}, "1 to 500"), ({"parts": [{}]}, "no shape"), ({"parts": [{"shape": "cube"}]}, "box"), ({"parts": [{"shape": "box"}]}, "size"), ({"parts": [{**box, "size": [1, 0, 1]}]}, "more than 0"), ({"parts": [{**box, "radius": 1}]}, "taper"),
                              ({"parts": [{**box, "material": "glass"}]}, "materials"), ({"parts": [{**box, "color": "red"}]}, "#8a4b32"), ({"parts": [{**box, "repeat": 4}]}, "step"), ({"parts": [{**box, "mirror": "y"}]}, "xz"), ({"parts": [box, {"parts": [box, {**box, "at": 1}]}]}, "part 2.2 (box)"),
-                             ({"parts": [{"shape": "plate", "depth": 1, "line": [[0, 0], [1, 1], [1, 0], [0, 1]]}]}, "cross"), ({"parts": [{"shape": "turned", "line": [[-1, 0], [1, 1]]}]}, "below 0"), ({"parts": [{"shape": "tube", "radius": 0.1, "line": [[0, 0, 0], [0, 0, 0]]}]}, "twice"), ({"parts": [box], "materials": {"a": {"shiny": 1}}}, "rough")):
+                             ({"parts": [{"shape": "plate", "depth": 1, "line": [[0, 0], [1, 1], [1, 0], [0, 1]]}]}, "cross"), ({"parts": [{"shape": "turned", "line": [[-1, 0], [1, 1]]}]}, "below 0"), ({"parts": [{"shape": "tube", "radius": 0.1, "line": [[0, 0, 0], [0, 0, 0]]}]}, "twice"), ({"parts": [box], "materials": {"a": {"shiny": 1}}}, "rough"),
+                             ({"parts": [box], "bones": {"A": {"at": [0, 0, 0]}, "B": {"at": [0, 1, 0]}}}, "parent"), ({"parts": [{**box, "bone": "Arm"}], "bones": {"Body": {"at": [0, 0, 0]}}}, "Body"), ({"parts": [box], "clips": {"walk": {"seconds": 1}}}, "bones"),
+                             ({"parts": [box], "bones": {"A": {"at": [0, 0, 0]}}, "clips": {"walk": {"seconds": 1, "turn": {"Leg": [0]}}}}, "no bone"), ({"parts": [box], "bones": {"A": {"at": [0, 0, 0]}}, "clips": {"walk": {"seconds": 1, "turn": [0]}}}, "by bone"), ({"parts": [box], "bones": {"A": {"at": [0, 0, 0]}}, "clips": {"walk": {"seconds": 1, "move": {"A": [1]}}}}, "in meters")):
             with self.assertRaises(model.Wrong) as caught:
                 model.check(recipe)
+            self.assertIn(word, str(caught.exception))
+
+    def test_a_recipe_that_adds_to_a_kind(self) -> None:
+        hat = {"shape": "cylinder", "radius": 0.2, "height": 0.1, "at": [0, 1.8, 0], "bone": "Head"}
+        plain, more = model._kind("person", 3, ""), model._whole({"make": "person", "seed": 3, "parts": [hat], "clips": {"nod": {"seconds": 1, "turn": {"Head": [0, 20]}}}}, 1)
+        model.check(more)
+        self.assertEqual((more["parts"], more["bones"], more["clips"].keys() - plain["clips"].keys()), ([*plain["parts"], hat], plain["bones"], {"nod"}))
+        for recipe, word in (({"make": "person", "seed": "x"}, "seed"), ({"make": "person", "parts": {}}, "a list"), ({"make": "person", "clips": []}, "an object")):
+            with self.assertRaises(model.Wrong) as caught:
+                model._whole(recipe, 1)
             self.assertIn(word, str(caught.exception))
 
     def test_making_sounds(self) -> None:
@@ -1277,6 +1290,83 @@ print(json.dumps({{'type': 'result', 'usage': {{'input_tokens': 10 * number, 'ca
                         self.assertEqual(answer["floats"], [], kind)
                         self.assertTrue(-1.5 < answer["lowest"] < 0.05 and 0 < answer["triangles"] < 13000 and max(answer["size"]) < 12, (kind, answer["lowest"], answer["triangles"], answer["size"]))
                         self.assertTrue(answer["solids"] or kind in ("bush", "grass", "fern", "flower"), kind)
+
+    def test_people_and_animals(self) -> None:
+        """They stand on the ground in every clip that says so, and in a game they do what their CharacterBody3D does."""
+        path = Path(self.new("3d"))
+        hero = run("model", str(path), "models/hero", "--make", "person", "--clip", "walk")
+        self.assertEqual((hero["ok"], hero["problems"], Path(hero["data"]["picture"]).is_file(), "RightHand" in hero["data"]["bones"]), (True, [], True, True), hero)
+        self.assertTrue(1.0 < hero["data"]["clips"]["walk"]["speed"] < 2.0 < 3.0 < hero["data"]["clips"]["run"]["speed"] < 6.0, hero)
+        again = run("model", str(path), "models/again", "--recipe", hero["data"]["recipe"])
+        self.assertEqual((again["data"]["clips"], again["data"]["triangles"]), (hero["data"]["clips"], hero["data"]["triangles"]), again)
+        recipe = path / "dancer.json"
+        recipe.write_text('{"make": "slime", "clips": {"nod": {"seconds": 1, "turn": {"Top": [0, 20]}}}}', encoding="utf-8")
+        self.assertIn("nod", run("model", str(path), "models/slime", "--recipe", str(recipe))["data"]["clips"])
+        run("model", str(path), "models/fish", "--make", "fish")
+        for arguments, code in ((("models/a", "--make", "dog", "--moves"), "usage"), (("models/a", "--make", "dog", "--clip", "fly"), "usage"), (("models/a", "--make", "rock", "--clip", "walk"), "usage"), (("models/a", "--make", "dog", "--clip", "walk", "--count", "2"), "usage")):
+            self.assertEqual(codes(run("model", str(path), *arguments)), [code], arguments)
+        put = run("scene", str(path), "main.tscn", "--edit", '[{"remove": "Player/Mesh"}, {"add": "res://models/hero.tscn", "name": "Hero", "parent": "Player", "set": {"position": [0, -0.9, 0]}}]')
+        self.assertTrue(put["ok"], put)
+        (path / "tests" / "test_bodies.gd").write_text("""extends RefCounted
+
+
+func test_the_player_has_a_body(t) -> void:
+	var game: Node3D = await t.scene("res://main.tscn")
+	var hero: BcBody = game.get_node("Player/Hero")
+	await t.frames(30)
+	t.eq(hero.player.current_animation, "idle")
+	await t.frames(30, ["move_right"])
+	t.eq(hero.player.current_animation, "run")
+	t.near(hero.global_basis.z.dot(Vector3.RIGHT), 1.0, 0.02)
+	await t.frames(8, ["move_right", "jump"])
+	t.eq(hero.player.current_animation, "jump")
+	await t.frames(30, ["move_right"])
+	t.eq(hero.player.current_animation, "fall")
+	await t.frames(60)
+	hero.act("wave")
+	t.ok(hero.is_acting())
+	await t.frames(5)
+	t.eq(hero.player.current_animation, "wave")
+	await t.frames(110)
+	t.ok(not hero.is_acting())
+	t.eq(hero.player.current_animation, "idle")
+	hero.act("die", true)
+	await t.frames(120)
+	t.ok(hero.is_acting(), "it stays down")
+
+
+func test_the_feet_stand_on_the_ground(t) -> void:
+	var hero: Node3D = await t.scene("res://models/hero.tscn")
+	var skeleton: Skeleton3D = hero.get_node("Skeleton")
+	hero.set_script(null)
+	var player: AnimationPlayer = hero.get_node("Clips")
+	for clip: String in ["idle", "walk", "run", "attack"]:
+		player.play(clip, 0.0)
+		for i in 10:
+			player.seek(player.get_animation(clip).length * i / 10.0, true)
+			await t.frames(1)
+			var lowest := INF
+			for name: String in ["LeftFoot", "RightFoot"]:
+				var foot := skeleton.find_bone(name)
+				var pose := skeleton.get_bone_global_pose(foot)
+				var high := skeleton.get_bone_global_rest(foot).origin.y
+				for along: float in [-0.07, 0.16]:
+					lowest = minf(lowest, (pose * Vector3(0, -high, along)).y)
+			t.ok(lowest > -0.02 and lowest < 0.1, "%s at %d: %.3f" % [clip, i, lowest])
+
+
+func test_moved_by_another_node(t) -> void:
+	var fish: BcBody = await t.scene("res://models/fish.tscn")
+	await t.frames(20)
+	t.eq(fish.player.current_animation, "idle")
+	for i in 40:
+		fish.position.x -= 0.02
+		await t.frames(1)
+	t.eq(fish.player.current_animation, "swim")
+	t.ok(fish.basis.z.x < -0.9, "it looks where it goes")
+""", encoding="utf-8")
+        answer = run("test", str(path))
+        self.assertEqual((answer["ok"], answer["problems"]), (True, []), answer)
 
     def test_models_in_a_game(self) -> None:
         path = Path(self.new("3d"))

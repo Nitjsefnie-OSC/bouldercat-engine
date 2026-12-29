@@ -90,7 +90,7 @@ codex mcp add bouldercat -- npx -y bouldercat mcp --root .
 | `scene` | add, change, move, remove and connect nodes: all changes happen or none |
 | `input` | list and write input actions: keys, mouse and gamepad |
 | `texture` | make materials such as brick, grass and metal, for 3D and as tiles for 2D, for agents that can't draw |
-| `model` | make 3D things such as trees, rocks, crates and houses, with their shapes for the physics, or build your own from parts |
+| `model` | make 3D things such as trees, crates and houses, and people and animals that walk, or build your own from parts |
 | `sound` | make sounds and music, and tell in words how a sound sounds, for agents that can't hear |
 | `move` | move or rename a file or folder, and repair every path that leads to it |
 | `run` | run the game and report every error |
@@ -108,6 +108,15 @@ codex mcp add bouldercat -- npx -y bouldercat mcp --root .
 | `mcp` | start the MCP server |
 | `build` | build Bouldercat Engine from source |
 | `engine-save` | keep changes made to the engine |
+
+## Everything in the picture, without a shop
+
+<img src="site/img/village.webp" alt="A village with two houses, a well, trees and high grass, in which people walk, a knight stands guard, a dog runs along and a horse goes by" width="560">
+
+An agent can't draw, and free files from ten places rarely fit together. Here commands made all of it: `model` the houses, the trees,
+the people and the horse, `texture` the ground, the walls and the roofs. `sound` makes what you would hear. People and animals have
+bones and clips, and walk as fast as they go. It works without the internet, and what comes out is yours.
+[Models](docs/models.md), [materials](docs/materials.md), [sounds and music](docs/sound.md)
 
 ## A look of its own
 

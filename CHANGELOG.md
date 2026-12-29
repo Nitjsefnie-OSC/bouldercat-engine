@@ -24,6 +24,9 @@ First version, experimental.
 - `model` makes 3D things without the internet: 40 kinds such as trees, rocks, crates and a house to walk into, or your own from a
   list of parts. Each is a scene with its shapes for the physics, fewer triangles far away and leaves that move in the wind:
   `docs/models.md`.
+- `model` also makes people and animals with bones: `person`, `knight`, `robot`, `zombie`, `dog`, `cat`, `horse`, `bird`, `fish`,
+  `spider` and `slime`. They walk, run, jump, attack and more. Below a `CharacterBody3D` the new `BcBody` plays the right clip by itself.
+  With `{"make": "person", ...}` a recipe adds a hat or a dance to one of them, and `--clip` shows a movement in one picture.
 - `shot --scene` shows a scene without a camera, such as one enemy or one model, from all sides.
 - `check` warns when a picture in 3D flickers far away, because nobody opened it in the editor: `texture_flickers`.
 - `sound` makes sounds and music for a game without the internet: 33 kinds from a jump to rain, and eight moods of music that go

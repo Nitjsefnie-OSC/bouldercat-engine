@@ -195,6 +195,9 @@ func cover_from(player: Node3D) -> Vector3:
 
 ## Characters that move naturally
 
+For most games clips named `idle`, `walk`, `run`, `jump` and `fall` are enough: `BcBody` plays the right one by itself, and
+`./bouldercat model --make person` makes a body that has them. See "People and animals" in `docs/models.md`.
+
 `BcMotion` makes a character move with recorded clips, without a state machine. Ten times per second it looks for the moment in
 all clips that fits best to how the body stands now and to where it has to go. This is called motion matching.
 

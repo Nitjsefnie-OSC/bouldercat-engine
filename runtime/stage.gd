@@ -7,12 +7,14 @@ const FLOOR_UP_TO := 40.0 # Something wider than this many meters is a place, an
 
 var _camera: Camera3D
 var _all := AABB()
+var _from := 32.0 # Degrees from the front, to the right.
 
 
 ## What the picture is made with, in words, or nothing when the scene does it itself.
 func begin(scene: Node) -> String:
 	if scene == null or scene.get_viewport().get_camera_3d() != null or scene.get_viewport().get_camera_2d() != null:
 		return ""
+	_from = scene.get_meta(&"seen_from", _from)
 	var boxes: Array[AABB] = []
 	var areas: Array[Rect2] = []
 	var there := {}
@@ -111,7 +113,7 @@ func _light(there: Dictionary) -> void:
 func turn(share: float) -> void:
 	if _camera == null:
 		return
-	var around := Basis.from_euler(Vector3(deg_to_rad(-20.0), deg_to_rad(32.0) + share * TAU, 0.0))
+	var around := Basis.from_euler(Vector3(deg_to_rad(-20.0), deg_to_rad(_from) + share * TAU, 0.0))
 	var size := _camera.get_viewport().get_visible_rect().size
 	var high := tan(deg_to_rad(FIELD) / 2.0) * 0.9
 	var wide := high * size.x / size.y

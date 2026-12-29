@@ -375,6 +375,8 @@ class Scenes:
             if name in known:
                 self._value(file, name, value, line, known[name], inner)
             # Names with a slash or a number are made up while loading, such as those of a TileSet.
+            elif name == "libraries" and node.type in ("AnimationPlayer", "AnimationTree"):
+                pass  # How Godot 4.0 wrote them. It still reads that.
             elif (not re.search(r"/|_\d+$", name) or name.startswith("theme_override_")) and not (script and script["own_set"]):
                 self._add("scene_unknown_property", f"{node.type}{' with ' + node.script if node.script else ''} has no property \"{name}\", so the engine leaves it out.", file, line, self.meant(near(name, known)))
 

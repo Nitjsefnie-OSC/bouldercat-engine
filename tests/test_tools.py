@@ -2009,6 +2009,43 @@ func agent_state() -> Dictionary:
         self.assertEqual((answer["problems"][0]["step"], answer["problems"][0]["file"]), (2, "res://tests/walks_right.play.json"))
         self.assertIn("player:x is", answer["problems"][0]["message"])
 
+    def test_renaming(self) -> None:
+        path = self.folder / "renaming"
+        shutil.copytree(REPO / "tests" / "projects" / "renaming", path)
+        files = [f for f in sorted(path.rglob("*")) if f.suffix in (".gd", ".tscn")]
+        before = {f: f.read_bytes() for f in files}
+        problems = run("check", str(path))["problems"]
+        self.assertEqual([p for p in problems if p["severity"] == "error"], [])
+
+        def places(name: str) -> dict[str, list[int]]:
+            found = {f.name: [n for n, line in enumerate(f.read_text(encoding="utf-8").split("\n"), 1) if re.search(rf"\b{name}\b", line)] for f in files}
+            return {name: lines for name, lines in found.items() if lines}
+
+        answer = run("rename", str(path), "boss.gd", "hurt", "take_damage", "--dry-run")
+        self.assertEqual({f: f.read_bytes() for f in files}, before)
+        self.assertEqual((answer["data"]["script"], answer["data"]["kind"]), ("res://foe.gd", "function"))  # Boss has it from Foe.
+        changed = {c["file"].rpartition("/")[2]: c["lines"] for c in answer["data"]["changed"]}
+        answer = run("rename", str(path), "foe.gd", "hurt", "take_damage")
+        self.assertEqual(places("take_damage"), changed)
+        self.assertEqual(changed, {"boss.gd": [3, 4], "foe.gd": [3, 14, 21, 22, 24], "game.gd": [9, 15, 16, 18, 20, 25, 29], "main.tscn": [20, 57], "x.gd": [4]})
+        # Those of the coin, keys of dictionaries, and what nobody can know.
+        self.assertEqual(places("hurt"), {"boss.gd": [6], "coin.gd": [4], "foe.gd": [18, 34, 36], "game.gd": [9, 10, 11, 12, 14, 22, 23, 27], "main.tscn": [38, 58]})
+        self.assertIn("foe.take_damage(1); coin.hurt()", (path / "game.gd").read_text(encoding="utf-8"))
+        self.assertEqual(sorted((p["code"], p["file"], p["line"]) for p in answer["problems"]), [("rename_unsure", "res://game.gd", n) for n in (11, 12, 22, 23, 27)])
+        self.assertEqual([p for p in run("check", str(path))["problems"] if p not in problems], [])
+        for old, new, count in (("take_damage", "hurt", 17), ("life", "health", 12), ("gone", "died", 3), ("LIMIT", "MOST", 5), ("Kind", "Size", 4), ("target", "aim", 3)):
+            for one, other in ((old, new), (new, old)) if old != "take_damage" else ((old, new),):
+                answer = run("rename", str(path), "foe.gd", one, other)
+                self.assertTrue(answer["ok"], answer)
+                self.assertEqual(sum(len(c["lines"]) for c in answer["data"]["changed"]), count, (one, other))
+            self.assertEqual({f: f.read_bytes() for f in files}, before, old)
+        for old, new, code in (("hrt", "x", "name_not_found"), ("_ready", "start", "name_of_the_engine"), ("hurt", "life", "name_taken"), ("hurt", "queue_free", "name_taken"), ("hurt", "Coin", "name_taken"), ("hurt", "2x", "usage")):
+            self.assertEqual(codes(run("rename", str(path), "foe.gd", old, new)), [code])
+        (path / "game.gd").write_text((path / "game.gd").read_text(encoding="utf-8") + "\tvar\n", encoding="utf-8")
+        self.assertEqual(codes(run("rename", str(path), "foe.gd", "hurt", "take_damage")), ["rename_failed"])
+        self.assertEqual({f: f.read_bytes() for f in files if f.name != "game.gd"}, {f: text for f, text in before.items() if f.name != "game.gd"})
+        self.assertEqual([p.name for p in (path / ".bouldercat").glob("rename_*")], [])
+
     def test_what_can_never_touch(self) -> None:
         body = 'extends CharacterBody2D\n\nfunc _ready() -> void:\n\t'
         files = {

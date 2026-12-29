@@ -131,6 +131,11 @@ def parser() -> Parser:
     p.add_argument("source", help="such as player.gd, or a folder")
     p.add_argument("target", help="the new place, such as actors/player.gd or actors/")
     p.add_argument("--dry-run", action="store_true", help="show what would change and write nothing")
+    p = add("rename", "Give a function, variable, signal, constant or enum of a script another name, everywhere it is used: in scripts, scenes and animations. All changes or none.", True)
+    p.add_argument("script", help="the script that has it, such as player.gd")
+    p.add_argument("old", help="the name now")
+    p.add_argument("new", help="the new name")
+    p.add_argument("--dry-run", action="store_true", help="show what would change and write nothing")
     p = add("run", "Run the game without a window and report every error.", True)
     p.add_argument("--seconds", type=above_zero, default=2.0, help="game time (default 2)")
     p.add_argument("--window", action="store_true", help="with drawing, so that shaders are checked too")
@@ -319,6 +324,10 @@ def execute(a: argparse.Namespace, result: Result) -> None:
                 result.data.update(unused(folder))
                 if result.data["unused"]:
                     result.next.append("Nothing leads to the files in data.unused. Nothing was removed: look at them first, and run check and test after you remove some.")
+        elif a.command == "rename":
+            from .rename import rename
+
+            rename(result, path, folder, a.script, a.old, a.new, dry_run=a.dry_run, timeout=a.timeout)
         elif a.command == "run":
             project.run(result, path, folder, seconds=a.seconds, scene=a.scene, seed=a.seed, window=a.window, timeout=a.timeout)
         elif a.command == "test":

@@ -93,6 +93,7 @@ codex mcp add bouldercat -- npx -y bouldercat mcp --root .
 | `model` | make 3D things such as trees, crates and houses, and people and animals that walk, or build your own from parts |
 | `sound` | make sounds and music, and tell in words how a sound sounds, for agents that can't hear |
 | `move` | move or rename a file or folder, and repair every path that leads to it |
+| `rename` | give a function, variable or signal another name, everywhere: in scripts, scenes and animations. The compiler says what belongs to it |
 | `run` | run the game and report every error |
 | `test` | run `test_*` functions and games that were kept as a test, with one seed or many, and with a report for CI |
 | `shot` | make pictures, in one size of the window or several; tell in words what is in them, find what changed since an earlier one, and find texts and buttons that are off screen, cut off, covered or hard to read |

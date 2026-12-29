@@ -253,7 +253,7 @@ func _files(folder: String, endings: PackedStringArray, result: PackedStringArra
 func _check() -> void:
 	var files := PackedStringArray()
 	# An error is reported once, for the file that is loaded first. So whatever is used by others goes before them.
-	for ending in ["gdshader", "gd", "tres", "res", "tscn", "scn"]:
+	for ending: String in job.get("only", ["gdshader", "gd", "tres", "res", "tscn", "scn"]):
 		_files("res://", [ending], files)
 	var counts := {}
 	for path in files:
@@ -265,6 +265,8 @@ func _check() -> void:
 		if resource == null:
 			_send({"event": "problem", "code": "not_loaded", "message": "%s could not be loaded." % path, "file": path})
 		counts[path.get_extension()] = int(counts.get(path.get_extension(), 0)) + 1
+	if "only" in job: # For tools/bouldercat/rename.py.
+		return _finish({"files": counts})
 	_check_talks(counts)
 	var main_scene := str(ProjectSettings.get_setting("application/run/main_scene", ""))
 	if main_scene.is_empty():

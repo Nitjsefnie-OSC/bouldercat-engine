@@ -248,6 +248,25 @@ tells about them:
 | `path_not_seen` | a warning: a file of Godot is compressed, so `move` can't look into it. `check` tells whether it leads nowhere now |
 | `file_not_found`, `file_exists` | nothing was moved, because there is no such file, or the new place is taken |
 
+## Renaming a function, variable or signal
+
+```sh
+./bouldercat rename my_game foe.gd hurt take_damage            # the function hurt of foe.gd, everywhere
+./bouldercat rename my_game foe.gd life health --dry-run       # only shows what would change
+```
+
+It works for functions, variables, signals, constants and enums, and changes the scripts that extend this one, scenes, connections,
+animations and names in texts such as `call("hurt")` along. For every `x.hurt()` the compiler of the engine says which class `x` is, so
+the function with the same name of another script is left alone. All changes happen or none, and other files are not written.
+`data.changed` has the lines, and `data.same_text` the texts that look the same but aren't a name, such as a key in a dictionary. `data.not_read` are scenes that Godot has compressed.
+
+| Code | What it means, and what to do |
+|---|---|
+| `rename_unsure` | a warning: this line could be the same one, but nobody can know. The type isn't written there, and something else has that name too. It was left as it is, so look at it |
+| `rename_failed` | nothing was changed: with the new name there would be new mistakes, or the compiler couldn't read a script that uses the name |
+| `name_not_found` | the script has nothing with that name. The hint says what it has |
+| `name_taken`, `name_of_the_engine` | the new name is in use there already, or the old one belongs to the engine, such as `_ready` or `position` |
+
 ## Files that nothing uses
 
 `./bouldercat check my_game --unused` also looks for what was left behind: old tries, pictures that were replaced, scripts of a scene

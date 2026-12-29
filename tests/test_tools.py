@@ -176,6 +176,46 @@ class WithoutEngine(unittest.TestCase):
             (game / "main2.gd").write_text("class_name Main2\n" + files["main2.gd"], encoding="utf-8")
             self.assertIn({"file": "res://baked/a.png", "because": "baked/map.res is compressed, and may lead to what is next to it"}, unused(game)["maybe_unused"])
 
+    def test_understanding_a_game(self) -> None:
+        whole = run("outline", str(REPO / "templates" / "shooter"))
+        self.assertLess(len(json.dumps(whole["data"])), 9000)
+        self.assertEqual(whole["data"]["scripts"]["res://player.gd"]["is"], "Player extends CharacterBody3D")
+        self.assertIn("eyes() -> Vector3", whole["data"]["scripts"]["res://player.gd"]["functions"])
+        self.assertIn("Adapt", whole["data"]["autoloads"])
+        with tempfile.TemporaryDirectory() as folder:
+            game = Path(folder)
+            (game / "actors").mkdir()
+            (game / "project.godot").write_text('config_version=5\n\n[application]\n\nconfig/name="Cats"\nrun/main_scene="res://main.tscn"\n\n[autoload]\n\nScore="*res://score.gd"\n\n[input]\n\njump={\n"deadzone": 0.2,\n"events": []\n}\n', encoding="utf-8")
+            (game / "score.gd").write_text("extends Node\n\nvar points := 0\n", encoding="utf-8")
+            (game / "actors" / "cat.gd").write_text(
+                "class_name Cat\nextends CharacterBody2D\n## Runs and jumps. More is not needed here.\n\nsignal hurt(by: Node2D)\n\n@export var lives := 9: # As cats have.\n\tset(value):\n\t\tlives = value\n\n\n"
+                "## Takes a life. The rest of this isn't shown.\nfunc hit(\n\t\tby: Node2D, much := 1) -> bool:\n\tlives -= much\n\thurt.emit(by)\n\tScore.points += 1\n\treturn lives > 0\n\n\nfunc _physics_process(_delta: float) -> void:\n\tif Input.is_action_pressed(\"jump\"):\n\t\t$Tail.hide()\n", encoding="utf-8")
+            (game / "dog.gd").write_text('extends Area2D\n\n\nclass Bite:\n\tvar much := 2\n\n\nfunc hit() -> void:\n\tpass\n\n\nfunc _on_body_entered(body: Node2D) -> void:\n\tif body is Cat:\n\t\t(body as Cat).hit(self) # hit\n\tprint("hit")\n', encoding="utf-8")
+            (game / "actors" / "cat.tscn").write_text('[gd_scene format=3]\n\n[ext_resource type="Script" path="res://actors/cat.gd" id="1"]\n\n[node name="Cat" type="CharacterBody2D" groups=["pets"]]\nscript = ExtResource("1")\nlives = 7\n\n[node name="Tail" type="Node2D" parent="."]\n', encoding="utf-8")
+            (game / "main.tscn").write_text('[gd_scene format=3]\n\n[ext_resource type="PackedScene" path="res://actors/cat.tscn" id="1"]\n[ext_resource type="Script" path="res://dog.gd" id="2"]\n\n[node name="Main" type="Node2D"]\n\n[node name="Tom" parent="." instance=ExtResource("1")]\n\n[node name="Dog" type="Area2D" parent="."]\nscript = ExtResource("2")\n\n[connection signal="hurt" from="Tom" to="Dog" method="hit"]\n', encoding="utf-8")
+            whole = run("outline", str(game))["data"]
+            self.assertEqual((whole["main_scene"], whole["autoloads"], whole["input"]), ("res://main.tscn", {"Score": "res://score.gd"}, ["jump"]))
+            self.assertEqual(whole["scripts"]["res://actors/cat.gd"], {"is": "Cat extends CharacterBody2D", "about": "Runs and jumps.", "signals": ["hurt(by: Node2D)"], "exports": ["lives := 9"], "functions": ["hit(by: Node2D, much := 1) -> bool"], "lines": 24})
+            self.assertEqual(whole["scenes"]["res://main.tscn"], "Node2D, 3 nodes; scripts dog.gd; uses actors/cat.tscn")
+            for given in ("actors/cat.gd", "res://actors/cat.gd", "Cat"):
+                one = run("outline", str(game), given)["data"]
+                self.assertEqual(one["functions"], ["13: hit(by: Node2D, much := 1) -> bool  # Takes a life.", "21: _physics_process(_delta: float) -> void"])
+                self.assertEqual((one["on_nodes"], one["used_by"]), (["actors/cat.tscn: the root", "main.tscn: Tom"], ["res://actors/cat.tscn", "res://dog.gd"]))
+            self.assertEqual(run("outline", str(game), "actors/dog.gd")["problems"][0]["hint"], 'Did you mean "dog.gd"?')
+
+            def places(name: str, kind: str) -> list[tuple[object, ...]]:
+                return [(p["file"][6:], p.get("line"), p.get("what", p.get("in")), p.get("sure", True)) for p in run("find", str(game), name)["data"][kind]]
+
+            self.assertEqual(places("hit", "made"), [("actors/cat.gd", 13, "function", True), ("dog.gd", 8, "function", True)])
+            self.assertEqual(places("hit", "used"), [("main.tscn", 13, None, True), ("dog.gd", 14, "_on_body_entered", False), ("dog.gd", 15, "_on_body_entered", False)])
+            self.assertEqual(places("lives", "used"), [("actors/cat.gd", 9, None, True), ("actors/cat.gd", 15, "hit", True), ("actors/cat.gd", 18, "hit", True), ("actors/cat.tscn", 7, None, True)])
+            self.assertEqual(places("Cat", "made"), [("actors/cat.gd", 1, "class", True), ("actors/cat.tscn", 5, "node", True)])
+            self.assertEqual(places("Tail", "used"), [("actors/cat.gd", 23, "_physics_process", True)])
+            self.assertEqual(places("cat.tscn", "used"), [("main.tscn", 8, None, True)])
+            self.assertEqual((places("jump", "made"), places("jump", "used")), ([("project.godot", None, "input action", True)], [("actors/cat.gd", 22, "_physics_process", True)]))
+            self.assertEqual((places("Score", "made"), places("pets", "made")), ([("project.godot", None, "autoload", True)], [("actors/cat.tscn", 5, "group", True)]))
+            self.assertEqual(run("find", str(game), "Cat.lifes")["problems"][0]["hint"], 'Did you mean "lives"?')
+
     def test_moving_files(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             game = Path(folder) / "game"

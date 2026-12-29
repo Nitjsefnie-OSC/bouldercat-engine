@@ -96,7 +96,7 @@ Line 13 never lets the health drop below 1. The answer also has every variable a
 | Writes code | `check`, `run` and `test` report errors with file, line and a hint. [AGENTS.md](AGENTS.md) is one page. |
 | Sees and controls a game | `play`: the game stands still until the next step. Input in; state, reward and picture out. A game that went well can be kept as a test. [More](docs/playing.md) |
 | Learns | `Env` with `reset` and `step`, and `train`, which needs no packages. [More](docs/neural-networks.md) |
-| Has a small context window | `docs <words>` returns only the sections that fit the question. |
+| Has a small context window | `outline` tells a whole game in few words, `find` where something is made and used, and `docs <words>` gives only the sections that fit. |
 | Speaks MCP | `connect` sets it up; `mcp`: the same commands as tools. [More](docs/mcp.md) |
 
 ## Commands
@@ -107,6 +107,7 @@ Line 13 never lets the health drop below 1. The answer also has every variable a
 | `setup` | download the official Godot 4.8, for Windows, Linux or a Mac |
 | `new` | make a project from one of eight templates: [games to start from](#games-to-start-from) |
 | `check` | load every script, scene, shader and resource, and find what Godot leaves out of a scene in silence; with `--unused` also the files that nothing uses |
+| `outline`, `find` | understand a game that somebody else made: all of it in few words, and where something is made and who uses it |
 | `tree` | show the nodes of a scene in a few lines, or everything of one node |
 | `scene` | add, change, move, remove and connect nodes: all changes happen or none |
 | `input` | list and write input actions: keys, mouse and gamepad |

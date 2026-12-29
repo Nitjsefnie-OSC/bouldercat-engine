@@ -28,7 +28,7 @@ def _schema(required: list[str] | None = None, **properties: Any) -> dict[str, A
 
 
 # These are in almost every tool, so each word here counts a dozen times. INSTRUCTIONS says the rest.
-PROJECT = {"type": "string", "description": "Folder of the game."}
+PROJECT = {"type": "string"}
 SCENE = {"type": "string", "description": "A res:// path."}
 SEED = {"type": "integer"}
 TOUCH = {"type": "boolean", "description": "As on a phone."}
@@ -65,6 +65,8 @@ TOOLS: list[dict[str, Any]] = [
     {"name": "api", "description": "Look up a class, function, property or signal of Godot, or search them by words. Do this instead of guessing a name.", "inputSchema": _schema(["words"], words={"type": "string", "description": "CharacterBody2D, Node.add_child, move_and_slide, or: play sound"}), "annotations": {"readOnlyHint": True}},
     {"name": "features", "description": "The switches of the engine and their defaults.", "inputSchema": _schema(name={"type": "string"}), "annotations": {"readOnlyHint": True}},
     {"name": "new", "description": "Make a project from a template in a new folder.", "inputSchema": _schema(["folder"], folder={"type": "string"}, template={"enum": ["2d", "platformer", "racing", "shooter", "complete", "3d", "world", "balance"]})},
+    {"name": "outline", "description": "A whole game in few words, or everything in one script. Begin with it.", "inputSchema": _schema(project=PROJECT, file={"type": "string"}), "annotations": {"readOnlyHint": True}},
+    {"name": "find", "description": "Where a function, node, action or file is made, and who uses it.", "inputSchema": _schema(["name"], project=PROJECT, name={"type": "string"}), "annotations": {"readOnlyHint": True}},
     {"name": "tree", "description": "The nodes of a scene, or everything of one node.", "inputSchema": _schema(project=PROJECT, scene=SCENE, node={"type": "string", "description": "Such as Player/Shape."}, open={"type": "boolean", "description": "Also what is inside instances."}), "annotations": {"readOnlyHint": True}},
     {"name": "scene", "description": "Change a scene or make one, instead of writing .tscn. All or none. " + " ".join(edit.EXAMPLES[k] for k in ("add", "node", "move", "remove", "connect")) + " copy is as move, with set. add takes res://enemy.tscn too; a value can be a file or a resource: {\"shape\": {\"type\": \"CircleShape2D\", \"radius\": 8}}.", "inputSchema": _schema(["scene", "edit"], project=PROJECT, scene={"type": "string"}, edit={"type": "array", "items": {"type": "object"}}, dry_run={"type": "boolean"})},
     {"name": "input", "description": "List the input actions, or write one.", "inputSchema": _schema(project=PROJECT, action={"type": "string"}, keys={"type": "string", "description": "Such as Space,W."}, mouse={"type": "string", "description": "Such as left."}, gamepad={"type": "string", "description": "Such as a,left_stick_up."}, remove={"type": "boolean"})},
@@ -149,6 +151,8 @@ class Server:
             return [name, *([f"--engine={self.engine_path}"] if self.engine_path else []), "--", a["words"]]
         if name == "new":
             return ["new", f"--template={a.get('template', '2d')}", "--", self.inside(a["folder"])]
+        if name in ("outline", "find"):
+            return [name, "--", self.inside(a.get("project")), a.get("file" if name == "outline" else "name", "")]
         if name == "tree":
             return [name, *([f"--node={a['node']}"] if a.get("node") else []), *(["--open"] if a.get("open") else []), "--", self.inside(a.get("project")), a.get("scene", "")]
         if name == "scene":

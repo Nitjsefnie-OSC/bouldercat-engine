@@ -11,6 +11,26 @@ Everything in a Godot project is text, so no editor is needed. `./bouldercat che
 
 Paths begin with `res://`, the folder of the project. Files the player writes go to `user://`.
 
+## A game that you don't know yet
+
+Reading every file of a game costs a lot of context, and what matters is easy to miss. These two need no engine and answer at once:
+
+```sh
+./bouldercat outline my_game              # the whole game in few words
+./bouldercat outline my_game player.gd    # everything in one script, with the lines, and who uses it
+./bouldercat find my_game hurt            # where it is made, and who uses it
+```
+
+`outline` gives the main scene, autoloads and input actions; of each script what it extends, what its first comment says, its signals,
+exported variables and functions; and of each scene how many nodes, scripts and other scenes are in it. The shooter template, 2,700 lines, is
+6,500 characters. What begins with `_`, tests and add-ons are left out; ask for one file to see them.
+
+`find` takes the name of a function, variable, signal, class, node, group, input action or file. `made` is where it is, and `used` names every
+line with the function it is in, also in scenes: a signal that is connected there, or a value that is set. `"sure": false` means that
+it could belong to another script, or is a text that only looks the same.
+
+So write a comment with `##` at the top of each script and above what isn't clear by its name. The next one who works on it gets that first.
+
 ## A complete project.godot
 
 ```
@@ -269,7 +289,7 @@ the function with the same name of another script is left alone. All changes hap
 |---|---|
 | `rename_unsure` | a warning: this line could be the same one, but nobody can know. The type isn't written there, and something else has that name too. It was left as it is, so look at it |
 | `rename_failed` | nothing was changed: with the new name there would be new mistakes, or the compiler couldn't read a script that uses the name |
-| `name_not_found` | the script has nothing with that name. The hint says what it has |
+| `name_not_found` | the script, or for `find` the whole game, has nothing with that name. The hint says what it has |
 | `name_taken`, `name_of_the_engine` | the new name is in use there already, or the old one belongs to the engine, such as `_ready` or `position` |
 
 ## Files that nothing uses

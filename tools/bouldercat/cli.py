@@ -14,7 +14,7 @@ import traceback
 from pathlib import Path
 from typing import Any
 
-from . import __version__, actions, api, browser, connect, docs, edit, engine, export, project, tasks
+from . import __version__, actions, api, browser, connect, docs, edit, engine, export, outline, project, tasks
 from .result import EXIT_USAGE, REPO, Result, Stop, usable_cores
 
 
@@ -76,6 +76,12 @@ def parser() -> Parser:
     p.add_argument("scene", nargs="?", default="", help="such as main.tscn (default: the main scene)")
     p.add_argument("--node", default="", help="everything of this node, such as Player/Shape")
     p.add_argument("--open", action="store_true", help="also show what is inside other scenes that are used here")
+    p = add("outline", "A whole game in few words: its scripts, scenes, settings and what they are for. Or everything in one script. Needs no engine.")
+    p.add_argument("project", nargs="?", default=".", help="folder with project.godot (default: this folder)")
+    p.add_argument("file", nargs="?", default="", help="a script, a scene or a class, such as player.gd (default: the whole game)")
+    p = add("find", "Where a function, variable, signal, class, node, group, input action or file is made, and who uses it. Needs no engine.")
+    p.add_argument("project", help="folder with project.godot")
+    p.add_argument("name", help="such as hurt, Player, jump or coin.tscn")
     p = add("scene", "Change a scene, or make a new one: add, change, move, remove and connect nodes. All changes happen or none.")
     p.add_argument("project", help="folder with project.godot")
     p.add_argument("scene", help="such as main.tscn")
@@ -305,6 +311,10 @@ def execute(a: argparse.Namespace, result: Result) -> None:
             tasks.start(result, a.name, a.folder)
         else:
             tasks.score_one(result, engine.find(a.engine)["path"], a.name, a.folder, a.timeout)
+    elif a.command == "outline":
+        outline.outline(result, project.locate(a.project), a.file)
+    elif a.command == "find":
+        outline.find(result, project.locate(a.project), a.name)
     elif a.command == "tree":
         edit.tree(result, project.locate(a.project), a.scene, node=a.node, open_all=a.open)
     elif a.command == "scene":

@@ -19,13 +19,13 @@ Your games can be anywhere; from another folder use the full path of the command
 
 ## The loop
 
-1. Change files of the game, all plain text. For scenes `tree` and `scene` are safer than writing `.tscn` yourself,
-   `input` writes the keys, `move` moves a file, `rename` a name: `docs/writing-games.md`.
+1. `outline` tells what is in a game, `find` who uses a name. Change its files. For scenes `tree` and `scene` are safer than
+   writing `.tscn` yourself, `input` writes keys, `move` moves a file, `rename` a name: `docs/writing-games.md`.
 2. `check`. Fix every error. The hint often says what was meant.
 3. `run` or `test`. Fix every error. `values` says what the variables held; `debug` stops at any line: `docs/debugging.md`.
-4. `play` with steps, or `shot`, and look at the result; `--describe` puts it in words. Keep a good game as a test: `docs/testing.md`.
+4. `play` with steps, or `shot`, and look; `--describe` puts it in words. Keep a good game as a test: `docs/testing.md`.
 5. Give the game `agent_rules()`, what must hold in every frame, and let `fuzz` play at random: `docs/testing.md`.
-6. `bench` before and after anything that costs time. `--profile` says which function or pass takes it.
+6. `bench` before and after what costs time. `--profile` says which function or pass takes it.
 
 ## Every answer has the same shape
 

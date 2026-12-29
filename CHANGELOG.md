@@ -20,6 +20,8 @@ First version, experimental.
 - Template `shooter`: five waves of robots on the roofs of a city, seen through your own eyes, with three weapons. Its map is
   letters in a script, and a test wins it with the numbers of `agent_state()` alone: `docs/shooters.md`.
 
+- `outline` tells a whole game in few words, or everything in one script, and `find` where a function, signal, node, input action or file is
+  made and who uses it: `docs/writing-games.md`.
 - `texture` makes materials for a game without the internet: 28 kinds such as brick, grass, planks and lava, in their real size and
   without a seam, or as small tiles for a 2D game. A recipe of your own gives any other: `docs/materials.md`.
   With `--ground` it makes one material for `BcTerrain` and `BcCaves` in which grass, rock, snow and dirt go over into each other.

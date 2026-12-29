@@ -45,24 +45,24 @@ For people there is `--text`.
 
 | Question | File |
 |---|---|
-| Writing scenes and scripts without the editor, common mistakes | `docs/writing-games.md` |
+| Writing scenes and scripts, common mistakes | `docs/writing-games.md` |
 | A finished game to look at | `examples/downhill/` |
 | Tests | `docs/testing.md` |
 | What a problem code means | `docs/problems.md` |
 | Seeing and controlling a game | `docs/playing.md` |
 | A finished game for Windows, Linux or the web | `docs/export.md` |
-| A game from the side with running and jumping | `docs/platform-games.md` |
+| A game from the side, with jumping | `docs/platform-games.md` |
 | A race with cars and rivals | `docs/racing-games.md` |
 | A shooter in the first person | `docs/shooters.md` |
-| Large open worlds: ground, roads, caves, forests, water, crowds, sky and weather, loading in cells | `docs/open-worlds.md` |
+| Large open worlds: ground, roads, forests, water, crowds, weather, loading in cells | `docs/open-worlds.md` |
 | A style for the whole game: film, cartoon, comic, ink, paint, pixels | `docs/looks.md` |
-| Things that break, abilities, behavior of enemies, finding cover or a seat, natural movement, conversations, cameras, saving a game | `docs/gameplay.md` |
+| Things that break, abilities, enemies, finding cover or a seat, natural movement, conversations, cameras, saving | `docs/gameplay.md` |
 | You know Unreal Engine 5: what to use here | `docs/unreal.md` |
 | Neural networks in a game, learning | `docs/neural-networks.md` |
 | Running well on every computer | `docs/every-computer.md` |
 | Tasks with a score, to compare agents | `docs/tasks.md` |
 | Measuring speed | `docs/measuring.md` |
-| MCP, and setting it up in your program | `docs/mcp.md` |
+| MCP | `docs/mcp.md` |
 | The npm package | `docs/npm.md` |
 | In a container, without a network | `docs/container.md` |
 | What the engine adds to Godot | `docs/engine/overview.md` |

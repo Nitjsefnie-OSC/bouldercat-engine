@@ -541,12 +541,80 @@ func _finish(job: Dictionary) -> Dictionary:
 			for x in _n:
 				glow.set_pixel(x, y, _glow[y * _n + x])
 		images.glow = glow
+	var answer := {"glows": _glows, "color": "#" + _mean(images.color).to_html(false)}
+	if "pixels" in job:
+		var tile := _in_pixels(_lit(images), int(job.pixels), int(job.colors))
+		answer.color = "#" + _mean(tile).to_html(false)
+		images = {"color": tile}
+		_side_by_side(tile, 4, maxi(512 / (tile.get_width() * 4), 1)).save_png(job.files.preview)
+	else:
+		_side_by_side(_lit(images), 2, 1).save_png(job.files.preview)
 	for name: String in images:
-		if name in job.files:
-			images[name].save_png(job.files[name])
-	if "preview" in job.files:
-		_lit(images).save_png(job.files.preview)
-	return {"glows": _glows}
+		images[name].save_png(job.files[name])
+	return answer
+
+
+func _mean(image: Image) -> Color:
+	var sum := Vector3.ZERO
+	var bytes := image.get_data()
+	for i in range(0, bytes.size(), 3):
+		sum += Vector3(bytes[i], bytes[i + 1], bytes[i + 2])
+	sum /= bytes.size() / 3.0 * 255.0
+	return Color(sum.x, sum.y, sum.z)
+
+
+## A tile for a game with large points: small, and with only a few colors.
+func _in_pixels(image: Image, size: int, count: int) -> Image:
+	while image.get_width() > size: # Halves are the mean of four points, so nothing is lost.
+		image.resize(image.get_width() / 2, image.get_height() / 2, Image.INTERPOLATE_BILINEAR)
+	var points: Array[Vector3] = []
+	for y in size:
+		for x in size:
+			var c := image.get_pixel(x, y)
+			points.append(Vector3(c.r, c.g, c.b))
+	var middle := Vector3.ZERO
+	for point in points:
+		middle += point / points.size()
+	for i in points.size(): # What was averaged is flat, so the colors go further apart.
+		points[i] = (middle + (points[i] - middle) * 1.35).clampf(0.0, 1.0)
+	# Colors from dark to light that each stand for as many points, and then move to the middle of what is nearest to them.
+	var sorted := points.duplicate()
+	sorted.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.x * 0.3 + a.y * 0.6 + a.z * 0.1 < b.x * 0.3 + b.y * 0.6 + b.z * 0.1)
+	var colors: Array[Vector3] = []
+	for k in count:
+		colors.append(sorted[int((k + 0.5) / count * sorted.size())])
+	var chosen := PackedInt32Array()
+	chosen.resize(points.size())
+	for step in 8:
+		var sums: Array[Vector4] = []
+		sums.resize(count)
+		for i in points.size():
+			var best := 0
+			for k in range(1, count):
+				if points[i].distance_squared_to(colors[k]) < points[i].distance_squared_to(colors[best]):
+					best = k
+			chosen[i] = best
+			sums[best] += Vector4(points[i].x, points[i].y, points[i].z, 1.0)
+		for k in count:
+			if sums[k].w > 0.0:
+				colors[k] = Vector3(sums[k].x, sums[k].y, sums[k].z) / sums[k].w
+	for i in points.size():
+		var c := colors[chosen[i]]
+		image.set_pixel(i % size, i / size, Color(c.x, c.y, c.z))
+	return image
+
+
+## The picture next to and below itself, so that a seam and what repeats can be seen.
+func _side_by_side(one: Image, times: int, larger: int) -> Image:
+	if larger > 1:
+		one = one.duplicate()
+		one.resize(one.get_width() * larger, one.get_height() * larger, Image.INTERPOLATE_NEAREST)
+	var size := one.get_width()
+	var all := Image.create_empty(size * times, size * times, false, Image.FORMAT_RGB8)
+	for y in times:
+		for x in times:
+			all.blit_rect(one, Rect2i(0, 0, size, size), Vector2i(x, y) * size)
+	return all
 
 
 ## The mean of squares of so many points.
@@ -565,7 +633,7 @@ func _smaller(field: PackedFloat32Array, square: int) -> PackedFloat32Array:
 	return sums
 
 
-## The material on a flat piece of two by two pictures, with the sun low on the left above, as a game would light it.
+## The material on something flat, with the sun low on the left above, as a game would light it.
 func _lit(images: Dictionary) -> Image:
 	var size := mini(_n, 256)
 	var small := {}
@@ -590,7 +658,4 @@ func _lit(images: Dictionary) -> Image:
 			if "glow" in small:
 				out += small.glow.get_pixel(x, y).srgb_to_linear() * 1.5
 			one.set_pixel(x, y, Color(out.r, out.g, out.b).clamp().linear_to_srgb())
-	var four := Image.create_empty(size * 2, size * 2, false, Image.FORMAT_RGB8)
-	for corner: Vector2i in [Vector2i.ZERO, Vector2i(size, 0), Vector2i(0, size), Vector2i(size, size)]:
-		four.blit_rect(one, Rect2i(0, 0, size, size), corner)
-	return four
+	return one

@@ -102,6 +102,16 @@ def parser() -> Parser:
     p.add_argument("--seconds", type=above_zero, default=0.0, help="how long about (default: what fits the kind; 40 for music)")
     p.add_argument("--tempo", type=int, default=0, help="music: beats in a minute (default: what fits the mood)")
     p.add_argument("--parts", action="store_true", help="music: base, lead and drums each in a file, to turn them on and off in the game")
+    p = add("texture", "Make a material for a game, such as brick, grass or metal: pictures without a seam, and the file that the engine uses.", True)
+    p.add_argument("file", nargs="?", default="", help="such as textures/wall, for textures/wall.tres and its pictures (default: list what can be made)")
+    made = p.add_mutually_exclusive_group()
+    made.add_argument("--make", default="", metavar="KIND", help="such as grass, brick, planks, metal or fabric; without a file, all kinds are listed")
+    made.add_argument("--recipe", default="", help="a material of your own, as JSON or a file with JSON")
+    p.add_argument("--seed", type=int, default=1, help="another number gives another one of the same kind")
+    p.add_argument("--color", default="", help="the same in another color, such as '#c9b28a'")
+    p.add_argument("--size", type=int, default=512, choices=(64, 128, 256, 512, 1024, 2048), help="points along a side (default 512)")
+    p.add_argument("--pixels", type=int, default=0, choices=(8, 16, 32, 64), help="instead, a tile for a 2D game with large points, so many wide")
+    p.add_argument("--colors", type=int, default=8, choices=range(2, 33), metavar="2..32", help="with --pixels: how many colors (default 8)")
     p = add("move", "Move or rename a file or folder of a game, and repair every path that leads to it. Needs no engine.")
     p.add_argument("project", help="folder with project.godot")
     p.add_argument("source", help="such as player.gd, or a folder")
@@ -272,6 +282,10 @@ def execute(a: argparse.Namespace, result: Result) -> None:
         from .sound import sound
 
         sound(result, project.locate(a.project), a.file, make=a.make, tune=a.music, recipe=a.recipe, seed=a.seed, seconds=a.seconds, higher=a.higher, count=a.count, tempo=a.tempo, parts=a.parts, given=a.engine, timeout=a.timeout)
+    elif a.command == "texture":
+        from .texture import texture
+
+        texture(result, project.locate(a.project), a.file, make=a.make, recipe=a.recipe, seed=a.seed, size=a.size, color=a.color, pixels=a.pixels, colors=a.colors, given=a.engine, timeout=a.timeout)
     elif a.command == "input":
         actions.actions(result, project.locate(a.project), a.action, given={"keys": words(a.keys), "mouse": words(a.mouse), "gamepad": words(a.gamepad)}, deadzone=a.deadzone, remove=a.remove)
     elif a.command == "api":

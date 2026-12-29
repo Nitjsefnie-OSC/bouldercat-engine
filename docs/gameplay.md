@@ -357,6 +357,75 @@ func _unhandled_input(event: InputEvent) -> void:
 - To translate, use the texts as keys, with `{gold}` and all. `BcTalk.texts_in(file)` lists them.
 - `BcSave` keeps the values, what was seen, and where the conversation is.
 
+## Quests
+
+`BcQuests` reads what the player has to do from a text file. The game tells what happens, and this counts, goes on to the next step and
+gives what was promised.
+
+```quests
+== lost_cat: The lost cat
+when met_joe
+Joe misses his cat, {player_name}.
+* Look around the mill: reach mill
+then
+There are tracks, down to the river.
+* Catch fish: catch fish 3
+* Find wood for a fire: have wood 5
+* Save some gold [optional]: if gold >= 100
+then
+take wood 5
+set gold += 10
+event open_gate
+```
+
+| | |
+|---|---|
+| `== name: Title` | a quest |
+| `when met_joe` | begins it by itself as soon as this is true. Without it: `begin("lost_cat")`, a line `begin lost_cat` in another quest, or `event begin_quest "lost_cat"` in a conversation |
+| `fails if cat_gone` | ends it without a reward |
+| `* text: catch fish 3` | a goal: `tell("catch", "fish")`, three times. Also `catch fish`, `catch 3` or just `catch` |
+| `* text: have wood 5` | a goal: so many in the `BcInventory` |
+| `* text: if gold >= 100` | a goal: this is true. Conditions are those of a conversation |
+| `[optional]` | behind the text of a goal: the quest goes on without it |
+| `then` | the next step comes when all goals above it are reached |
+| `set`, `event`, `begin`, `give key 1`, `take key 1` | happens when the step begins. After the last `then` it is the reward |
+| anything else, or `: text` | what the player reads. The step has its own |
+
+```gdscript
+extends CanvasLayer
+# With a Label "Text" and a BcQuests "Quests". Its file, talk and inventory are set in the scene.
+
+@onready var quests: BcQuests = $Quests
+
+
+func _ready() -> void:
+	for told: Signal in [quests.began, quests.went_on, quests.finished, quests.failed]:
+		told.connect(func(_quest: String) -> void: show_all())
+	quests.happened.connect(func(what: String, with: Array) -> void: print(what, with))
+
+
+func show_all() -> void:
+	$Text.text = ""
+	for quest in quests.list():
+		$Text.text += quest.title + "\n"
+		for goal: Dictionary in quest.goals:
+			$Text.text += "%s %s %d/%d\n" % ["+" if goal.done else "-", goal.text, goal.now, goal.of]
+
+
+func _on_fish_caught() -> void:
+	quests.tell("catch", "fish")
+
+
+func _on_mill_body_entered(_body: Node3D) -> void:
+	quests.tell("reach", "mill")
+```
+
+- With `talk` a conversation knows how far a quest is: `if quest_lost_cat == "done"`. It is `"open"`, `"done"` or `"failed"`. What a
+  conversation tells with `event` counts for goals too.
+- `about(quest)` is all there is to show, `list("done")` what is over, `state_of(quest)` one word. Put `list()` in `agent_state()`.
+- `check` finds goals that can't be reached because no script, scene or conversation ever tells them, and quests that never begin.
+- `BcSave` keeps it by itself. `texts_in(file)` gives all texts for a translation.
+
 ## A camera that follows
 
 `BcCamera2D` and `BcCamera3D` are a `Camera2D` and `Camera3D` with a script. Put one below the character, and it follows it.

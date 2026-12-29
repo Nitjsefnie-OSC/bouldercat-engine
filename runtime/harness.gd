@@ -280,7 +280,7 @@ func _check() -> void:
 		counts[path.get_extension()] = int(counts.get(path.get_extension(), 0)) + 1
 	if "only" in job: # For tools/bouldercat/rename.py.
 		return _finish({"files": counts})
-	_check_talks(counts)
+	_check_texts(counts)
 	var main_scene := str(ProjectSettings.get_setting("application/run/main_scene", ""))
 	if main_scene.is_empty():
 		_send({"event": "problem", "severity": "warning", "code": "no_main_scene", "message": "The project has no main scene.", "file": "res://project.godot", "hint": "Set application/run/main_scene in project.godot."})
@@ -289,14 +289,16 @@ func _check() -> void:
 	_finish({"files": counts, "facts": _facts()})
 
 
-# The conversations of BcTalk. Names that a file uses have to be known somewhere, or they are typing errors.
-func _check_talks(counts: Dictionary) -> void:
+# The files of BcTalk and BcQuests. Names that a file uses have to be known somewhere, or they are typing errors.
+func _check_texts(counts: Dictionary) -> void:
 	var files := PackedStringArray()
 	_files("res://", ["talk"], files)
-	var script := load("res://addons/bouldercat/talk.gd") as GDScript if files and ResourceLoader.exists("res://addons/bouldercat/talk.gd") else null
-	if script == null or not script.can_instantiate():
+	var quests := PackedStringArray()
+	_files("res://", ["quests"], quests)
+	var script := _reader_of("talk", files)
+	var quest_script := _reader_of("quests", quests)
+	if script == null and quest_script == null:
 		return
-	counts["talk"] = files.size()
 	var others := PackedStringArray()
 	_files("res://", ["gd", "tscn", "tres"], others)
 	var words := {}
@@ -305,8 +307,21 @@ func _check_talks(counts: Dictionary) -> void:
 		if not path.begins_with("res://addons/bouldercat/"):
 			for found in word.search_all(FileAccess.get_file_as_string(path)):
 				words[found.get_string()] = true
+	if script == null:
+		files.clear()
+	elif files:
+		counts["talk"] = files.size()
+	if quest_script == null:
+		quests.clear()
+	else:
+		counts["quests"] = quests.size()
 	for path in files:
 		words.merge(script.names_in(path).set)
+	for path in quests:
+		words.merge(quest_script.names_in(path).set)
+		for id: String in quest_script.names_in(path).quests:
+			words["quest_" + id] = true
+	_check_quests(quest_script, quests, files, words)
 	for path in files:
 		for problem: Dictionary in script.problems_in(path):
 			_send(problem.merged({"event": "problem", "file": path}))
@@ -319,6 +334,40 @@ func _check_talks(counts: Dictionary) -> void:
 			if not is_first and not names.reached.has(place) and not words.has(place):
 				_send({"event": "problem", "severity": "warning", "code": "talk_unreachable", "message": "Nothing goes to the place '%s'." % place, "file": path, "line": names.places[place], "hint": "Go there with '-> %s', or begin there with start(file, \"%s\")." % [place, place]})
 			is_first = false
+
+
+func _reader_of(name: String, files: PackedStringArray) -> GDScript:
+	var path := "res://addons/bouldercat/%s.gd" % name
+	var script := load(path) as GDScript if files and ResourceLoader.exists(path) else null
+	return script if script and script.can_instantiate() else null
+
+
+func _check_quests(script: GDScript, files: PackedStringArray, talks: PackedStringArray, words: Dictionary) -> void:
+	# What a conversation or another quest tells with "event talk "anna"" counts too, and so do the things in it.
+	var told := {}
+	var word := RegEx.create_from_string("[A-Za-z_][A-Za-z0-9_]*")
+	for path in talks + files:
+		for line in FileAccess.get_file_as_string(path).split("\n"):
+			if line.strip_edges().begins_with("event ") or line.strip_edges().begins_with("give "):
+				for found in word.search_all(line):
+					told[found.get_string()] = true
+	told.merge(words)
+	for path in files:
+		for problem: Dictionary in script.problems_in(path):
+			_send(problem.merged({"event": "problem", "file": path}))
+		var names: Dictionary = script.names_in(path)
+		for name: String in names.used:
+			if not words.has(name):
+				_send({"event": "problem", "severity": "warning", "code": "quest_unknown_value", "message": "'%s' is never set, not in a quest, a conversation or a script." % name, "file": path, "line": names.used[name], "hint": "A typing error? Otherwise make it a variable of the script of BcQuests.game."})
+		for name: String in names.told:
+			if not told.has(name):
+				_send({"event": "problem", "severity": "warning", "code": "quest_never", "message": "Nothing ever tells '%s', so this goal can't be reached." % name, "file": path, "line": names.told[name], "hint": "Call tell(\"%s\") of BcQuests where it happens." % name})
+		for name: String in names.things:
+			if not told.has(name):
+				_send({"event": "problem", "severity": "warning", "code": "quest_never", "message": "There is no '%s' in any script, scene or conversation, so this goal can't be reached." % name, "file": path, "line": names.things[name], "hint": "A typing error?"})
+		for name: String in names.waiting:
+			if not told.has(name):
+				_send({"event": "problem", "severity": "warning", "code": "quest_never", "message": "Nothing begins the quest '%s'." % name, "file": path, "line": names.waiting[name], "hint": "Write 'when' with a condition below it, call begin(\"%s\"), or write event begin_quest \"%s\" in a conversation." % [name, name]})
 
 
 # What tools/bouldercat/scenes.py needs to find mistakes in the text of scenes: the classes they use, and every script.

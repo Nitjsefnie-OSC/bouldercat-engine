@@ -2639,6 +2639,18 @@ func test_a_level_that_was_too_heavy_waits(t) -> void:
         answer = run("test", str(path))
         self.assertEqual((answer["problems"], answer["data"]["passed"]), ([], 6))
 
+    def test_quests(self) -> None:
+        path = self.folder / "quests"
+        shutil.copytree(REPO / "tests" / "projects" / "quests", path)
+        shutil.copytree(REPO / "addons", path / "addons")
+        found = [(p["line"], p["code"], p["severity"]) for p in run("check", str(path))["problems"]]
+        self.assertEqual(sorted(found), [
+            (1, "quest_wrong", "error"), (3, "quest_never", "warning"), (3, "quest_wrong", "error"), (5, "quest_unknown_value", "warning"), (6, "quest_wrong", "error"), (7, "quest_wrong", "error"),
+            (8, "quest_never", "warning"), (9, "quest_never", "warning"), (11, "quest_wrong", "error"), (12, "quest_wrong", "error"), (13, "quest_wrong", "error"), (15, "quest_wrong", "error"),
+            (16, "quest_wrong", "error"), (18, "quest_never", "warning"), (19, "quest_wrong", "error"), (20, "quest_wrong", "error")])
+        answer = run("test", str(path))
+        self.assertEqual((answer["problems"], answer["data"]["passed"]), ([], 6))
+
     def test_scripts_do_what_they_do_in_godot(self) -> None:
         path = self.folder / "scripts"
         shutil.copytree(REPO / "tests" / "projects" / "scripts", path)
@@ -2969,8 +2981,8 @@ func _process(_delta: float) -> void:
                 if kind in ("gdscript", "gdshader"):
                     (path / f"example_{page.stem.replace('-', '_')}_{count}.{'gd' if kind == 'gdscript' else 'gdshader'}").write_text(code, encoding="utf-8")
                     count += 1
-                elif kind == "talk":
-                    (path / "example.talk").write_text(code, encoding="utf-8")
+                elif kind in ("talk", "quests"):
+                    (path / f"example.{kind}").write_text(code, encoding="utf-8")
                 elif kind == "json":
                     json.loads(code)
                 elif kind == "python":

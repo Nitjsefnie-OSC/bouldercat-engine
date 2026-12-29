@@ -55,6 +55,9 @@ About a file of `BcTalk`: `docs/gameplay.md`.
 | `talk_unreachable` | a warning: the conversation never gets to this line or place |
 | `talk_loose_end` | a warning: it ends here because nothing says where it goes on. Write `-> end` if that is right |
 | `talk_unknown_value` | a warning: nothing ever sets this name. Mostly a typing error |
+| `quest_wrong` | a line in a file with quests that can't be read. The message says why |
+| `quest_never` | a warning: this quest never begins, or this goal can't be reached, because no script, scene or conversation has that name |
+| `quest_unknown_value` | a warning: nothing ever sets this name |
 
 ## Playing and pictures
 

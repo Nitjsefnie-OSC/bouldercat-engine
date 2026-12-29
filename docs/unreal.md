@@ -70,6 +70,7 @@ Games. Nothing of theirs is in this repository; what is alike was written from w
 | Gameplay Ability System | `BcAbilities`: `docs/gameplay.md`. No prediction over a network | Partly |
 | Spring Arm, Camera Shake | `BcCamera3D` and `BcCamera2D`: `docs/gameplay.md` | There |
 | SaveGame | `BcSave`: `docs/gameplay.md`. It finds by itself what has to be saved | There |
+| Quests, inventory (from the shop) | `BcQuests`, `BcInventory`, `BcTalk`: text files and scripts: `docs/gameplay.md` | There |
 | StateTree, Behavior Tree | `BcStateTree`: `docs/gameplay.md` | There |
 | Navigation, crowd avoidance | `NavigationRegion3D`, `NavigationAgent3D` | There |
 | Navigation Invokers, dynamic navigation | `BcPaths`: ways around the player that follow what is built, broken and dug: `docs/open-worlds.md` | There |

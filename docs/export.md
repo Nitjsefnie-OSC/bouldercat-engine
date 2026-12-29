@@ -16,7 +16,7 @@ For the web `data.picture` is what the browser showed after two seconds: look at
 
 ## What goes along
 
-All scenes, scripts, pictures, sounds and other resources, and files that end in `.talk`, `.json`, `.txt`, `.csv` or `.cfg`, such
+All scenes, scripts, pictures, sounds and other resources, and files that end in `.talk`, `.quests`, `.json`, `.txt`, `.csv` or `.cfg`, such
 as the network of `train`. Anything else that the game reads itself has to be named: `--include '*.bin,levels/*'`. The folder `tests/`
 stays behind.
 

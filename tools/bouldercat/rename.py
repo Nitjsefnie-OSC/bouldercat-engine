@@ -363,7 +363,7 @@ class Renaming:
                 raw = path.read_bytes().decode("utf-8")
                 if word.search(raw):
                     self._scene(scenes, file, raw)
-            elif path.suffix in (".talk", ".cs"):
+            elif path.suffix in (".talk", ".quests", ".cs"):
                 for number, line in enumerate(path.read_text(encoding="utf-8", errors="replace").split("\n"), 1):
                     if word.search(line):
                         self._doubt(file, number, line)

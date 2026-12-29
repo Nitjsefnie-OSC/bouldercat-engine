@@ -33,6 +33,8 @@ First version, experimental.
 - `check` warns when an area, a body or a ray can never notice anything, because nothing is on a layer it looks at: `scene_never_touches`.
 - `BcPaths`: enemies find their way through an open world, over hills, around trees and houses, over bridges and through caves, and it
   follows what is built, broken and dug: `docs/open-worlds.md`.
+- `BcQuests`: what the player has to do, from a text file: goals, steps, rewards, together with conversations, the inventory and saved
+  games. `check` finds goals that can't be reached: `docs/gameplay.md`.
 - `BcInventory`: what somebody carries, in slots and stacks, with moving, splitting, trading and a weight limit:
   `docs/gameplay.md`.
 - `run --seconds 10` and longer tells which nodes and objects a game keeps making and never frees: `never_freed`.

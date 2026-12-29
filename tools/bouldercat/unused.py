@@ -13,7 +13,7 @@ from .scenes import _walk
 # Only what belongs to a game. A script for building it, a license or a text about it is left alone.
 _GAME = {
     ".gd", ".cs", ".gdshader", ".gdshaderinc", ".tscn", ".scn", ".tres", ".res", ".mesh", ".material", ".anim", ".theme", ".png", ".jpg", ".jpeg", ".webp", ".svg", ".bmp", ".tga", ".exr", ".hdr", ".ktx", ".dds",
-    ".wav", ".ogg", ".mp3", ".glb", ".gltf", ".fbx", ".obj", ".blend", ".dae", ".ttf", ".otf", ".woff", ".woff2", ".fnt", ".csv", ".json", ".talk",
+    ".wav", ".ogg", ".mp3", ".glb", ".gltf", ".fbx", ".obj", ".blend", ".dae", ".ttf", ".otf", ".woff", ".woff2", ".fnt", ".csv", ".json", ".talk", ".quests",
 }
 _CLASS = re.compile(r"^\s*(?:@\w+(?:\([^)\n]*\))?\s*)*class_name\s+(\w+)", re.M)
 _COMMENT = re.compile(r'"(?:[^"\\\n]|\\.)*"|\'(?:[^\'\\\n]|\\.)*\'|(#[^\n]*)')
@@ -99,7 +99,7 @@ class Leads:
         """Where a script or a list makes paths from parts, or goes through a folder: file, line, the text and what it could become."""
         found = []
         for file in sorted(users):
-            if not file.endswith((".gd", ".json", ".cfg", ".tscn", ".tres", ".talk")):
+            if not file.endswith((".gd", ".json", ".cfg", ".tscn", ".tres", ".talk", ".quests")):
                 continue
             text = self.texts.get(file, "")
             for m in _ANY_TEXT.finditer(text):

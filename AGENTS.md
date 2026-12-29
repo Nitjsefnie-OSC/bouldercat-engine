@@ -59,7 +59,7 @@ For people there is `--text`.
 | Menus, settings, keys, pause, saving, languages | `docs/complete-games.md` |
 | Large open worlds: ground, roads, caves, forests, paths, water, crowds, sky, weather | `docs/open-worlds.md` |
 | A style for the whole game: film, cartoon, ink, pixels | `docs/looks.md` |
-| Things that break, abilities, inventory, enemies, finding cover, natural movement, conversations, cameras, saving | `docs/gameplay.md` |
+| Things that break, abilities, inventory, quests, enemies, finding cover, natural movement, conversations, cameras, saving | `docs/gameplay.md` |
 | You know Unreal Engine 5 | `docs/unreal.md` |
 | Neural networks, learning | `docs/neural-networks.md` |
 | Every computer | `docs/every-computer.md` |

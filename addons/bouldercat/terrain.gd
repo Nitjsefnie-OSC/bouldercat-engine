@@ -50,6 +50,7 @@ var _places: Array[Vector3] = []
 var _seen: Array[Vector3] = []
 var _always_wait := false
 var _caves: Array[BcCaves] = []
+var _roads: Array[BcRoad] = []
 
 
 ## One piece of ground, made on another thread.
@@ -74,10 +75,22 @@ func _ready() -> void:
 	_always_wait = BcWorld.must_be_the_same()
 
 
-## The height of the ground. Works everywhere, also where nothing is drawn.
+## The height of the ground, with the roads over it. Works everywhere, also where nothing is drawn.
 func height_at(x: float, z: float) -> float:
 	if not _prepared:
 		_prepare()
+	return _natural_at(x, z) if _roads.is_empty() else height_before(_roads.size(), x, z)
+
+
+## The height with only the first so many roads. Where roads cross, the first one decides.
+func height_before(count: int, x: float, z: float) -> float:
+	var y := _natural_at(x, z)
+	for i in range(count - 1, -1, -1):
+		y = _roads[i].ground_at(x, z, y)
+	return y
+
+
+func _natural_at(x: float, z: float) -> float:
 	if shape.is_valid():
 		return shape.call(x, z)
 	if _pixels.is_empty():
@@ -109,8 +122,11 @@ func surface_at(x: float, z: float) -> float:
 	return height_at(x, z)
 
 
-## False where the mouth of a cave is, so that no tree stands there. What was dug later doesn't count.
+## False on a road and in the mouth of a cave, so that no tree stands there. What was dug later doesn't count.
 func is_ground(x: float, z: float) -> bool:
+	for road in _roads:
+		if road.covers(x, z, road.clear):
+			return false
 	for caves in _caves:
 		if caves.covers(x, z) and caves.density_at(Vector3(x, height_at(x, z) - caves.square, z)) < 0.0:
 			return false
@@ -141,6 +157,26 @@ func remove_caves(caves: BcCaves) -> void:
 		rebuild()
 
 
+## Makes the ground flat along a road. BcRoad calls it by itself.
+func add_road(road: BcRoad) -> void:
+	if not _roads.has(road):
+		_wait_for_all()
+		_roads.append(road)
+		rebuild()
+
+
+func remove_road(road: BcRoad) -> void:
+	if _roads.has(road):
+		_wait_for_all()
+		_roads.erase(road)
+		rebuild()
+
+
+## The roads that decide before the one with this number does.
+func roads_before(count: int) -> Array[BcRoad]:
+	return _roads.slice(0, count)
+
+
 ## Makes all the ground again, after shape, noise or a color was changed.
 func rebuild() -> void:
 	_wait_for_all()
@@ -150,6 +186,8 @@ func rebuild() -> void:
 	_solid.clear()
 	_seen.clear()
 	_prepared = false
+	for road in _roads:
+		road.forget()
 
 
 ## Makes everything around the places right now, for example after a jump to the other side of the world.
@@ -179,6 +217,8 @@ func _prepare() -> void:
 		_pixels_size = image.get_size()
 		_pixels = image.get_data().slice(0, _pixels_size.x * _pixels_size.y * 4).to_float32_array()
 	_triangles = _make_triangles()
+	for i in _roads.size():
+		_roads[i].work_out(i)
 	_prepared = true
 
 
@@ -390,7 +430,7 @@ func _make(piece: Piece, key: Vector3i, solid: bool) -> void:
 	heights.resize(wide * wide)
 	for z in wide:
 		for x in wide:
-			heights[z * wide + x] = height_at(corner.x + (x - 1) * step, corner.y + (z - 1) * step)
+			heights[z * wide + x] = height_at(corner.x + (x - 1) * step, corner.y + (z - 1) * step) if solid or _roads.is_empty() else _drawn_at(corner.x + (x - 1) * step, corner.y + (z - 1) * step, step)
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
@@ -420,6 +460,17 @@ func _make(piece: Piece, key: Vector3i, solid: bool) -> void:
 	piece.arrays[Mesh.ARRAY_NORMAL] = normals
 	piece.arrays[Mesh.ARRAY_COLOR] = colors
 	piece.arrays[Mesh.ARRAY_INDEX] = triangles
+
+
+# A bit below the roads, and flat over a wider strip where the squares are large. So the ground never comes through a road.
+func _drawn_at(x: float, z: float, squares: float) -> float:
+	var y := _natural_at(x, z)
+	var wider := minf((squares - step()) * 1.5, BcRoad.WIDEST)
+	for i in range(_roads.size() - 1, -1, -1):
+		y = _roads[i].ground_at(x, z, y, wider)
+	for road in _roads:
+		y = road.below(x, z, y, wider, squares * (0.02 + squares * 0.0015))
+	return y
 
 
 ## The triangles without the squares inside a gap, and without the strip below those.

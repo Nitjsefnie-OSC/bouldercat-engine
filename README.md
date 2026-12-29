@@ -106,6 +106,13 @@ codex mcp add bouldercat -- npx -y bouldercat mcp --root .
 | `build` | build Bouldercat Engine from source |
 | `engine-save` | keep changes made to the engine |
 
+## A look of its own
+
+<img src="site/img/looks-film.webp" alt="The same race goes on while it changes from a comic into pixels, ink, a cartoon, a painting, a black and white film, an old television and a color film" width="560">
+
+One node, `BcLook`, draws a whole game in one style, in 2D and 3D: film, black and white, cartoon, comic, ink, paint, pixels or an old
+television. With a palette of your own even parts from different places fit together. [More](docs/looks.md)
+
 ## The engine
 
 `setup` gives you the official Godot, which is enough for everything above. `build` makes Bouldercat Engine: Godot 4.8 with

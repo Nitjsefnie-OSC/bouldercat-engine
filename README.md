@@ -89,6 +89,7 @@ codex mcp add bouldercat -- npx -y bouldercat mcp --root .
 | `tree` | show the nodes of a scene in a few lines, or everything of one node |
 | `scene` | add, change, move, remove and connect nodes: all changes happen or none |
 | `input` | list and write input actions: keys, mouse and gamepad |
+| `sound` | make sounds and music, and tell in words how a sound sounds, for agents that can't hear |
 | `move` | move or rename a file or folder, and repair every path that leads to it |
 | `run` | run the game and report every error |
 | `test` | run `test_*` functions and games that were kept as a test, with one seed or many, and with a report for CI |

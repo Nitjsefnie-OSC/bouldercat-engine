@@ -6,6 +6,7 @@ They use whatever engine `./bouldercat doctor` finds and are skipped when there 
 import hashlib
 import io
 import json
+import math
 import os
 import re
 import shlex
@@ -24,7 +25,7 @@ from xml.etree import ElementTree
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "tools"))
-from bouldercat import actions, android, api, browser, engine, export, hints, tasks  # noqa: E402
+from bouldercat import actions, android, api, browser, effects, engine, export, hearing, hints, music, tasks  # noqa: E402
 from bouldercat.cli import call, parser  # noqa: E402
 from bouldercat.env import Env  # noqa: E402
 from bouldercat.mcp import Server  # noqa: E402
@@ -383,6 +384,70 @@ class WithoutEngine(unittest.TestCase):
             with self.assertRaises(Stop) as caught:
                 connected(text)
             self.assertEqual(caught.exception.code, "no_phone")
+
+    def test_making_sounds(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "project.godot").write_text("config_version=5\n", encoding="utf-8")
+
+            def make(file: str, *more: str) -> dict:
+                return run("sound", folder, file, *more)
+
+            for kind, (what, _) in effects.KINDS.items():
+                answer = make(f"{kind}.wav", "--make", kind)
+                self.assertEqual((answer["ok"], answer["problems"]), (True, []), answer)
+                about = answer["data"]["sounds"][0]
+                self.assertEqual((about["loop"], about["loop"]), (what.startswith("a loop"), "goes round" in about["sounds"]), kind)
+                self.assertTrue(-32 < about["loudness"] < -8 and about["seconds"] < 10, about)
+            jump = make("sounds/jump.wav", "--make", "jump")["data"]
+            self.assertIn("a tone that rises", jump["sounds"][0]["sounds"])
+            first = (Path(folder) / "sounds" / "jump.wav").read_bytes()
+            make("again.wav", "--recipe", jump["recipe"])
+            self.assertEqual((Path(folder) / "again.wav").read_bytes(), first)  # The recipe is really what it was made of.
+            make("other.wav", "--make", "jump", "--seed", "2")
+            self.assertNotEqual((Path(folder) / "other.wav").read_bytes(), first)
+            self.assertAlmostEqual(make("long.wav", "--make", "jump", "--seconds", "0.6")["data"]["sounds"][0]["seconds"], 0.6, delta=0.02)
+            self.assertEqual(len({(Path(folder) / s["file"][6:]).read_bytes() for s in make("step.wav", "--make", "step", "--count", "3")["data"]["sounds"]}), 3)
+            for recipe, word in (('{"layers": [{"wave": "sin"}]}', "sine"), ('{"layers": []}', "layers"), ('{"layers": [{"pich": 3}]}', "pitch"), ('{"layers": [{"pitch": "high"}]}', "number"), ('{"layers": [{"loud": 0}]}', "silent"), ("nothing.json", "file"), ('{"layers": [{"loud": [[1, 0], [0, 1]]}]}', "go up")):
+                answer = make("wrong.wav", "--recipe", recipe)
+                self.assertEqual((codes(answer), word in answer["problems"][0]["message"]), (["bad_recipe"], True), answer)
+            self.assertEqual(codes(make("cut.wav", "--recipe", '{"layers": [{"wave": "noise", "loud": 1}], "seconds": 0.2, "loop": true}')), [])
+            for arguments, code in ((("a.wav", "--make", "nothing"), "sound_unknown"), (("a.wav", "--music", "nothing"), "sound_unknown"), (("a.ogg", "--make", "jump"), "usage"), (("../a.wav", "--make", "jump"), "outside_project"), (("", "--make", "jump"), "usage")):
+                self.assertEqual(codes(make(*arguments)), [code], arguments)
+
+    def test_making_music(self) -> None:
+        for mood, m in music.MOODS.items():  # Every note belongs to the scale, except where a bass leans on the next one.
+            for seed in range(20):
+                notes, beats, tempo, _ = music.compose(mood, 40, seed)
+                self.assertEqual((beats % 16, m.tempo[0] <= tempo <= m.tempo[1]), (0, True))
+                pitches = [n.pitch for n in notes if n.pitch and n.sound not in ("bass", "round", "growl")]
+                self.assertTrue(any({(p - root) % 12 for p in pitches} <= set(music.SCALES[m.scale]) | {(s + 7) % 12 for s in music.SCALES[m.scale]} for root in range(12)), (mood, seed))
+                self.assertTrue(all(0 <= n.beat < beats and 20 < (n.pitch or 60) < 110 for n in notes), (mood, seed))
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "project.godot").write_text("config_version=5\n", encoding="utf-8")
+            whole = run("sound", folder, "theme.wav", "--music", "retro", "--seconds", "6")
+            self.assertEqual((whole["ok"], whole["problems"]), (True, []), whole)
+            about = whole["data"]["sounds"][0]
+            self.assertAlmostEqual(about["seconds"], whole["data"]["beats"] * 60 / whole["data"]["tempo"], delta=0.01)
+            self.assertAlmostEqual(about["loudness"], -20, delta=0.5)
+            parts = run("sound", folder, "theme.wav", "--music", "retro", "--seconds", "6", "--parts")["data"]["sounds"]
+            self.assertEqual(([s["file"] for s in parts], len({s["seconds"] for s in parts})), (["res://theme_base.wav", "res://theme_lead.wav", "res://theme_drums.wav"], 1))
+            self.assertIn(b"smpl", (Path(folder) / "theme.wav").read_bytes()[-80:])  # That it is a loop is in the file.
+
+    def test_hearing(self) -> None:
+        def tone(hz: float, seconds: float = 1.0, rate: int = 48000) -> list[float]:
+            return [math.sin(math.tau * hz * i / rate) for i in range(int(seconds * rate))]
+
+        self.assertAlmostEqual(hearing.loudness(tone(997), 48000), -3.01, delta=0.05)  # The example in ITU-R BS.1770.
+        for hz, name in ((110, "A2"), (440, "A4"), (1760, "A6")):
+            self.assertIn(f"about {hz} Hz ({name})", hearing.describe([v / 2 for v in tone(hz)], 48000)["sounds"])
+        found = lambda samples, loop=False: [code for code, *_ in hearing.doubts(samples, 48000, hearing.describe(samples, 48000, loop))]
+        fades = [v * (1 - i / 48000) * 0.8 for i, v in enumerate(tone(441))]
+        self.assertEqual(found(fades), [])
+        self.assertEqual(found([0.0] * 5000 + fades), ["sound_late"])
+        self.assertEqual(found([0.0] * 5000), ["sound_silent"])
+        self.assertEqual(found([v / 2 for v in tone(441.25)][:40000]), ["sound_cut_off"])
+        self.assertEqual(found([max(-1.0, min(1.0, v * 3)) for v in fades]), ["sound_clipped"])
+        self.assertEqual((found([v / 2 for v in tone(441)], True), found([v / 2 for v in tone(441.25)], True)), ([], ["sound_seam"]))
 
 
 @unittest.skipUnless(shutil.which("npm"), "no npm")
@@ -1160,6 +1225,38 @@ print(json.dumps({{'type': 'result', 'usage': {{'input_tokens': 10 * number, 'ca
             self.assertIn("(APK Signature Scheme v2): true", done.stdout, done.stderr)
         self.assertEqual(codes(run("export", str(path), "--platform", "android", "--key", str(path / "my.pem"))), ["usage"])
         self.assertEqual(codes(run("export", str(path), "--platform", "web", "--install")), ["usage"])
+
+    def test_sounds_of_a_game(self) -> None:
+        path = Path(self.new("2d"))
+        for arguments in (("step.wav", "--make", "step", "--count", "2"), ("rain.wav", "--make", "rain"), ("coin.wav", "--make", "coin"), ("theme.wav", "--music", "retro", "--seconds", "6"), ("loud.wav", "--recipe", '{"level": 1, "layers": [{"wave": "square", "pitch": 900, "loud": [[0, 1], [0.4, 0.8], [0.45, 0]]}]}')):
+            self.assertTrue(run("sound", str(path), "sounds/" + arguments[0], *arguments[1:])["ok"], arguments)
+        answer = run("sound", str(path))
+        self.assertEqual(([(p["code"], p["file"]) for p in answer["problems"]], answer["ok"]), ([("sound_loud", "res://sounds/loud.wav")], True), answer)
+        found = {s["file"][13:]: s for s in answer["data"]["sounds"]}
+        self.assertEqual({name for name, s in found.items() if s["loop"]}, {"rain.wav", "theme.wav"})  # Godot reads that from the file.
+        self.assertEqual(set(found), {"step_1.wav", "step_2.wav", "rain.wav", "coin.wav", "theme.wav", "loud.wav"})
+        self.assertIn("jump", answer["data"]["can_make"])
+        self.assertEqual(codes(run("sound", str(path), "sounds/nothing.wav")), ["sound_not_found"])
+        # The autoload of the documentation, in this game.
+        code = re.findall(r"(?ms)^```gdscript\n(.*?)^```", (REPO / "docs" / "sound.md").read_text(encoding="utf-8"))[1]
+        (path / "sounds.gd").write_text(code, encoding="utf-8")
+        project = path / "project.godot"
+        project.write_text(project.read_text(encoding="utf-8") + '\n[autoload]\n\nSounds="*res://sounds.gd"\n', encoding="utf-8")
+        (path / "tests" / "test_sounds.gd").write_text("""extends RefCounted
+
+
+func test_sounds(t) -> void:
+	var sounds: Node = t.tree.root.get_node("Sounds")
+	t.eq(sounds._players.size(), 5)
+	t.eq(sounds._players.step.stream.streams_count, 2)
+	sounds.play("step")
+	sounds.music("theme")
+	t.ok(sounds._music.playing)
+	sounds.set_volume("Music", 0.5)
+	t.near(AudioServer.get_bus_volume_linear(AudioServer.get_bus_index("Music")), 0.5)
+""", encoding="utf-8")
+        answer = run("test", str(path), "--filter", "test_sounds")
+        self.assertTrue(answer["ok"], answer)
 
     def test_looking_up_the_engine(self) -> None:
         def first(*words: str) -> dict:

@@ -164,7 +164,7 @@ def hover(r: random.Random) -> Recipe:
 
 @_kind("yes, done, saved")
 def confirm(r: random.Random) -> Recipe:
-    return {"level": 0.4, "room": 0.1, "layers": _tones("triangle", _up(r.uniform(480, 620), 0, r.choice([5, 7])), 0.08, 0.28, fm=None)}
+    return {"level": 0.4, "room": 0.1, "layers": _tones("triangle", _up(r.uniform(480, 620), 0, r.choice([5, 7])), 0.08, 0.28)}
 
 
 @_kind("back, closed, cancelled")
@@ -292,8 +292,8 @@ def lose(r: random.Random) -> Recipe:
 
 @_kind("a loop: danger")
 def alarm(r: random.Random) -> Recipe:
-    tone = r.uniform(560, 760)
-    return {"level": 0.5, "seconds": 1.0, "loop": True, "layers": [{"wave": "square", "pitch": [[0.0, tone], [0.49, tone], [0.5, tone * 0.75], [0.99, tone * 0.75], [1.0, tone], [1.5, tone]], "low_pass": 2600.0}]}
+    tone = 8.0 * r.randint(70, 95)
+    return {"level": 0.2, "seconds": 1.0, "loop": True, "layers": [{"wave": "square", "pitch": [[0.0, tone], [0.49, tone], [0.5, tone * 0.75], [0.99, tone * 0.75], [1.0, tone], [1.5, tone]], "low_pass": 2600.0}]}
 
 
 @_kind("a loop: a motor. Change pitch_scale of the player with the speed")

@@ -217,7 +217,8 @@ def make(recipe: dict[str, Any], seed: int, rate: int = RATE) -> list[float]:
     if not 0.0 < seconds <= 120.0 or any(length(layer) > 120.0 for layer in layers):
         raise Wrong("A sound takes more than 0 and at most 120 seconds.")
     # A loop is made longer than it is. What is too much fades over its beginning, so that nobody hears where it begins.
-    seam = min(seconds / 3, 0.5) if recipe.get("loop") else 0.0
+    has_noise = any(layer.get("wave") == "noise" for layer in layers)
+    seam = min(seconds / 3, 0.5 if has_noise else 0.02) if recipe.get("loop") else 0.0
     out: list[float] = []
     for number, layer in enumerate(layers):
         after = max(points(layer.get("after", 0.0), 1.0, "after")[0][1], 0.0)
@@ -227,7 +228,6 @@ def make(recipe: dict[str, Any], seed: int, rate: int = RATE) -> list[float]:
     if recipe.get("loop"):
         size, over = int(seconds * rate), int(seam * rate)
         out += [0.0] * (size + over - len(out))
-        has_noise = any(layer.get("wave") == "noise" for layer in layers)
         for i in range(over):
             part = i / over
             rise, fall = (math.sqrt(part), math.sqrt(1.0 - part)) if has_noise else (part, 1.0 - part)
@@ -237,7 +237,7 @@ def make(recipe: dict[str, Any], seed: int, rate: int = RATE) -> list[float]:
         last = min(len(out), int(0.004 * rate))
         for i in range(last):
             out[-1 - i] *= i / last
-    return louder(out, min(max(points(recipe.get("level", 0.7), 1.0, "level")[0][1], 0.01), 1.0))
+    return louder(out, min(max(points(recipe.get("level", 0.5), 1.0, "level")[0][1], 0.01), 1.0))
 
 
 def louder(samples: list[float], peak: float) -> list[float]:

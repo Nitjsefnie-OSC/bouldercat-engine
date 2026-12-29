@@ -18,6 +18,9 @@ First version, experimental.
 - Template `racing`: three laps around an island against five rivals, with slides that give a boost, from the afternoon into the
   night. Its track is a list of places: `docs/racing-games.md`.
 
+- `sound` makes sounds and music for a game without the internet: 33 kinds from a jump to rain, and eight moods of music that go
+  round without a seam. And it tells in words how a sound sounds, for agents that can't hear: `docs/sound.md`.
+
 Added for finding mistakes:
 
 - An error in a script tells what the variables held at that moment and who called the function, and a failed check in a

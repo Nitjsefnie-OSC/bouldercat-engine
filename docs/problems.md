@@ -115,6 +115,14 @@ About a file of `BcTalk`: `docs/gameplay.md`.
 | `browser_failed` | a warning: the web version was made, but no browser could open it. Set `BOULDERCAT_BROWSER` to one that works |
 | `build_error`, `build_result_missing`, `scons_missing`, `zstandard_missing`, `git_failed`, `needs_clone`, `source_changed` | about building the engine: `docs/engine/building.md` |
 
+## Sounds
+
+| Code | What it means, and what to do |
+|---|---|
+| `sound_silent`, `sound_late`, `sound_clipped`, `sound_cut_off`, `sound_seam`, `sound_loud` | warnings of `sound` about a file: `docs/sound.md` |
+| `sound_unknown`, `bad_recipe` | there is no such kind or mood, or the recipe has a mistake. The message names it |
+| `sound_not_found`, `sound_not_read` | the file isn't there, or the engine can't play it |
+
 ## Measuring and learning
 
 | Code | What it means, and what to do |

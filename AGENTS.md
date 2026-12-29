@@ -51,6 +51,7 @@ For people there is `--text`.
 | What a problem code means | `docs/problems.md` |
 | Seeing and controlling a game | `docs/playing.md` |
 | A finished game for Windows, Linux, macOS, Android or the web | `docs/export.md` |
+| Making sounds and music, and hearing them in words | `docs/sound.md` |
 | A game from the side with running and jumping | `docs/platform-games.md` |
 | A race with cars and rivals | `docs/racing-games.md` |
 | Start menu, settings, other keys, pause, saving, credits, languages | `docs/complete-games.md` |

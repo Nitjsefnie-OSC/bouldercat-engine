@@ -90,6 +90,18 @@ def parser() -> Parser:
     p.add_argument("--gamepad", default="", help="such as a,dpad_left,left_stick_left,right_trigger")
     p.add_argument("--deadzone", type=from_zero, default=0.2, help="of a stick (default 0.2)")
     p.add_argument("--remove", action="store_true", help="take the action out")
+    p = add("sound", "Make a sound or music for a game, or tell in words how its sounds sound. Making needs no engine.", True)
+    p.add_argument("file", nargs="?", default="", help="such as sounds/jump.wav (default: list all sounds)")
+    made = p.add_mutually_exclusive_group()
+    made.add_argument("--make", default="", metavar="KIND", help="such as jump, coin, explosion, click or rain; without a file, all kinds are listed")
+    made.add_argument("--music", default="", metavar="MOOD", help="music that goes round: calm, happy, sad, tense, battle, mystery, adventure or retro")
+    made.add_argument("--recipe", default="", help="a sound of your own, as JSON or a file with JSON")
+    p.add_argument("--seed", type=int, default=1, help="another number gives another one of the same kind")
+    p.add_argument("--count", type=count, default=1, help="make so many that differ a little, as _1, _2 and so on")
+    p.add_argument("--higher", type=above_zero, default=1.0, metavar="TIMES", help="2 is an octave up, 0.5 an octave down")
+    p.add_argument("--seconds", type=above_zero, default=0.0, help="how long about (default: what fits the kind; 40 for music)")
+    p.add_argument("--tempo", type=int, default=0, help="music: beats in a minute (default: what fits the mood)")
+    p.add_argument("--parts", action="store_true", help="music: base, lead and drums each in a file, to turn them on and off in the game")
     p = add("move", "Move or rename a file or folder of a game, and repair every path that leads to it. Needs no engine.")
     p.add_argument("project", help="folder with project.godot")
     p.add_argument("source", help="such as player.gd, or a folder")
@@ -256,6 +268,10 @@ def execute(a: argparse.Namespace, result: Result) -> None:
         from .move import move
 
         move(result, project.locate(a.project), a.source, a.target, dry_run=a.dry_run)
+    elif a.command == "sound":
+        from .sound import sound
+
+        sound(result, project.locate(a.project), a.file, make=a.make, tune=a.music, recipe=a.recipe, seed=a.seed, seconds=a.seconds, higher=a.higher, count=a.count, tempo=a.tempo, parts=a.parts, given=a.engine, timeout=a.timeout)
     elif a.command == "input":
         actions.actions(result, project.locate(a.project), a.action, given={"keys": words(a.keys), "mouse": words(a.mouse), "gamepad": words(a.gamepad)}, deadzone=a.deadzone, remove=a.remove)
     elif a.command == "api":

@@ -199,6 +199,8 @@ class Scenes:
         return {name: sorted(names) for name, names in found.items() if name}
 
     def compare(self, facts: dict[str, Any]) -> list[dict[str, Any]]:
+        from . import translations  # That one needs this file.
+
         self.classes, self.scripts, self.names = facts.get("classes", {}), facts.get("scripts", {}), facts.get("names", [])
         if self.texts is None:
             self.texts = scripts.read_all(self.project, facts.get("files", []))
@@ -207,6 +209,7 @@ class Scenes:
             self._file(file)
         self.problems += touching.compare(self)
         self.problems += scripts.compare(self, self.texts, facts.get("actions", []), facts.get("virtuals", {}), self.strict)
+        self.problems += translations.compare(self, facts.get("spoken", {}))
         return self.problems
 
     def _given(self) -> set[str]:

@@ -54,6 +54,8 @@ Added for finding mistakes:
 - `check --fix` repairs what can only have been meant in one way: typing errors, files that were moved, and lines of Godot 3, Python, C# or
   JavaScript. It checks after each repair and takes back what didn't help: `docs/writing-games.md`.
 - `check` finds `foe.hrut(3)` also when the compiler can't know what `foe` is: `script_unknown_member`.
+- `check` tells which texts a language lacks, which no language has, and which are filled in before they are translated. Also when `%d`
+  got lost in a translation: `docs/complete-games.md`.
 - `why` answers what no error message tells: why a node can't be seen, clicked or heard, why its script doesn't run, and why two things
   never touch. It asks the running game, and gives the repair: `docs/debugging.md`.
 - `debug --changes Player:health` tells which line changes a value and who called that, or which animation, tween or physics did it. With
@@ -275,3 +277,4 @@ Repaired in the tools:
 - `texts` leaves out what is on a hidden `CanvasLayer` or `Window`.
 - `play` can hold a mouse button: `"mouse": {"hold": "left"}`.
 - No network, a wrong engine, an unknown switch, an unreadable baseline: each gives an answer in JSON instead of a Python error.
+- `check` on a new copy of a game with translations in a `.csv` file no longer says that they are missing: the import makes them.

@@ -54,6 +54,7 @@ var script_errors := _ScriptErrors.new()
 var tester: _Tester # While a test runs. What goes wrong with its input is its failure.
 var players := {} # Every node that can play sound, with the last sound it began.
 var sounds := [] # That began since the step did.
+var spoken := {} # What is said in each file of BcTalk and BcQuests, for check.
 
 ## On a virtual screen the pointer moves along, for games that ask where it is. The events that gives would be double.
 class _OnlyOurMouse:
@@ -340,8 +341,10 @@ func _check_texts(counts: Dictionary) -> void:
 		counts["quests"] = quests.size()
 	for path in files:
 		words.merge(script.names_in(path).set)
+		spoken[path] = script.texts_in(path)
 	for path in quests:
 		words.merge(quest_script.names_in(path).set)
+		spoken[path] = quest_script.texts_in(path)
 		for id: String in quest_script.names_in(path).quests:
 			words["quest_" + id] = true
 	_check_quests(quest_script, quests, files, words)
@@ -434,7 +437,7 @@ func _facts() -> Dictionary:
 		classes[type] = {"parents": parents, "properties": properties, "signals": _names(object.get_signal_list()), "methods": _names(object.get_method_list())}
 		if not object is RefCounted:
 			object.free()
-	return {"classes": classes, "scripts": scripts, "names": names, "files": files, "actions": InputMap.get_actions(), "virtuals": virtuals}
+	return {"classes": classes, "scripts": scripts, "names": names, "files": files, "actions": InputMap.get_actions(), "virtuals": virtuals, "spoken": spoken}
 
 
 func _names(list: Array[Dictionary]) -> Dictionary:

@@ -1364,6 +1364,80 @@ func quick() -> void:
             self.assertGreater(found["cpu_parts_ms"]["process"], found["cpu_parts_ms"]["physics"])
             self.assertTrue(all(p["gpu_ms"] >= 0 and not p["pass"].startswith("vp_") for p in found["profile"]["passes"]), found)
 
+    def test_texts_that_a_language_lacks(self) -> None:
+        head = 'msgid ""\nmsgstr ""\n"Language: %s\\n"\n'
+        texts = {
+            "nl": '\nmsgid "Start"\nmsgstr "Begin"\n\nmsgid "Score: %d"\nmsgstr "Punten"\n\nmsgid ""\n"Two "\n"lines\\n"\nmsgstr "Twee\\n"\n\nmsgid "Hello, {name}!"\nmsgstr "Dag {name}!"\n\nmsgid "Quit"\nmsgstr "Stop"\n',
+            "de": '\nmsgid "Start"\nmsgstr "Los"\n\nmsgid "Score: %d"\nmsgstr "Punkte: %d"\n\n#, fuzzy\nmsgid "Two lines\\n"\nmsgstr "Zwei\\n"\n\nmsgid "Hello, {name}!"\nmsgstr ""\n',
+            "fr": '\nmsgid "Start"\nmsgstr "Allez"\n',
+        }
+        nodes = """
+Main Node2D - script=ExtResource("1"); lives=NodePath("Lives")
+Start Button . text="Start"; tooltip_text="Begin the game"
+Quit Button . text="Quit"
+Score Label . text="999 points"
+Mark Label . text="v1.0"
+Title Label . text="My own game"
+Name LineEdit . text="Anna"; placeholder_text="Your name"
+Raw VBoxContainer . auto_translate_mode=2
+Coin Label Raw text="Bouldercat"
+Choice OptionButton . popup/item_0/text="Easy"; popup/item_0/id=0
+Lives Label . text="Three lives"
+Clock Label . script=ExtResource("2"); text="Noon"
+"""
+        script = """extends Node2D
+
+@export var lives: Label
+
+
+func _ready() -> void:
+	$Score.text = tr("Score: %d") % 3
+	$Score.text = "Lives: %d" % 3 # "No text"
+	$Score.text = "%d / %d" % [3, 4]
+	$Score.tooltip_text = "Well done"
+	$Score.text = "Level " + str(4)
+	print("Only for us")
+"""
+        path = Path(self.write({
+            **{f"{name}.gd": "extends Node\n" for name in ("bullet", "child")}, "main.gd": script, "player.gd": 'extends Label\n\n\nfunc _ready() -> void:\n\ttext = "%d:%d" % [12, 30]\n',
+            "main.tscn": self.scene(nodes, "").replace('type="Node2D"]', 'type="Node2D" node_paths=PackedStringArray("lives")]'), "a.talk": "", "numbers.csv": "name,speed\ncar,3\n",
+            **{f"texts/{name}.po": head % name + text for name, text in texts.items()},
+        }))
+        project = path / "project.godot"
+        before = project.read_text(encoding="utf-8")
+
+        def told(listed: str) -> dict[str, list[dict]]:
+            project.write_text(re.sub('config/name="[^"]*"', 'config/name="My own game"', before) + f"\n[internationalization]\n\nlocale/translations=PackedStringArray({listed})\n", encoding="utf-8")
+            found: dict[str, list[dict]] = {}
+            for problem in run("check", str(path))["problems"]:
+                self.assertEqual(problem["severity"], "warning", problem)
+                found.setdefault(problem["code"], []).append(problem)
+            return found
+
+        found = told('"res://texts/nl.po", "res://texts/de.po"')
+        self.assertEqual(sorted(found), ["text_not_translated", "translation_filled_in_wrongly", "translation_missing", "translation_never_found", "translation_not_used"])
+        self.assertIn("never uses res://texts/fr.po for fr", found["translation_not_used"][0]["message"])
+        self.assertIn('PackedStringArray("res://texts/nl.po", "res://texts/de.po", "res://texts/fr.po")', found["translation_not_used"][0]["hint"])
+        self.assertEqual([(p["file"], p["message"]) for p in found["translation_missing"]], [("res://texts/de.po", '3 texts have no translation in de: "Two lines\\n", "Hello, {name}!", "Quit".')])
+        self.assertEqual([(p["file"], p["line"], p["message"]) for p in found["text_not_translated"]], [
+            ("res://main.tscn", 14, '3 texts have no translation in any language: "Begin the game", "Your name", "Easy".'), ("res://main.gd", 10, '1 text has no translation in any language: "Well done".'),
+        ])
+        self.assertEqual([(p["line"], p["hint"]) for p in found["translation_never_found"]], [(8, 'First translate, then fill in: tr("Lives: %d") % ...'), (11, 'First translate, then add: tr("Level ") + ...')])
+        self.assertEqual([(p["line"], p["message"]) for p in found["translation_filled_in_wrongly"]], [(8, 'In nl "Score: %d" has nothing to fill in, and elsewhere %d.')])
+        # With a table, and with a conversation.
+        for name in texts:
+            (path / "texts" / f"{name}.po").unlink()
+        (path / "texts" / "all.csv").write_text('keys,en,nl,_remark\nStart,Start,Begin,\n"Score: %d",Score: %d,Punten: %s,x\nQuit,Quit,,\n', encoding="utf-8")
+        found = told('"res://texts/all.en.translation"')
+        self.assertIn("for nl", found["translation_not_used"][0]["message"])
+        self.assertNotIn("translation_missing", found)
+        shutil.copytree(REPO / "addons" / "bouldercat", path / "addons" / "bouldercat")
+        (path / "a.talk").write_text("== begin\nAnna: Good day!\n", encoding="utf-8")
+        found = told('"res://texts/all.en.translation", "res://texts/all.nl.translation"')
+        self.assertEqual([(p["file"], p["line"], p["message"]) for p in found["translation_missing"]], [("res://texts/all.csv", 4, '1 text has no translation in nl: "Quit".')])
+        self.assertEqual([p["line"] for p in found["translation_filled_in_wrongly"]], [3])
+        self.assertIn('"Anna", "Good day!"', next(p["message"] for p in found["text_not_translated"] if p["file"] == "res://a.talk"))
+
     def test_what_no_test_ever_runs(self) -> None:
         # Every way in which a line can begin. The engine itself says which of them it reaches.
         main = """extends Node2D

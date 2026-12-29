@@ -131,6 +131,8 @@ class Log:
             self.close()
             kind = f"{head[1] or ''}{head[2]}".strip()
             self.open = {"severity": "error" if head[2] == "ERROR" else "warning", "code": _CODE.get(kind, "engine_error" if head[2] == "ERROR" else "engine_warning"), "message": head[3], "file": "", "line": 0}
+            if self.tail[-2:-1] and self.tail[-2].startswith("While attempting to print an error, another"):
+                self.open = None  # Of the editor's own list of errors, which isn't there yet.
         elif self.open is not None:
             place = _PLACE.search(line)
             if "at: GDScript::reload (" in line and self.open["severity"] == "warning":
@@ -414,6 +416,9 @@ def import_project(engine: str, project: Path, result: Result, timeout: float) -
     for line in (done.stdout + done.stderr).decode("utf-8", "replace").splitlines():
         log.feed(line)
     log.close()
+    # The translations of project.godot are asked for before the import makes them out of a .csv file.
+    made = {p["file"] for p in result.problems if p["message"].startswith("Cannot open file 'res://") and (project / p["file"][6:]).is_file()}
+    result.problems = [p for p in result.problems if p.get("file") not in made or not p["message"].startswith(("Cannot open file", "Failed loading resource"))]
     (output_folder(project) / "imported").write_text(import_state(project), encoding="utf-8")
 
 

@@ -148,6 +148,8 @@ are warnings:
 | `script_never_called` | a function looks like one that the engine calls by itself, and isn't: `Update()`, `ready()` or `_phisics_process()`. It would never run, without an error |
 | `script_warning` | the compiler has a doubt: a variable that is never used, a line that does nothing or is never reached, a variable that hides one of the class, or a whole number that loses its rest |
 
+A game in more than one language gets warnings for texts that were not translated: `docs/complete-games.md`.
+
 When a `script_warning` is meant that way, write `@warning_ignore("integer_division")` above the line: `./bouldercat api warnings`
 has all the names. Or turn that kind off in `project.godot`. Folders in `addons/` don't get them.
 

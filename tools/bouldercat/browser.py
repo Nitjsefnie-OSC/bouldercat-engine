@@ -220,5 +220,5 @@ def look(result: Result, folder: Path, picture: Path, log: Any) -> bool:
         picture.write_bytes(base64.b64decode(report["picture"].partition(",")[2]))
         result.data["picture"] = str(picture)
         if report.get("one_color"):
-            result.problem("export_one_color", f"After {SECONDS} seconds the page shows only one color.", hint="Look at the picture. On the web the game draws with gl_compatibility: set rendering/renderer/rendering_method to that in project.godot, and `shot` shows it here too.", severity="warning")
+            result.problem("plain_picture", f"After {SECONDS} seconds the page in the browser has one plain color.", hint="Look at the picture. On the web the game draws with gl_compatibility: set rendering/renderer/rendering_method to that in project.godot, and `shot` shows it here too.", severity="warning")
     return True

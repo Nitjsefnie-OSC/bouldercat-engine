@@ -111,7 +111,7 @@ class WithoutEngine(unittest.TestCase):
             good, empty, stopped = together.map(look, pages)
         self.assertTrue(good[1] and empty[1] and stopped[1])
         self.assertEqual([(p["message"], p["file"], p["line"]) for p in good[0].problems], [("It fell.", "res://cat.gd", 3)])
-        self.assertEqual([p["code"] for p in empty[0].problems], ["export_doesnt_run", "export_doesnt_run", "export_one_color"], empty[0].problems)
+        self.assertEqual([p["code"] for p in empty[0].problems], ["export_doesnt_run", "export_doesnt_run", "plain_picture"], empty[0].problems)
         self.assertIn("gone.js", empty[0].problems[1]["message"])
         self.assertIn("No WebGL here", stopped[0].problems[0]["message"])
         for given, found in (("", []), ("no-such-browser", [])):

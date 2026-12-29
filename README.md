@@ -37,14 +37,14 @@ cd bouldercat-engine
 ./bouldercat setup
 ```
 
-Then tell your agent: *read AGENTS.md and make a game*. Or give it the tools through MCP:
+Then tell your agent: *read AGENTS.md and make a game*. Or give it the tools through MCP, in the program you use:
 
 ```sh
-claude mcp add bouldercat -- npx -y bouldercat mcp --root .
-codex mcp add bouldercat -- npx -y bouldercat mcp --root .
+npx bouldercat connect my_game              # lists the programs it knows
+npx bouldercat connect my_game claude codex # writes the file that each of them reads
 ```
 
-[Other programs](docs/mcp.md) · [About the npm package](docs/npm.md)
+[About MCP](docs/mcp.md) · [About the npm package](docs/npm.md)
 
 > **Experimental.** There are no ready-made downloads of the engine itself yet, and speed hasn't been measured on ordinary
 > computers. What was tested, and how, is [below](#what-was-tested).
@@ -61,6 +61,8 @@ codex mcp add bouldercat -- npx -y bouldercat mcp --root .
   a test.
 - **Nobody tests what they didn't think of.** `fuzz` plays at random and turns each mistake into a test of a few steps, and
   `agent_rules()` says what must hold in every frame.
+- **"Why is it null?" needs more than a log.** `debug` stops at any line, tells what every variable is and who called it, and
+  shows what each next line changes. In one answer, without an editor.
 - **You are not tied to anyone.** A plain command line, plain text files and open standards. No account, and nothing is sent
   anywhere.
 
@@ -76,7 +78,7 @@ codex mcp add bouldercat -- npx -y bouldercat mcp --root .
 | Sees and controls a game | `play`: the game stands still until the next step. Input in; state, reward and picture out. A game that went well can be kept as a test. [More](docs/playing.md) |
 | Learns | `Env` with `reset` and `step`, and `train`, which needs no packages. [More](docs/neural-networks.md) |
 | Has a small context window | `docs <words>` returns only the sections that fit the question. |
-| Speaks MCP | `mcp`: the same commands as tools. [More](docs/mcp.md) |
+| Speaks MCP | `connect` sets it up; `mcp`: the same commands as tools. [More](docs/mcp.md) |
 
 ## Commands
 
@@ -94,6 +96,7 @@ codex mcp add bouldercat -- npx -y bouldercat mcp --root .
 | `test` | run `test_*` functions and games that were kept as a test, with one seed or many, and with a report for CI |
 | `shot` | make pictures, in one size of the window or several; tell in words what is in them, find what changed since an earlier one, and find texts and buttons that are off screen, cut off, covered or hard to read |
 | `play` | control the game step by step |
+| `debug` | stop the game at a line or a script error: every variable there, who called it, and what the next lines change |
 | `fuzz` | play at random to find mistakes, and keep the shortest way to each one as a test |
 | `export` | make a finished game for Windows, Linux or a web page |
 | `train` | let a small neural network learn to play |
@@ -102,6 +105,7 @@ codex mcp add bouldercat -- npx -y bouldercat mcp --root .
 | `api` | look up classes and functions of Godot, offline |
 | `task` | small jobs of making a game, with a score, to compare agents, models and people |
 | `features` | list the switches of the engine |
+| `connect` | make a game known to Claude Code, Codex, Cursor, VS Code, Gemini CLI, opencode and [seven others](docs/mcp.md) |
 | `mcp` | start the MCP server |
 | `build` | build Bouldercat Engine from source |
 | `engine-save` | keep changes made to the engine |

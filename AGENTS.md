@@ -22,7 +22,7 @@ Your games can be anywhere. The commands here are written as from this folder; f
 1. Change files of the game. All of it is plain text. For scenes `tree` and `scene` are safer than writing `.tscn` yourself,
    `input` writes the keys, and `move` moves a file: `docs/writing-games.md`.
 2. `check`. Fix every error. This catches typing errors in scripts, scenes and shaders.
-3. `run` or `test`. Fix every error.
+3. `run` or `test`. Fix every error. Not clear why? `debug --at player.gd:42` tells what every variable is there: `docs/debugging.md`.
 4. `play` with steps, or `shot`, and look at the result; `--describe` puts it in words. Keep a game that went well as a test: `docs/testing.md`.
 5. Give the game `agent_rules()`, what must hold in every frame, and let `fuzz` play it at random: `docs/testing.md`.
 6. `bench` before and after anything that costs time.
@@ -60,7 +60,7 @@ For people there is `--text`.
 | Running well on every computer | `docs/every-computer.md` |
 | Tasks with a score, to compare agents | `docs/tasks.md` |
 | Measuring speed | `docs/measuring.md` |
-| MCP | `docs/mcp.md` |
+| MCP, and setting it up in your program | `docs/mcp.md` |
 | The npm package | `docs/npm.md` |
 | What the engine adds to Godot | `docs/engine/overview.md` |
 | Changing the engine | `docs/engine/changing.md` |

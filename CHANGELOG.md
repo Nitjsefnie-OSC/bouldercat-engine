@@ -26,6 +26,15 @@ Added for finding mistakes:
   that GitHub and other CI programs can read. A problem names the test it belongs to, and every test begins with the seed
   anew: `docs/testing.md`.
 
+- `debug` stops a game at a line, a function or a script error, and tells what every variable is there and who called it.
+  `--when` waits for a condition, and `--trace` shows what each next line changes: `docs/debugging.md`.
+
+Added for every agent:
+
+- `connect` makes a game known to Claude Code, Codex, Cursor, VS Code, Copilot CLI, Gemini CLI, Antigravity, opencode, Kilo Code,
+  Qwen Code, Crush, Kiro and Zed: `docs/mcp.md`.
+- A game made with `new` has an `AGENTS.md` that says in a few lines how to work on it.
+
 Added for writing:
 
 - `move` moves or renames a file or folder of a game, and repairs every path that leads to it: `docs/writing-games.md`.

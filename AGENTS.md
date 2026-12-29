@@ -2,7 +2,7 @@
 
 A game engine for AI agents, based on Godot 4.8. You work through one command, `./bouldercat`. It needs Python 3.10 or
 newer and nothing else. On Windows: `py bouldercat <command>`.
-Your games can be anywhere. The commands here are written as from this folder; from elsewhere use the full path.
+Your games can be anywhere; from another folder use the full path of the command.
 
 ## First minutes
 
@@ -15,28 +15,28 @@ Your games can be anywhere. The commands here are written as from this folder; f
 ./bouldercat shot my_game --at 1,3           # makes pictures; look at them
 ```
 
-`setup` is enough to make games. `./bouldercat build` compiles Bouldercat Engine itself (30 to 90 minutes).
+`setup` is enough to make games. `./bouldercat build` compiles the engine itself (30 to 90 minutes).
 
 ## The loop
 
-1. Change files of the game. All is plain text. For scenes `tree` and `scene` are safer than writing `.tscn` yourself,
+1. Change files of the game, all plain text. For scenes `tree` and `scene` are safer than writing `.tscn` yourself,
    `input` writes the keys, `move` moves a file, `rename` a name: `docs/writing-games.md`.
-2. `check`. Fix every error. It finds typing errors in scripts, scenes and shaders.
-3. `run` or `test`. Fix every error. `values` in it says what the variables held.
-4. `play` with steps, or `shot`, and look at the result; `--describe` puts it in words. Keep a game that went well as a test: `docs/testing.md`.
-5. Give the game `agent_rules()`, what must hold in every frame, and let `fuzz` play it at random: `docs/testing.md`.
+2. `check`. Fix every error. The hint often says what was meant.
+3. `run` or `test`. Fix every error. `values` says what the variables held; `debug` stops at any line: `docs/debugging.md`.
+4. `play` with steps, or `shot`, and look at the result; `--describe` puts it in words. Keep a good game as a test: `docs/testing.md`.
+5. Give the game `agent_rules()`, what must hold in every frame, and let `fuzz` play at random: `docs/testing.md`.
 6. `bench` before and after anything that costs time. `--profile` says which function or pass takes it.
 
 ## Every answer has the same shape
 
 ```json
 {"ok": false, "command": "check", "data": {}, "problems": [{"severity": "error", "code": "script_error",
- "message": "Identifier \"foo\" not declared in the current scope.", "file": "res://main.gd", "line": 12,
- "hint": "A typing error, ..."}], "next": ["what to do now"]}
+ "message": "Identifier \"helth\" not declared in the current scope.", "file": "res://main.gd", "line": 12,
+ "hint": "Did you mean health?"}], "next": ["what to do now"]}
 ```
 
-Exit codes: 0 fine, 1 problems found, 2 called wrongly, 3 something is missing. The schemas are in `schemas/`.
-For people there is `--text`.
+Exit codes: 0 fine, 1 problems found, 2 called wrongly, 3 something is missing. Schemas: `schemas/`.
+For people: `--text`.
 
 ## Read only what you need
 
@@ -45,12 +45,12 @@ For people there is `--text`.
 
 | Question | File |
 |---|---|
-| Writing scenes and scripts without the editor, common mistakes | `docs/writing-games.md` |
+| Writing scenes and scripts, common mistakes | `docs/writing-games.md` |
 | A finished game to look at | `examples/downhill/` |
 | Tests | `docs/testing.md` |
 | What a problem code means | `docs/problems.md` |
 | Seeing and controlling a game | `docs/playing.md` |
-| A finished game for Windows, Linux, macOS, Android or the web | `docs/export.md` |
+| Games for computers, Android, the web | `docs/export.md` |
 | Sounds and music | `docs/sound.md` |
 | Brick, grass; trees, people | `docs/materials.md`, `docs/models.md` |
 | A game from the side with jumping | `docs/platform-games.md` |
@@ -59,7 +59,7 @@ For people there is `--text`.
 | Menus, settings, keys, pause, saving, languages | `docs/complete-games.md` |
 | Large open worlds: ground, roads, caves, forests, paths, water, crowds, sky, weather | `docs/open-worlds.md` |
 | A style for the whole game: film, cartoon, ink, pixels | `docs/looks.md` |
-| Things that break, abilities, inventory, quests, enemies, finding cover, natural movement, conversations, cameras, saving | `docs/gameplay.md` |
+| Things that break, abilities, inventory, quests, enemies, movement, conversations, cameras, saving | `docs/gameplay.md` |
 | From Unreal or Unity | `docs/unreal.md`, `docs/unity.md` |
 | Neural networks, learning | `docs/neural-networks.md` |
 | Every computer | `docs/every-computer.md` |
@@ -67,6 +67,7 @@ For people there is `--text`.
 | Measuring speed | `docs/measuring.md` |
 | MCP | `docs/mcp.md` |
 | The npm package | `docs/npm.md` |
+| In a container | `docs/container.md` |
 | What the engine adds to Godot | `docs/engine/overview.md` |
 | Changing the engine | `docs/engine/changing.md` |
 
@@ -80,7 +81,8 @@ For people there is `--text`.
 ## Working on this repository itself
 
 - `python3 tests` tests the tools, `python3 tests export` only those with that word in their name. `engine/` holds only our changes to Godot, not Godot itself.
-- After changing a command, a switch or a template: update its page in `docs/`, `README.md` and `site/index.html`.
+- After changing a command, a switch or a template: update its page in `docs/`, `README.md`, `site/index.html`, and
+  "Unreleased" in `CHANGELOG.md`. Releases go by themselves.
 - Plain English, short sentences. One way to do a thing, described in one place.
 - Agents of the maintainer commit as `laaielichter <laaielichter@users.noreply.github.com>`. Everyone else commits under
   their own name. No session links, `Co-Authored-By` or "Generated with" lines in commits and pull requests.

@@ -252,7 +252,7 @@ class Game:
             command += ["--fixed-fps", str(fixed), "--audio-driver", "Dummy"]
         if renderer:
             command += ["--rendering-method", renderer]
-        if job["mode"] not in ("bench", "facts"):
+        if job["mode"] not in ("bench", "facts") and "--debug" not in (arguments or []):
             command += ["--debug", "--ignore-error-breaks"]  # Without --debug the engine forgets the names of local variables. Nothing waits for a person.
         command += arguments or []
         self.result, self.log = result, Log(result, project)
@@ -453,6 +453,9 @@ def new(result: Result, folder: str, template: str) -> None:
     ignore = target / ".gitignore"
     if not ignore.exists():
         ignore.write_text(".godot/\n.bouldercat/\n", encoding="utf-8")
+    from .connect import write_page
+
+    write_page(target)
     result.data["project"] = str(target)
     result.data["files"] = sorted(p.relative_to(target).as_posix() for p in target.rglob("*") if p.is_file() and "addons" not in p.parts)
     result.next += [f"./bouldercat check {folder}", f"./bouldercat test {folder}", f"./bouldercat play {folder} --steps '[{{\"frames\":30,\"actions\":[\"move_right\"]}}]'"]

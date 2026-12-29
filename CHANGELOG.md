@@ -28,6 +28,8 @@ Added for writing:
 
 - `move` moves or renames a file or folder of a game, and repairs every path that leads to it: `docs/writing-games.md`.
 
+- The templates can also be played with the arrow keys and a gamepad.
+
 Added for seeing:
 
 - `shot --describe`, and `"describe": true` in `play`: which nodes can be seen, where, how large and in which color, how the

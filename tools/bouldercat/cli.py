@@ -373,9 +373,14 @@ def main() -> int:
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), _stopped)
     try:
-        return _main(sys.argv[1:] or ["--help"])
+        code = _main(sys.argv[1:] or ["--help"])
+        sys.stdout.flush()
+        return code
     except KeyboardInterrupt:
         return 130
+    except BrokenPipeError:  # Whoever reads has enough, such as `| head`.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return 141
 
 
 def _main(arguments: list[str]) -> int:

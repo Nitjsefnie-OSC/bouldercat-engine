@@ -82,6 +82,18 @@ class WithoutEngine(unittest.TestCase):
         for scene, code in (("nothing.tscn", "scene_not_found"), ("../3d/main.tscn", "outside_project"), ("main.gd", "scene_not_found")):
             self.assertEqual(codes(run("tree", path, scene)), [code])
 
+    def test_templates_can_be_played_with_keys_arrows_and_a_gamepad(self) -> None:
+        for template in ("2d", "platformer", "3d", "world", "balance"):
+            for name, held in run("input", str(REPO / "templates" / template))["data"]["actions"].items():
+                if not name.startswith("ui_"):
+                    self.assertTrue(held.get("gamepad"), (template, name))
+                    self.assertTrue(name == "jump" or {"Left", "Right", "Up", "Down"} & set(held["keys"]), (template, name))
+
+    @unittest.skipIf(os.name == "nt", "no head")
+    def test_reading_only_the_beginning(self) -> None:
+        found = subprocess.run(f"{shlex.quote(sys.executable)} {shlex.quote(str(REPO / 'bouldercat'))} docs | head -n 1", shell=True, capture_output=True, encoding="utf-8")
+        self.assertEqual((found.stdout, found.stderr), ("{\n", ""))
+
     def test_moving_files(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             game = Path(folder) / "game"
@@ -293,7 +305,7 @@ class WithEngine(unittest.TestCase):
         self.assertIn("script_error", codes(answer))
         (path / "tests" / "test_wrong.gd").write_text('extends RefCounted\n\n\nfunc test_wrong(t) -> void:\n\tt.eq(1, 2, "one")\n', encoding="utf-8")
         answer = run("test", str(path), "--filter", "test_wrong")
-        self.assertIn({"severity": "error", "code": "test_failed", "message": "test_wrong: one: expected 2, got 1", "file": "res://tests/test_wrong.gd", "line": 5}, answer["problems"])
+        self.assertIn({"severity": "error", "code": "test_failed", "message": "test_wrong: one: expected 2, got 1", "file": "res://tests/test_wrong.gd", "line": 5, "test": "res://tests/test_wrong.gd:test_wrong"}, answer["problems"])
 
     def test_changing_a_scene(self) -> None:
         path = Path(self.new("2d"))

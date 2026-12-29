@@ -10,6 +10,8 @@
   `docs/export.md`.
 - `export --platform web` opens the finished game in a browser without a window, when one is installed. It reports the errors
   and gives a picture: `docs/export.md`.
+- Repaired: `bench --baseline` could call a small game `heavier` because the graphics card was behind for a moment.
+- On Windows Godot now and then ends before it has begun, on a busy computer. The tools try again, or say so.
 
 Engine:
 

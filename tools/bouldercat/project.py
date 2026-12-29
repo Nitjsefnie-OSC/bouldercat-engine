@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from . import hints, progress
-from .engine import USER_FOLDER, work
+from .engine import BAD_START, USER_FOLDER, work
 from .result import REPO, Result, Stop, TemporaryFolder, together
 from .scenes import Scenes
 
@@ -350,7 +350,7 @@ class Game:
         if answered and code not in (0, 1):  # The two that the harness gives.
             self.result.problem("crash_when_quitting", f"All work was done, but then the engine crashed while quitting (exit code {code}).", severity="warning", hint="Often a script that still runs on a thread. End it in _exit_tree(), with wait_to_finish().")
         if not answered and not any(p["code"] in ("timeout", "game_quit") for p in self.result.problems):
-            self.result.problem("engine_stopped", f"The engine stopped early (exit code {code}).", hint="The last lines of the log are in data.log_tail.")
+            self.result.problem("engine_stopped", f"The engine stopped early (exit code {code}).", hint="A fault of Godot on Windows, now and then while it starts. Try again." if code == BAD_START else "The last lines of the log are in data.log_tail.")
             self.result.data["log_tail"] = self.log.tail[-20:]
 
 
@@ -715,6 +715,7 @@ def read_limits(text: str) -> dict[str, float]:
 
 _TIMES = ("frame_ms_median", "frame_ms_p99")
 _PEAKS = ("draw_calls", "primitives", "video_memory_mb", "memory_mb")
+_SPARE_MB = 8.0  # The Compatibility renderer takes a buffer of 2 MB more each time the card is behind. That is the computer, not the game.
 
 
 def read_baseline(name: str) -> dict[str, Any]:
@@ -741,6 +742,8 @@ def compare_with(result: Result, before: dict[str, Any], tolerance: float) -> No
         changes[name] = {"before": old, "now": new, "percent": round(change, 1)}
         if name in _TIMES and (now["counts_only"] or now.get("graphics_card") is False):
             continue  # A processor that imitates a card: every computer and every minute is different.
+        if name == "video_memory_mb" and now.get("renderer") == "gl_compatibility" and new - old < _SPARE_MB:
+            continue
         if change > tolerance:
             result.problem("slower" if name.startswith("frame") else "heavier", f"{name} went from {old} to {new} (+{change:.1f}%).", hint=f"Allowed is {tolerance}%.")
     now["changes"] = changes

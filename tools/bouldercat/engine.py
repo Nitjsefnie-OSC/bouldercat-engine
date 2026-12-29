@@ -23,6 +23,7 @@ STATE = Path(os.environ.get("BOULDERCAT_HOME") or REPO / ".bouldercat").absolute
 SOURCE = STATE / "source"
 ENGINE = REPO / "engine"
 UPSTREAM = json.loads((ENGINE / "upstream.json").read_text(encoding="utf-8"))
+BAD_START = 0xC06D007F  # On Windows Godot ends before it has begun, now and then on a busy computer: github.com/godotengine/godot/issues/125418
 
 
 def log(text: str) -> None:
@@ -133,7 +134,10 @@ def setup(result: Result) -> None:
 
 def version(path: str | Path) -> str:
     try:
-        done = run([str(path), "--headless", "--version"], capture_output=True, timeout=60)
+        for _ in range(3):
+            done = run([str(path), "--headless", "--version"], capture_output=True, timeout=60)
+            if done.returncode != BAD_START:
+                break
         lines, why = done.stdout.strip().splitlines(), done.stderr.strip()[-300:] or f"exit code {done.returncode}"
     except (OSError, subprocess.TimeoutExpired) as e:
         lines, why = [], str(e)

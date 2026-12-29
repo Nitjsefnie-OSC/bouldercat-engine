@@ -44,7 +44,7 @@ Understanding and changing a game:
 - MCP: `sound`, `texture`, `model`, `rename`, `format` and `unused` through the tool `more`, and the documentation as resources.
 - Games in C#: `setup --dotnet` gets the .NET version of Godot, and every command works. `check` compiles and gives the mistakes with file
   and line, and compares scenes with scripts in C# too. `export` makes them for Windows, Linux and macOS: `docs/csharp.md`.
-- A page for who comes from Unity: `docs/unity.md`.
+- A page for who comes from Unity: `docs/unity.md`, and one that makes a first game, from nothing to a web page: `docs/first-game.md`.
 
 Making what a game needs, without the internet:
 
@@ -92,6 +92,14 @@ Also new:
   `docs/export.md`.
 - `export --platform web` opens the finished game in a browser without a window, when one is installed. It reports the errors
   and gives a picture: `docs/export.md`.
+
+Engine:
+
+- Repaired: with SSAO or SSIL the last row or column of the picture stayed dark at some sizes, such as 1920 wide or 960 high.
+  Godot has this too. It showed most with DLSS or FSR in the Quality mode.
+- `view_test` and `free_lamps`: less work for the processor in worlds with many objects and moving lamps, with the same picture.
+- `BouldercatDLSS.get_framegen_reason()` tells why no extra frames are made.
+- `tests/measure/measure.py` measures the engine on a real graphics card: `docs/measuring.md`.
 
 Added for games with several players:
 

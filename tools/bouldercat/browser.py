@@ -22,7 +22,7 @@ from typing import Any
 from .result import Result, TemporaryFolder
 
 SECONDS = 2  # How long the game plays before the picture is made.
-OPENS_IN, PLAYS_IN = 30, 90  # Seconds that the page and the game get at most.
+OPENS_IN, PLAYS_IN = 75, 90  # Seconds that the page and the game get at most.
 MOST = 1 << 26  # Bytes of a report.
 _NAMES = ("chromium", "chromium-browser", "google-chrome", "google-chrome-stable", "microsoft-edge", "microsoft-edge-stable", "brave-browser", "firefox")
 _PLACES = {

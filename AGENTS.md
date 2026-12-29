@@ -45,10 +45,10 @@ For people: `--text`.
 
 | Question | File |
 |---|---|
-| Writing scenes and scripts, common mistakes | `docs/writing-games.md` |
-| A finished game to look at | `examples/downhill/` |
+| Scenes, scripts, common mistakes | `docs/writing-games.md` |
+| A first game; a finished one | `docs/first-game.md`, `examples/downhill/` |
 | Tests | `docs/testing.md` |
-| What a problem code means | `docs/problems.md` |
+| A problem code | `docs/problems.md` |
 | Seeing and controlling a game | `docs/playing.md` |
 | Games for computers, Android, the web | `docs/export.md` |
 | Sounds and music | `docs/sound.md` |

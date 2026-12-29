@@ -2346,7 +2346,7 @@ func _process(_delta: float) -> void:
         for other in (["--hidden", "3"], ["--hidden", "2", "--frames", "2"], ["--hidden", "2", "--axes", "move_right:move_left"]):
             self.assertEqual(run(*options, *other, "--continue")["problems"][0]["code"], "policy_differs")
         answer = run(*options, "--hidden", "2", "--population", "3000", "--limit", "1")
-        self.assertEqual((answer["problems"][0]["code"], answer["data"]["ended_by"]), ("nothing_learned", "limit"))
+        self.assertEqual(([p["code"] for p in answer["problems"]], answer["data"].get("ended_by")), (["nothing_learned"], "limit"), answer)
         self.assertEqual(policy.read_bytes(), second)  # Nothing was learned, so nothing is lost.
         self.assertEqual(Path(run(*options, "--hidden", "2")["data"]["before"]).read_bytes(), second)
         self.assertEqual(sorted(p.name for p in Path(path).glob("policy.*")), ["policy.before.json", "policy.json"])

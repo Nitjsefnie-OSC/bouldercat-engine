@@ -9,6 +9,7 @@ from typing import Any
 
 from . import csharp
 from .move import _BINARY, _COMPRESSED, _HOLE, _LOADS, _RELATIVE, _TEXTS
+from .recording import ENDING
 from .scenes import _walk
 
 # Only what belongs to a game. A script for building it, a license or a text about it is left alone.
@@ -126,7 +127,7 @@ class Leads:
 def unused(project: Path) -> dict[str, Any]:
     leads = Leads(project)
     main = {f for f in leads.files if f in ("res://project.godot", "res://export_presets.cfg", "res://default_bus_layout.tres", "res://openxr_action_map.tres", "res://override.cfg") or f.endswith((".gdextension", "/plugin.cfg", ".md", ".csproj"))}
-    tests = {f for f in leads.files if posixpath.basename(f).startswith("test_") and f.endswith(".gd")}
+    tests = {f for f in leads.files if posixpath.basename(f).startswith("test_") and f.endswith(".gd") or f.endswith(ENDING)}
     for plugin in [f for f in main if f.endswith("/plugin.cfg")]:  # It names its script without the folder.
         main |= {f for f in leads.files if posixpath.dirname(f) == posixpath.dirname(plugin) and f.endswith(".gd")}
     # Add-ons are the work of others, and come as a whole.

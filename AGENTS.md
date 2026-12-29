@@ -9,7 +9,7 @@ Your games can be anywhere; from another folder use the full path of the command
 ```sh
 ./bouldercat doctor                          # what is there, what is missing
 ./bouldercat setup                           # downloads the official Godot 4.8 (checked by checksum)
-./bouldercat new my_game --template 2d       # or platformer, racing, shooter, complete, 3d, world, balance
+./bouldercat new my_game --template 2d       # or platformer, racing, shooter, multiplayer, complete, 3d, world, balance
 ./bouldercat check my_game                   # loads every script, scene and resource
 ./bouldercat test my_game                    # runs test_* functions
 ./bouldercat shot my_game --at 1,3           # makes pictures; look at them
@@ -53,16 +53,17 @@ For people: `--text`.
 | Games for computers, Android, the web | `docs/export.md` |
 | Sounds and music | `docs/sound.md` |
 | Brick, grass; trees, people | `docs/materials.md`, `docs/models.md` |
-| A game from the side with jumping | `docs/platform-games.md` |
-| A race with cars and rivals | `docs/racing-games.md` |
-| A shooter | `docs/shooters.md` |
-| Menus, settings, keys, pause, saving, languages | `docs/complete-games.md` |
-| Large open worlds: ground, roads, caves, forests, paths, water, crowds, sky | `docs/open-worlds.md` |
+| Jumping, from the side | `docs/platform-games.md` |
+| A race with rivals | `docs/racing-games.md` |
+| Shooters | `docs/shooters.md` |
+| Menus, settings, keys, pause, languages | `docs/complete-games.md` |
+| Large open worlds: ground, roads, caves, forests, paths, water, sky | `docs/open-worlds.md` |
 | A style for the whole game: film, cartoon, ink, pixels | `docs/looks.md` |
-| Things that break, abilities, inventory, quests, enemies, movement, conversations, cameras, saving | `docs/gameplay.md` |
+| Several players | `docs/multiplayer.md` |
+| Abilities, inventory, quests, enemies, movement, conversations, cameras, saving | `docs/gameplay.md` |
 | From Unreal or Unity, or C# | `docs/unreal.md`, `docs/unity.md`, `docs/csharp.md` |
 | Neural networks, learning | `docs/neural-networks.md` |
-| Every computer | `docs/every-computer.md` |
+| Any computer | `docs/every-computer.md` |
 | Tasks with a score | `docs/tasks.md` |
 | Measuring speed | `docs/measuring.md` |
 | MCP | `docs/mcp.md` |

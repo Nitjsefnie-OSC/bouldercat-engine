@@ -25,7 +25,7 @@ You need Python 3.10 or newer. With Node.js:
 
 ```sh
 npx bouldercat setup                        # the official Godot 4.8, checked by checksum
-npx bouldercat new my_game --template 3d    # or 2d, platformer, racing, shooter, complete, world, balance
+npx bouldercat new my_game --template 3d    # or 2d, platformer, racing, shooter, multiplayer, complete, world, balance
 npx bouldercat test my_game
 ```
 
@@ -68,6 +68,8 @@ npx bouldercat connect my_game claude codex # writes the file that each of them 
   called it. `debug` also stops at any line, tells what every variable is there, and shows what each next line changes. [See it below](#why-does-this-enemy-never-die).
 - **Nothing happens, and there is no error.** `why my_game Coin touches Player` asks the running game and answers with the reason and the
   repair: hidden, behind something, another collision layer, a signal that nobody listens to. [How](docs/debugging.md)
+- **An agent can't be two players at once.** `play --players 3` runs three games that play together over a network with delay
+  and loss, and tells what each player sees and where they differ.
 - **You are not tied to anyone.** A plain command line, plain text files and open standards. No account, and nothing is sent
   anywhere.
 
@@ -107,7 +109,7 @@ Line 13 never lets the health drop below 1. The answer also has every variable a
 |---|---|
 | `doctor` | what is there and what is missing |
 | `setup` | download the official Godot 4.8, for Windows, Linux or a Mac; with `--dotnet` the version for [games in C#](docs/csharp.md) |
-| `new` | make a project from one of eight templates: [games to start from](#games-to-start-from) |
+| `new` | make a project from one of nine templates: [games to start from](#games-to-start-from) |
 | `check` | load every script, scene, shader and resource, and find what Godot leaves out of a scene in silence; with `--fix` it repairs what can only have been meant in one way, with `--unused` it lists the files that nothing uses |
 | `format` | give all scripts one style, without changing what they do |
 | `outline`, `find` | understand a game that somebody else made: all of it in few words, and where something is made and who uses it |
@@ -192,6 +194,12 @@ into the night. Its track is a list of places, and there is no model, picture or
 
 `new my_game --template shooter` gives a [shooter](docs/shooters.md): five waves of robots on the roofs of a city, with three weapons.
 Its map is letters in a script. In the picture a script plays, with numbers alone. [Play it yourself](https://laaielichter.github.io/bouldercat-engine/shooter/).
+
+<a href="https://laaielichter.github.io/bouldercat-engine/multiplayer/"><img src="site/img/multiplayer.webp" alt="Eight cats push each other off a green island that sinks into the sea piece by piece, until one dry cat is left" width="560"></a>
+
+`new my_game --template multiplayer` gives a [game for up to eight players](docs/multiplayer.md): an island sinks, and the last dry cat wins.
+Your own cat moves at once, also when the server is far away, and `play --players 3` plays it with three players over a bad line.
+[Play it yourself](https://laaielichter.github.io/bouldercat-engine/multiplayer/) against bots.
 
 `complete` has [everything around a game](docs/complete-games.md): a start menu, settings that are kept, other keys, a pause,
 saving, an end and credits, in two languages. The other templates are `2d`, `3d`, `world` and `balance`.

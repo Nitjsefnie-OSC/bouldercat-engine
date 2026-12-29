@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import collections
+import copy
 import hashlib
 import itertools
 import json
@@ -73,7 +74,7 @@ _EXCEPTION = re.compile(r"(?:[A-Za-z_]\w*\.)*\w*Exception: ")
 _PLACE_IN_TEXT = re.compile(r"^(?P<file>res://.+?):(?P<line>\d+) - (?P<message>.+)$")
 _CODE = {"SCRIPT ERROR": "script_error", "SHADER ERROR": "shader_error", "USER ERROR": "push_error", "USER WARNING": "push_warning"}
 # Remarks of the engine that say nothing about the project.
-_IGNORE = ("ObjectDB instances leaked at exit", "resources still in use at exit", "RID allocations of type", "Pages in use exist at exit", "were leaked at exit", "was leaked at exit", "Stack underflow! (Engine Bug)", "Index p_level = ", "changing V-Sync mode is not supported", "Failed to read the root certificate store", "Plugin is not attached to debugger", "Couldn't get the CPU model.")
+_IGNORE = ("ObjectDB instances leaked at exit", "resources still in use at exit", "RID allocations of type", "Pages in use exist at exit", "were leaked at exit", "was leaked at exit", "Stack underflow! (Engine Bug)", "Index p_level = ", "changing V-Sync mode is not supported", "Failed to read the root certificate store", "Plugin is not attached to debugger", "The ENetConnection instance isn't currently active", "Host already destroyed.", "Couldn't get the CPU model.")
 
 # Godot 4.8 sometimes crashes while quitting after an import, when all work is done: the thread that reads the class
 # reference still asks for the editor.
@@ -290,7 +291,7 @@ class Game:
         self.result, self.log = result, Log(result, project)
         self.log.advice = job["mode"] == "check"
         self.saves = Saves(project, window)
-        self.coverage = coverage
+        self.coverage = copy.copy(coverage)  # What is left to reach is shared by all games.
         self.process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={**os.environ, **(environment or {}), **(coverage.environment() if coverage else {}), Saves.VARIABLE: self.saves.folder.name, "BOULDERCAT_JOB": json.dumps(job)}, start_new_session=os.name != "nt")
         # With a limit, so that a game that never stops printing waits for us instead of filling the memory.
         self.lines: queue.Queue[str | None] = queue.Queue(maxsize=10000)
@@ -899,6 +900,8 @@ def wrong_step(command: dict[str, Any]) -> str:
     if known is None:
         return f"Unknown cmd {command['cmd']!r}. Known: {', '.join(_FIELDS)}."
     unknown = [k for k in command if k != "cmd" and k not in known]
+    if set(unknown) & {"players", "same", "join", "leave", "net"}:
+        return f"{', '.join(unknown)}: for a game that was started with several players, such as with --players 2. See docs/multiplayer.md."
     if unknown:
         return f"Unknown: {', '.join(unknown)}. Known for {command.get('cmd', 'step')}: {', '.join(known) or 'nothing'}."
     actions, keys = command.get("actions", []), command.get("keys", [])
@@ -1039,7 +1042,10 @@ class Session:
 
 
 def play(result: Result, engine: str, project: Path, steps: list[dict[str, Any]], **options: Any) -> None:
-    session = Session(engine, project, window=options.pop("window") or any(s.get("image") or s.get("describe") or "strip" in s for s in steps), **options)
+    from .network import begin
+
+    looks = [part for s in steps for part in (s, *(p for p in (s.get("players") or {}).values() if isinstance(p, dict)))]
+    session = begin(engine, project, window=options.pop("window") or any(s.get("image") or s.get("describe") or "strip" in s for s in looks), **options)
     try:
         observations = [session.first]
         for step in steps:

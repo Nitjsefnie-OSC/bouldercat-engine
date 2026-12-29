@@ -337,7 +337,7 @@ class _Repairs:
             name = re.match(r"Nothing in this game or the engine has (a function )?(?:a )?\"(\w+)\"", message)
             meant = re.match(r"Did you mean (\w+)\?|\w+ is a name of Godot 3. Now it is (?:\w+\.)?(\w+)", hint)
             if name and meant and name[2] not in _LEFT_ALONE:
-                place = rf"(?<=\.){name[2]}(?=\s*\()" if name[1] else rf"((?:\$(?:[\w%/]+|[\"']\0+[\"'])|(?<![\w)\]%])%\w+|\bget_parent\(\)|\bget_tree\(\)|\bself)\.){name[2]}\b"
+                place = rf"(?<=\.){name[2]}(?=\s*\()" if name[1] else rf"((?:\$(?:[\w%/]+|[\"']\0+[\"'])|(?<![\w)\]%])%\w+|\bget_(?:parent|tree|viewport|window)\(\)|\bself)\.){name[2]}\b"
                 return [_swap(line, bare, place, (meant[1] or meant[2]) if name[1] else rf"\1{meant[1] or meant[2]}")], meant[1] or meant[2]
         elif code in ("script_node_missing", "script_action_missing", "script_file_missing") or "Preload file" in message:
             wrong = re.search(r"unique name %(.+)\.$|^There is no file (.+)\.$|\"(.+?)\"", message)

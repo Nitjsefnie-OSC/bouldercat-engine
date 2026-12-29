@@ -35,7 +35,7 @@ from bouldercat.cli import call, parser  # noqa: E402
 from bouldercat.debug import Place, only_looks  # noqa: E402
 from bouldercat.env import Env  # noqa: E402
 from bouldercat.mcp import Server  # noqa: E402
-from bouldercat.project import Log, Saves, has_screen, wrong_step  # noqa: E402
+from bouldercat.project import Log, Saves, compare_with, has_screen, wrong_step  # noqa: E402
 from bouldercat.result import Result, Stop  # noqa: E402
 from bouldercat.train import compute  # noqa: E402
 from bouldercat.unused import unused  # noqa: E402
@@ -75,6 +75,18 @@ class WithoutEngine(unittest.TestCase):
                 self.assertTrue(run("new", str(game), "--template", template)["ok"])
                 picture = re.search(r'^boot_splash/image="res://(.+)"$', (game / "project.godot").read_text(encoding="utf-8"), re.M)
                 self.assertTrue(picture and (game / picture[1]).is_file(), template)
+
+    def test_a_card_that_is_behind_makes_no_game_heavier(self) -> None:
+        def heavier(renderer: str, more: float) -> list[str]:
+            peaks = {"draw_calls": 136.0, "primitives": 13001.0, "video_memory_mb": 8.571, "memory_mb": 55.2}
+            before = {"measured": {"frame_ms_median": 20.9, "frame_ms_p99": 29.4}, "peaks": peaks, "renderer": renderer, "counts_only": True}
+            result = Result("bench")
+            result.data.update(before, peaks={**peaks, "video_memory_mb": 8.571 + more})
+            compare_with(result, before, 1.0)
+            return [p["code"] for p in result.problems]
+        self.assertEqual(heavier("gl_compatibility", 2.0081), [])  # What a Mac of GitHub gave: one buffer more.
+        self.assertEqual(heavier("gl_compatibility", 8.1), ["heavier"])
+        self.assertEqual(heavier("forward_plus", 2.0081), ["heavier"])
 
     def test_wrong_use_is_explained(self) -> None:
         for arguments in (["nonsense"], ["shot", "--at", "x", "."], ["run", "--seconds", "nan"], ["run", "--timeout", "0"], ["bench", "--rounds", "0"], ["train", "--frames", "0"], ["mcp", "--nonsense"], ["new"], ["new", __file__], ["features", "nonsense"]):

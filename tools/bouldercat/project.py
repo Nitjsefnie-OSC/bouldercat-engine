@@ -837,6 +837,7 @@ def read_limits(text: str) -> dict[str, float]:
 
 _TIMES = ("frame_ms_median", "frame_ms_p99")
 _PEAKS = ("draw_calls", "primitives", "video_memory_mb", "memory_mb")
+_SPARE_MB = 8.0  # The Compatibility renderer takes a buffer of 2 MB more each time the card is behind. That is the computer, not the game.
 
 
 def read_baseline(name: str) -> dict[str, Any]:
@@ -863,6 +864,8 @@ def compare_with(result: Result, before: dict[str, Any], tolerance: float) -> No
         changes[name] = {"before": old, "now": new, "percent": round(change, 1)}
         if name in _TIMES and (now["counts_only"] or now.get("graphics_card") is False):
             continue  # A processor that imitates a card: every computer and every minute is different.
+        if name == "video_memory_mb" and now.get("renderer") == "gl_compatibility" and new - old < _SPARE_MB:
+            continue
         if change > tolerance:
             result.problem("slower" if name.startswith("frame") else "heavier", f"{name} went from {old} to {new} (+{change:.1f}%).", hint=f"Allowed is {tolerance}%.")
     now["changes"] = changes

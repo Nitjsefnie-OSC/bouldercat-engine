@@ -307,6 +307,18 @@ class WithEngine(unittest.TestCase):
         answer = run("test", str(path), "--filter", "test_wrong")
         self.assertIn({"severity": "error", "code": "test_failed", "message": "test_wrong: one: expected 2, got 1", "file": "res://tests/test_wrong.gd", "line": 5, "test": "res://tests/test_wrong.gd:test_wrong"}, answer["problems"])
 
+    def test_moving_in_a_game(self) -> None:
+        path = Path(self.new("2d"))
+        for name, old, new in (("main.tscn", "[gd_scene ", '[gd_scene uid="uid://bbbbbbbbbbbb1" '), ("project.godot", '"res://main.tscn"', '"uid://bbbbbbbbbbbb1"')):
+            text = (path / name).read_text(encoding="utf-8")
+            self.assertIn(old, text)
+            (path / name).write_text(text.replace(old, new, 1), encoding="utf-8")
+        self.assertEqual(run("check", str(path))["problems"], [])
+        for old, new in (("main.tscn", "levels/first.tscn"), ("player.gd", "actors/"), ("coin.tscn", "things/gold.tscn")):
+            self.assertEqual(run("move", str(path), old, new)["problems"], [])
+        for command in ("check", "run"):
+            self.assertEqual(run(command, str(path))["problems"], [], command)
+
     def test_changing_a_scene(self) -> None:
         path = Path(self.new("2d"))
         main = path / "main.tscn"

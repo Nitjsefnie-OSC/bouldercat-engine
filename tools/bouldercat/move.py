@@ -138,5 +138,6 @@ def move(result: Result, project: Path, source: str, target: str, *, dry_run: bo
     for a, b in [(old, new), *along]:
         a.rename(b)
     # The engine has lists with the old place in them. This makes the next command look again.
-    (project / ".bouldercat" / "imported").unlink(missing_ok=True)
+    for stale in (".bouldercat/imported", ".godot/uid_cache.bin"):
+        (project / stale).unlink(missing_ok=True)
     result.next.append(f'./bouldercat check "{project}"')

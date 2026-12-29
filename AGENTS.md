@@ -52,19 +52,19 @@ For people there is `--text`.
 | What a problem code means | `docs/problems.md` |
 | Seeing, hearing and controlling a game | `docs/playing.md` |
 | Games for Windows, Linux, macOS, the web | `docs/export.md` |
-| A game from the side, with jumping | `docs/platform-games.md` |
-| A race with cars and rivals | `docs/racing-games.md` |
+| A game from the side | `docs/platform-games.md` |
+| A race with rivals | `docs/racing-games.md` |
 | A shooter | `docs/shooters.md` |
-| Menus, settings, keys, pause, saving, languages | `docs/complete-games.md` |
+| Menus, settings, pause, saving, languages | `docs/complete-games.md` |
 | Open worlds: ground, roads, forests, water, weather | `docs/open-worlds.md` |
 | Pixel art that moves | `docs/sprites.md` |
 | A style for the whole game | `docs/looks.md` |
 | A game for several players | `docs/multiplayer.md` |
 | Things that break, enemies, movement, talking, cameras | `docs/gameplay.md` |
-| Finding the right numbers | `docs/tuning.md` |
+| Finding right numbers | `docs/tuning.md` |
 | You know Unreal Engine 5: what to use here | `docs/unreal.md` |
 | Neural networks, learning | `docs/neural-networks.md` |
-| Running on every computer | `docs/every-computer.md` |
+| For every computer | `docs/every-computer.md` |
 | Tasks with a score, to compare agents | `docs/tasks.md` |
 | Measuring speed | `docs/measuring.md` |
 | MCP | `docs/mcp.md` |

@@ -54,7 +54,7 @@ class Games(unittest.TestCase):
         return run("play", path, "--steps", json.dumps(steps), *(f"--{k}={v}" for k, v in options.items()))
 
     def test_templates_play_themselves_to_the_end(self) -> None:
-        for template, seconds in (("2d", 15), ("3d", 10), ("balance", 10), ("platformer", 40), ("world", 60)):
+        for template, seconds in (("2d", 15), ("3d", 10), ("balance", 10), ("platformer", 40), ("complete", 40), ("world", 60)):
             with self.subTest(template):
                 answer = self.play(self.new(template), {"bot": True, "frames": seconds * 60, "until": {"done": True}, "nodes": False})
                 self.assertEqual(answer["problems"], [])

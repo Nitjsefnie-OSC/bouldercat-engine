@@ -43,6 +43,10 @@ func agent_state() -> Dictionary:
 	return {"page": "settings" if settings.visible else "credits" if credits.visible else "menu"}
 
 
+func agent_done() -> bool:
+	return false # The level tells when it is over.
+
+
 ## A player who wants to play begins a new game. The key goes up and down, as a finger does.
 func agent_play() -> Array:
 	if not main.visible or Engine.get_process_frames() % 20 >= 2:

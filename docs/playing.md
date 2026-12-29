@@ -195,7 +195,7 @@ func agent_play() -> Array: # Asked in every frame, but only while a tool plays.
   first. A test can do it too: `await t.step({"bot": true, "frames": 3600, "until": {"done": true}})`.
 - Take chance in it from a `RandomNumberGenerator` of your own with a seed, and not from `randf()`. Else the game goes another way
   when it plays itself than with the same input from outside.
-- All templates have it. A larger one is a script of its own: `bot.gd` in `platformer` and `shooter`.
+- All templates have it. A larger one is a script of its own: `bot.gd` in `platformer`, `shooter` and `complete`.
 
 ## Without a graphics card
 

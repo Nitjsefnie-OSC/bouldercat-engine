@@ -38,7 +38,8 @@ Games. Nothing of theirs is in this repository; what is alike was written from w
 | Large World Coordinates | only when Godot is built with `precision=double` | Partly |
 | Water | `BcWater` and `BcFloater`, and `BcFlow` for brooks and rivers with a current: `docs/open-worlds.md`. No view from below, and waves don't get lower near the shore | Partly |
 | Sky Atmosphere, volumetric clouds, weather | `BcSky`: time of day, seven kinds of weather, wet and white ground: `docs/open-worlds.md`. Clouds are a flat layer | Partly |
-| Modeling tools | `CSGShape3D`, `GridMap`, `SurfaceTool`; models from Blender through glTF | Partly |
+| Modeling tools | `model`: things from a list of parts; `CSGShape3D`, `GridMap`, `SurfaceTool`; models from Blender through glTF | Partly |
+| Fab, Megascans | `texture`, `model` and `sound` make them: 28 materials, 40 things and 33 sounds, without a shop. No scans of real things | Partly |
 
 ## Physics
 

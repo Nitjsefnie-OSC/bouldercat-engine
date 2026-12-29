@@ -22,11 +22,12 @@ import unittest.mock
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from random import Random
 from xml.etree import ElementTree
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "tools"))
-from bouldercat import actions, android, api, browser, effects, engine, export, hearing, hints, materials, music, tasks, texture  # noqa: E402
+from bouldercat import actions, android, api, browser, effects, engine, export, hearing, hints, materials, model, models, music, tasks, texture  # noqa: E402
 from bouldercat.cli import call, parser  # noqa: E402
 from bouldercat.env import Env  # noqa: E402
 from bouldercat.mcp import Server  # noqa: E402
@@ -404,6 +405,20 @@ class WithoutEngine(unittest.TestCase):
                              ({"meters": 1, "layers": [{"shape": "spots", "width": 3}]}, "half"), ({"meters": 1, "layers": [{"where": {"from": 1}}]}, "rim"), ({"meters": 1, "layers": [{"cells": 0}]}, "256"), ({"meters": 1, "layers": [{"raise": float("nan")}]}, "number"), ({"meters": 1, "seed": 2, "layers": [{}]}, "seed")):
             with self.assertRaises(texture.Wrong) as caught:
                 texture.check(recipe)
+            self.assertIn(word, str(caught.exception))
+
+    def test_recipes_of_models(self) -> None:
+        for kind, (_, make) in models.KINDS.items():
+            for seed in range(6):
+                recipe = make(Random(seed), "#3366cc" if seed % 2 else "")
+                model.check(json.loads(json.dumps(recipe)))
+            self.assertEqual(make(Random(1), ""), make(Random(1), ""), kind)
+        box = {"shape": "box", "size": 1}
+        for recipe, word in (({}, "parts"), ({"parts": []}, "1 to 500"), ({"parts": [{}]}, "no shape"), ({"parts": [{"shape": "cube"}]}, "box"), ({"parts": [{"shape": "box"}]}, "size"), ({"parts": [{**box, "size": [1, 0, 1]}]}, "more than 0"), ({"parts": [{**box, "radius": 1}]}, "taper"),
+                             ({"parts": [{**box, "material": "glass"}]}, "materials"), ({"parts": [{**box, "color": "red"}]}, "#8a4b32"), ({"parts": [{**box, "repeat": 4}]}, "step"), ({"parts": [{**box, "mirror": "y"}]}, "xz"), ({"parts": [box, {"parts": [box, {**box, "at": 1}]}]}, "part 2.2 (box)"),
+                             ({"parts": [{"shape": "plate", "depth": 1, "line": [[0, 0], [1, 1], [1, 0], [0, 1]]}]}, "cross"), ({"parts": [{"shape": "turned", "line": [[-1, 0], [1, 1]]}]}, "below 0"), ({"parts": [{"shape": "tube", "radius": 0.1, "line": [[0, 0, 0], [0, 0, 0]]}]}, "twice"), ({"parts": [box], "materials": {"a": {"shiny": 1}}}, "rough")):
+            with self.assertRaises(model.Wrong) as caught:
+                model.check(recipe)
             self.assertIn(word, str(caught.exception))
 
     def test_making_sounds(self) -> None:
@@ -1246,6 +1261,88 @@ print(json.dumps({{'type': 'result', 'usage': {{'input_tokens': 10 * number, 'ca
             self.assertIn("(APK Signature Scheme v2): true", done.stdout, done.stderr)
         self.assertEqual(codes(run("export", str(path), "--platform", "android", "--key", str(path / "my.pem"))), ["usage"])
         self.assertEqual(codes(run("export", str(path), "--platform", "web", "--install")), ["usage"])
+
+    def test_models(self) -> None:
+        # Every kind twice, on four engines at once.
+        jobs = [{"recipe": make(Random(seed), ""), "materials": {}, "seed": seed, "moves": False, "leaves": "", "file": ""} for _, make in models.KINDS.values() for seed in (1, 2)]
+        with tempfile.TemporaryDirectory() as folder:
+            def build(number: int) -> list[dict]:
+                (place := Path(folder) / str(number)).mkdir()
+                return model._build(engine.find(None)["path"], [{**job, "file": str(place / f"{i}.res")} for i, job in enumerate(jobs[number::4])], place, 200)
+
+            with ThreadPoolExecutor(4) as together:
+                for number, answers in enumerate(together.map(build, range(4))):
+                    for answer, kind in zip(answers, [kind for kind in models.KINDS for _ in range(2)][number::4]):
+                        self.assertNotIn("wrong", answer, kind)
+                        self.assertEqual(answer["floats"], [], kind)
+                        self.assertTrue(-1.5 < answer["lowest"] < 0.05 and 0 < answer["triangles"] < 13000 and max(answer["size"]) < 12, (kind, answer["lowest"], answer["triangles"], answer["size"]))
+                        self.assertTrue(answer["solids"] or kind in ("bush", "grass", "fern", "flower"), kind)
+
+    def test_models_in_a_game(self) -> None:
+        path = Path(self.new("3d"))
+        made = run("model", str(path), "models/crate", "--make", "crate", "--moves")
+        self.assertEqual((made["problems"], made["data"]["scene"], made["data"]["size"]), ([], "res://models/crate.tscn", [1.0, 1.0, 1.0]), made)
+        self.assertTrue(Path(made["data"]["picture"]).is_file())
+        again = run("model", str(path), "models/again", "--recipe", made["data"]["recipe"])
+        self.assertEqual(again["data"]["triangles"], made["data"]["triangles"], again)
+        run("texture", str(path), "textures/wall", "--make", "plaster", "--size", "64")
+        house = run("model", str(path), "models/house", "--make", "house", "--use", "wall=textures/wall")
+        self.assertEqual((house["ok"], house["problems"]), (True, []), house)
+        trees = run("model", str(path), "models/tree", "--make", "tree", "--count", "2")
+        self.assertEqual([m["scene"] for m in trees["data"]["models"]], ["res://models/tree_1.tscn", "res://models/tree_2.tscn"], trees)
+        self.assertFalse((path / ".bouldercat" / "row.tscn").exists())
+        high = run("model", str(path), "models/high", "--recipe", '{"parts": [{"shape": "box", "size": 1, "at": [0, 0.5, 0]}, {"shape": "ball", "radius": 0.2, "at": [0, 3, 0]}]}')
+        self.assertEqual(([p["code"] for p in high["problems"]], "2 (ball)" in high["problems"][0]["message"]), (["part_floats"], True), high)
+        for arguments, code in ((("models/a", "--make", "nothing"), "model_unknown"), (("../a", "--make", "rock"), "outside_project"), (("models/a",), "usage"), (("models/a", "--recipe", '{"parts": 1}'), "bad_recipe"), (("models/a", "--make", "rock", "--use", "wall=textures/wall"), "usage")):
+            self.assertEqual(codes(run("model", str(path), *arguments)), [code], arguments)
+        (path / "yard.tscn").write_text('[gd_scene load_steps=3 format=3]\n\n[ext_resource type="PackedScene" path="res://models/crate.tscn" id="1"]\n\n[sub_resource type="WorldBoundaryShape3D" id="1"]\n\n[node name="Yard" type="StaticBody3D"]\n\n[node name="Ground" type="CollisionShape3D" parent="."]\nshape = SubResource("1")\n\n[node name="Crate" parent="." instance=ExtResource("1")]\ntransform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0)\n', encoding="utf-8")
+        (path / "tests" / "test_models.gd").write_text("""extends RefCounted
+
+
+func test_crate_lands(t) -> void:
+	var yard: Node3D = await t.scene("res://yard.tscn")
+	await t.frames(120)
+	t.near(yard.get_node("Crate").position.y, 0.0, 0.05)
+
+
+func test_through_the_door_and_not_through_the_wall(t) -> void:
+	var house: Node3D = await t.scene("res://models/house.tscn")
+	await t.frames(3)
+	var person := PhysicsShapeQueryParameters3D.new()
+	person.shape = CapsuleShape3D.new()
+	person.shape.radius = 0.3
+	person.shape.height = 1.7
+	person.motion = Vector3(0, 0, -4)
+	var ways := []
+	for i in 37:
+		person.transform.origin = Vector3(-1.8 + i * 0.1, 1.2, 5.0)
+		ways.append(house.get_world_3d().direct_space_state.cast_motion(person)[0])
+	t.ok(ways.max() == 1.0, "the door is open")
+	t.ok(ways.count(1.0) < 8 and ways.min() < 0.6, "and the wall is closed")
+
+
+func test_leaves(t) -> void:
+	var mesh: ArrayMesh = load("res://models/tree_1.res")
+	var names := range(mesh.get_surface_count()).map(func(i: int) -> String: return mesh.surface_get_name(i))
+	t.eq(mesh.surface_get_material(names.find("leaves")).shader.resource_path, "res://addons/bouldercat/leaves.gdshader")
+	t.ok(mesh.surface_get_array_len(names.find("leaves")) > 1000)
+""", encoding="utf-8")
+        answer = run("test", str(path))
+        self.assertEqual((answer["ok"], answer["problems"]), (True, []), answer)
+        self.assertEqual(run("check", str(path))["problems"], [])
+
+    def test_a_scene_without_a_camera(self) -> None:
+        path = Path(self.new("2d"))
+        (path / "enemy.tscn").write_text('[gd_scene format=3]\n\n[node name="Enemy" type="Node2D"]\n\n[node name="Body" type="Polygon2D" parent="."]\ncolor = Color(1, 0, 0, 1)\npolygon = PackedVector2Array(-20, -20, 20, -20, 20, 20, -20, 20)\n', encoding="utf-8")
+        (path / "thing.tscn").write_text('[gd_scene load_steps=2 format=3]\n\n[sub_resource type="BoxMesh" id="1"]\n\n[node name="Thing" type="MeshInstance3D"]\nmesh = SubResource("1")\n', encoding="utf-8")
+        seen = run("shot", str(path), "--scene", "res://enemy.tscn", "--describe", "--at", "0.1")
+        self.assertIn("a camera of the tool", seen["data"]["seen_with"])
+        body = seen["data"]["pictures"][0]["seen"][0]
+        self.assertEqual((body["path"], body["x"] + body["width"] // 2), ("Enemy/Body", 320), seen)  # The game is 640 wide.
+        seen = run("shot", str(path), "--scene", "res://thing.tscn", "--at", "0.1,0.2")
+        self.assertEqual((seen["problems"], "light" in seen["data"]["seen_with"]), ([], True), seen)
+        self.assertNotEqual(*(Path(p["path"]).read_bytes() for p in seen["data"]["pictures"]))
+        self.assertNotIn("seen_with", run("shot", str(path), "--at", "0.1")["data"])
 
     def test_materials(self) -> None:
         path = Path(self.new("3d"))

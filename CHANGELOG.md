@@ -21,6 +21,10 @@ First version, experimental.
 - `texture` makes materials for a game without the internet: 28 kinds such as brick, grass, planks and lava, in their real size and
   without a seam, or as small tiles for a 2D game. A recipe of your own gives any other: `docs/materials.md`.
   With `--ground` it makes one material for `BcTerrain` and `BcCaves` in which grass, rock, snow and dirt go over into each other.
+- `model` makes 3D things without the internet: 40 kinds such as trees, rocks, crates and a house to walk into, or your own from a
+  list of parts. Each is a scene with its shapes for the physics, fewer triangles far away and leaves that move in the wind:
+  `docs/models.md`.
+- `shot --scene` shows a scene without a camera, such as one enemy or one model, from all sides.
 - `check` warns when a picture in 3D flickers far away, because nobody opened it in the editor: `texture_flickers`.
 - `sound` makes sounds and music for a game without the internet: 33 kinds from a jump to rain, and eight moods of music that go
   round without a seam. And it tells in words how a sound sounds, for agents that can't hear: `docs/sound.md`.

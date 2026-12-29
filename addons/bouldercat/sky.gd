@@ -85,6 +85,7 @@ var _rain: GPUParticles3D
 var _snow: GPUParticles3D
 var _roofs: GPUParticlesCollisionHeightField3D
 var _dry := {} # Of each wet material: how it is without rain.
+var _own_snow := {}
 var _cover: ShaderMaterial
 var _warned := false
 var _random := RandomNumberGenerator.new()
@@ -454,12 +455,18 @@ func _show_on_ground() -> void:
 				_warned = true
 				push_warning("There is an empty place in `outside` of %s: that material didn't exist yet. Set `outside` later." % name)
 			continue
+		if material is ShaderMaterial:
+			material.set_shader_parameter(&"wet", wet) # Such as ground.gdshader. Others don't mind.
+			material.set_shader_parameter(&"wind", wind())
+			if material not in _own_snow:
+				_own_snow[material] = material.shader != null and material.shader.get_shader_uniform_list().any(func(about: Dictionary) -> bool: return about.name == "white")
+			if _own_snow[material]: # Such as leaves.gdshader: what moves takes its snow along.
+				material.set_shader_parameter(&"white", white)
+				continue
 		if white > 0.0 and material.next_pass == null:
 			material.next_pass = _cover
 		elif white == 0.0 and material.next_pass == _cover:
 			material.next_pass = null
-		if material is ShaderMaterial:
-			material.set_shader_parameter(&"wet", wet) # Such as ground.gdshader. Others don't mind.
 		if material is not BaseMaterial3D:
 			continue
 		if material not in _dry:

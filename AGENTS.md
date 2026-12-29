@@ -52,13 +52,13 @@ For people there is `--text`.
 | Seeing and controlling a game | `docs/playing.md` |
 | A finished game for Windows, Linux, macOS, Android or the web | `docs/export.md` |
 | Sounds and music | `docs/sound.md` |
-| Brick, grass, metal | `docs/materials.md` |
+| Brick, grass; trees, houses | `docs/materials.md`, `docs/models.md` |
 | A game from the side with jumping | `docs/platform-games.md` |
 | A race with cars and rivals | `docs/racing-games.md` |
-| Start menu, settings, keys, pause, saving, credits, languages | `docs/complete-games.md` |
+| Menus, settings, keys, pause, saving, languages | `docs/complete-games.md` |
 | Large open worlds: ground, roads, caves, forests, water, crowds, sky and weather, loading in cells | `docs/open-worlds.md` |
 | A style for the whole game: film, cartoon, ink, pixels | `docs/looks.md` |
-| Things that break, abilities, behavior of enemies, finding cover or a seat, natural movement, conversations, cameras, saving a game | `docs/gameplay.md` |
+| Things that break, abilities, behavior of enemies, finding cover, natural movement, conversations, cameras, saving a game | `docs/gameplay.md` |
 | You know Unreal Engine 5: what to use here | `docs/unreal.md` |
 | Neural networks in a game, learning | `docs/neural-networks.md` |
 | Running well on every computer | `docs/every-computer.md` |

@@ -114,6 +114,16 @@ def parser() -> Parser:
     p.add_argument("--moves", action="store_true", help="for something that moves or is turned: the pictures stick to it, and not to the world")
     p.add_argument("--pixels", type=int, default=0, choices=(8, 16, 32, 64), help="instead, a tile for a 2D game with large points, so many wide")
     p.add_argument("--colors", type=int, default=8, choices=range(2, 33), metavar="2..32", help="with --pixels: how many colors (default 8)")
+    p = add("model", "Make a 3D thing for a game, such as a tree, a rock, a crate or a house: a scene with its mesh and its shapes for the physics.", True)
+    p.add_argument("file", nargs="?", default="", help="such as models/oak, for models/oak.tscn and models/oak.res (default: list what can be made)")
+    made = p.add_mutually_exclusive_group()
+    made.add_argument("--make", default="", metavar="KIND", help="such as tree, rock, crate, fence or house; without a file, all kinds are listed")
+    made.add_argument("--recipe", default="", help="a thing of your own, from boxes, tubes and other parts, as JSON or a file with JSON")
+    p.add_argument("--seed", type=int, default=1, help="another number gives another one of the same kind")
+    p.add_argument("--count", type=count, default=1, help="make so many that differ, as _1, _2 and so on, for example for a forest")
+    p.add_argument("--color", default="", help="another main color, such as '#c23b2a': the leaves of a tree, the wood of a crate, the walls of a house")
+    p.add_argument("--use", default="", metavar="NAME=FILE", help="materials of the game on parts of it, such as wall=textures/wall.tres,roof=textures/roof.tres")
+    p.add_argument("--moves", action="store_true", help="a RigidBody3D that falls and can be pushed, instead of a StaticBody3D")
     p = add("move", "Move or rename a file or folder of a game, and repair every path that leads to it. Needs no engine.")
     p.add_argument("project", help="folder with project.godot")
     p.add_argument("source", help="such as player.gd, or a folder")
@@ -288,6 +298,10 @@ def execute(a: argparse.Namespace, result: Result) -> None:
         from .texture import texture
 
         texture(result, project.locate(a.project), a.file, make=a.make, recipe=a.recipe, ground=a.ground, seed=a.seed, size=a.size, color=a.color, pixels=a.pixels, colors=a.colors, moves=a.moves, given=a.engine, timeout=a.timeout)
+    elif a.command == "model":
+        from .model import model
+
+        model(result, project.locate(a.project), a.file, make=a.make, recipe=a.recipe, seed=a.seed, count=a.count, color=a.color, use=a.use, moves=a.moves, given=a.engine, timeout=a.timeout)
     elif a.command == "input":
         actions.actions(result, project.locate(a.project), a.action, given={"keys": words(a.keys), "mouse": words(a.mouse), "gamepad": words(a.gamepad)}, deadzone=a.deadzone, remove=a.remove)
     elif a.command == "api":

@@ -70,7 +70,7 @@ About a file of `BcTalk`: `docs/gameplay.md`.
 | `layout_contrast`, `layout_small_text` | a text is hard to read: too much like what is behind it, or too small |
 | `other_window_size` | the window became another size than `--size` |
 | `plain_picture` | the picture has one color. Is there a current camera, a light, and something to see? |
-| `no_picture` | no window: start `play` with `--window` |
+| `no_picture` | no window: start `play` with `--window`. From `model` it is a warning: the model is there, and no picture of it |
 | `no_baseline`, `baseline_unreadable`, `other_size`, `other_renderer` | the earlier picture is missing, can't be read, or was made in another way. Make it again |
 | `picture_changed` | more is different from the earlier picture than is allowed |
 
@@ -120,8 +120,9 @@ About a file of `BcTalk`: `docs/gameplay.md`.
 | Code | What it means, and what to do |
 |---|---|
 | `sound_silent`, `sound_late`, `sound_clipped`, `sound_cut_off`, `sound_seam`, `sound_loud` | warnings of `sound` about a file: `docs/sound.md` |
-| `sound_unknown`, `texture_unknown`, `bad_recipe` | there is no such kind or mood, or the recipe has a mistake. The message names it |
-| `texture_failed` | the pictures of a material weren't painted. The message has the words of the engine |
+| `sound_unknown`, `texture_unknown`, `model_unknown`, `bad_recipe` | there is no such kind or mood, or the recipe has a mistake. The message names it |
+| `texture_failed`, `model_failed` | the pictures of a material weren't painted, or the model wasn't built. The message has the words of the engine |
+| `part_floats` | a warning of `model`: a part of the recipe touches nothing that stands on the ground, or the whole model begins above it. `at` is the middle of a part |
 | `no_addon` | the folder `addons/bouldercat` isn't in the project, and what you asked for needs it |
 | `sound_not_found`, `sound_not_read` | the file isn't there, or the engine can't play it |
 

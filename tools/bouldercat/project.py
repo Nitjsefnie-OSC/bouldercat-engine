@@ -523,6 +523,8 @@ def _shot(result: Result, engine: str, project: Path, *, moments: list[float], s
     notes = [read_note(b) if b.is_file() else {} for b in before]  # Now: the new picture may take its place.
     answer = Game(engine, project, job, result, window=True, size=size, renderer=renderer, arguments=_SHAPES if shapes else None).finish(timeout)
     made_with = {k: answer.pop(k, "") for k in ("renderer", "gpu")}
+    if not answer.get("seen_with"):
+        answer.pop("seen_with", None)
     result.data.update(answer)
     for number, picture in enumerate(answer.get("pictures", [])):
         if "compared" in picture:

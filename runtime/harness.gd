@@ -793,7 +793,18 @@ func _earlier(path: String, size: Vector2i) -> Image:
 func _shot() -> void:
 	var pictures := []
 	var images: Array[Image] = []
+	var seen_with := ""
+	var stage: Node = null
+	if job.get("scene"): # The game itself has to have a camera. One part of it doesn't.
+		stage = load((get_script() as Script).resource_path.get_base_dir().path_join("stage.gd")).new()
+		root.add_child(stage)
+		seen_with = stage.begin(current_scene)
+	var number := 0
 	for moment: float in job.get("moments", [1.0]):
+		if seen_with:
+			stage.turn(float(number) / job.moments.size())
+			await process_frame
+		number += 1
 		while frame < int(moment * 60.0):
 			await process_frame
 		await RenderingServer.frame_post_draw
@@ -826,7 +837,7 @@ func _shot() -> void:
 	var asked := Vector2i(int(job.size[0]), int(job.size[1]))
 	if root.size != asked and job.size_was_asked: # The usual size is too large for some screens, and nobody has to know.
 		_send({"event": "problem", "severity": "warning", "code": "other_window_size", "message": "The window became %d x %d, not %d x %d." % [root.size.x, root.size.y, asked.x, asked.y], "hint": "The screen may be smaller than that, or a script or setting of the project changes the size."})
-	_finish({"pictures": pictures, "renderer": RenderingServer.get_current_rendering_method(), "gpu": RenderingServer.get_video_adapter_name()})
+	_finish({"pictures": pictures, "seen_with": seen_with, "renderer": RenderingServer.get_current_rendering_method(), "gpu": RenderingServer.get_video_adapter_name()})
 
 # With --shapes. What moves, what stands still and what only notices look the same in the engine.
 func _color_shape(node: Node) -> void:

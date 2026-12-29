@@ -90,6 +90,7 @@ codex mcp add bouldercat -- npx -y bouldercat mcp --root .
 | `scene` | add, change, move, remove and connect nodes: all changes happen or none |
 | `input` | list and write input actions: keys, mouse and gamepad |
 | `texture` | make materials such as brick, grass and metal, for 3D and as tiles for 2D, for agents that can't draw |
+| `model` | make 3D things such as trees, rocks, crates and houses, with their shapes for the physics, or build your own from parts |
 | `sound` | make sounds and music, and tell in words how a sound sounds, for agents that can't hear |
 | `move` | move or rename a file or folder, and repair every path that leads to it |
 | `run` | run the game and report every error |

@@ -149,5 +149,5 @@ def unused(project: Path) -> dict[str, Any]:
     return {
         "unused": [{"file": f, "kb": round((project / f[6:]).stat().st_size / 1024, 1), **({"only_used_by": named_by[f]} if f in named_by else {})} for f in certain],
         "maybe_unused": [{"file": f, "because": why} for f, why in sorted(maybe.items()) if f in looked_at],
-        "only_in_tests": sorted(in_tests & set(looked_at)),
+        "only_in_tests": sorted(f for f in in_tests & set(looked_at) if not {"test", "tests"} & set(f.split("/")[2:-1])),  # A helper of the tests belongs there.
     }

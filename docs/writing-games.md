@@ -276,7 +276,7 @@ that is gone. It begins at `project.godot`, follows every path, `uid://` and `cl
 |---|---|
 | `unused` | nothing that is in use leads to it. `only_used_by` names the files that do, which are unused themselves |
 | `maybe_unused` | no file names it, but a script could: it makes a path from parts, or goes through a folder. `because` says where |
-| `only_in_tests` | only a `test_*.gd` leads to it |
+| `only_in_tests` | only a `test_*.gd` leads to it, and it is not in a folder `tests` |
 
 Files in `addons/` are never listed. A file that is opened by hand, such as a scene for trying something out, is listed: nothing leads to it.
 

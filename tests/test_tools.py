@@ -259,6 +259,15 @@ class WithoutEngine(unittest.TestCase):
             wrong.write_text("nothing", encoding="utf-8")
             self.assertEqual(codes(run("doctor", "--engine", str(wrong)))[0], "engine_not_working")
 
+    def test_an_engine_that_ends_while_it_starts_gets_another_try(self) -> None:
+        bad = subprocess.CompletedProcess([], engine.BAD_START, "", "")
+        good = subprocess.CompletedProcess([], 0, "4.8.stable.official\n", "")
+        with unittest.mock.patch("bouldercat.engine.run", side_effect=[bad, good]):
+            self.assertEqual(engine.version("godot"), "4.8.stable.official")
+        with unittest.mock.patch("bouldercat.engine.run", return_value=bad) as tried, self.assertRaises(Stop):
+            engine.version("godot")
+        self.assertEqual(tried.call_count, 3)
+
     def test_a_mistake_of_our_own_keeps_the_shape(self) -> None:
         with unittest.mock.patch("bouldercat.docs.docs", side_effect=KeyError("x")):
             answer = run("docs", "x")

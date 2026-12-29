@@ -75,7 +75,7 @@ For people there is `--text`.
 
 ## Working on this repository itself
 
-- `python3 -m unittest discover -s tests` tests the tools. `engine/` holds only our changes to Godot, not Godot itself.
+- `python3 tests` tests the tools, `python3 tests export` only the tests with that word in their name. `engine/` holds only our changes to Godot, not Godot itself.
 - After changing a command, a switch or a template: update its page in `docs/`, `README.md` and `site/index.html`.
 - Plain English, short sentences. One way to do a thing, described in one place.
 - Agents of the maintainer commit as `laaielichter <laaielichter@users.noreply.github.com>`. Everyone else commits under

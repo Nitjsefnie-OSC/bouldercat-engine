@@ -170,6 +170,12 @@ class Log:
             file = inside[0].rstrip(".") if inside else (self.current_file if code != "test_failed" else "")
         if code == "shader_error" and not file:
             hint = hint or "'./bouldercat check' tells which file it is."
+        twice = re.search(r'Function "(\w+)\(\)" not found in base', message)
+        if twice and any(f'Cannot find member "{twice[1]}" in base' in key[1] and key[2:] == (file, line) for key in self.seen):
+            return  # The compiler says it in two ways.
+        broken = re.fullmatch(r'Failed to load script "([^"]+)" with error "(?:Parse|Compilation) (?:error|failed)"\.', message)
+        if broken and any(key[0] == "script_error" and key[2] == broken[1] for key in self.seen):
+            return  # The mistake itself was reported.
         hint = hint or hints.hint(message)
         if "Cannot infer the type of" in message and any(seen[2:] == (file, line) for seen in self.seen):
             return  # Only because of the mistake that was reported already.

@@ -176,7 +176,8 @@ saving, an end and credits, in two languages. The other templates are `2d`, `3d`
 Every game made with `new` has building blocks that official Godot lacks: endless ground, roads over hills, caves you can dig in, forests by rules, a sea and flowing water,
 crowds, enemies that find their way through all of it, a sky with weather and a time of day, and a world that is loaded in cells ([more](docs/open-worlds.md)); things that break, abilities, behavior, natural movement, conversations, cameras, and saving a whole game ([more](docs/gameplay.md)).
 
-[Coming from Unreal Engine 5](docs/unreal.md) lists its functions, with what to use here and what is still missing.
+Coming from [Unreal Engine 5](docs/unreal.md) or [Unity](docs/unity.md): what to use here for each of its functions, and what is still
+missing. Models often write names of those engines by mistake; `check` then says what it is called here.
 
 ![The same valley with pines and a lake at sunset, in a storm, in snow and at night, made by the world template](site/img/world.webp)
 

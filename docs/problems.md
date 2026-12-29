@@ -98,7 +98,7 @@ About a file of `BcTalk`: `docs/gameplay.md`.
 | `template_unknown`, `feature_unknown`, `task_unknown`, `input_unknown`, `action_unknown` | that name doesn't exist. The hint lists the right ones |
 | `scene_not_found`, `scene_not_read`, `outside_project` | `tree` or `scene` can't use that file |
 | `path_broken` | a warning of `scene`: a path to a node still points to its old name or place |
-| `nothing_found`, `old_name` | `api` or `docs` has nothing by that name, or it is one of Godot 3 |
+| `nothing_found`, `old_name`, `other_engine` | `api` or `docs` has nothing by that name, or it is one of Godot 3, Unity or Unreal |
 | `root_not_found`, `outside_root`, `no_session`, `too_many_sessions` | about the MCP server: `docs/mcp.md` |
 | `system_error` | the computer refused something, such as writing a file |
 | `internal_error` | a mistake in Bouldercat itself. Please report it with `data.traceback` |

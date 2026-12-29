@@ -17,6 +17,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
+from . import others
 from .engine import STATE, work
 from .result import Result, Stop, TemporaryFolder
 
@@ -164,13 +165,19 @@ def place(engine: str) -> Path:
     return STATE / f"api-{mark}.json"
 
 
+_loaded: dict[Path, dict[str, Any]] = {}  # The MCP server asks more than once.
+
+
 def load(engine: str) -> dict[str, Any]:
     kept = place(engine)
+    if kept in _loaded:
+        return _loaded[kept]
     try:
-        return json.loads(kept.read_text(encoding="utf-8"))
+        _loaded[kept] = json.loads(kept.read_text(encoding="utf-8"))
+        return _loaded[kept]
     except (OSError, ValueError):
         pass
-    classes = _make(engine)
+    classes = _loaded[kept] = _make(engine)
     half = kept.with_name(f"{kept.name}.{os.getpid()}")  # In two steps: another command may be reading.
     try:
         STATE.mkdir(parents=True, exist_ok=True)
@@ -182,6 +189,12 @@ def load(engine: str) -> dict[str, Any]:
 
 
 # --------------------------------------------------------------------------------------------------------------------------
+
+
+def now(name: str) -> str:
+    """What a class of Godot 3 or another engine is called here."""
+    found = OLD.get(name) or (others.answer(name) or ("", "", ""))[1]
+    return "" if "." in found else found
 
 
 def _parents(classes: dict[str, Any], name: str) -> list[str]:
@@ -233,7 +246,7 @@ def _search(classes: dict[str, Any], wanted: list[str], limit: int) -> list[dict
 
 def api(result: Result, engine: str, asked: str, limit: int) -> None:
     classes = load(engine)
-    asked = re.sub(r"\(.*", "", asked.strip()).strip()
+    asked = re.sub(r"[(<].*", "", asked.strip()).strip()
     by_case = {name.lower(): name for name in classes}
     if not asked:
         raise Stop("usage", "Name a class, a function, or some words.", "./bouldercat api CharacterBody2D.move_and_slide", 2)
@@ -250,6 +263,13 @@ def api(result: Result, engine: str, asked: str, limit: int) -> None:
             result.data["class"] = _overview(classes, asked)
             return
 
+    theirs = next((n for n in (asked, asked.rpartition(".")[2], asked.partition(".")[0]) if others.answer(n)), "")
+    if theirs:
+        result.problem("other_engine", others.told(theirs), severity="warning")
+        asked = (others.answer(theirs) or ("", "", ""))[1]
+        if asked in classes:
+            result.data["class"] = _overview(classes, asked)
+            return
     owner, _, member = asked.replace("#", ".").replace(" ", ".").partition(".")
     if owner.lower() in by_case and re.fullmatch(r"@?\w+", member):
         owner = by_case[owner.lower()]

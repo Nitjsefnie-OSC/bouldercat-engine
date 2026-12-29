@@ -27,7 +27,7 @@ from xml.etree import ElementTree
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "tools"))
-from bouldercat import actions, android, api, browser, effects, engine, export, hearing, hints, materials, model, models, music, tasks, texture  # noqa: E402
+from bouldercat import actions, android, api, browser, effects, engine, export, others, hearing, hints, materials, model, models, music, tasks, texture  # noqa: E402
 from bouldercat.cli import call, parser  # noqa: E402
 from bouldercat.env import Env  # noqa: E402
 from bouldercat.mcp import Server  # noqa: E402
@@ -1613,6 +1613,23 @@ func test_sounds(t) -> void:
             answer = run("api", old)
             self.assertEqual(codes(answer), ["old_name"], old)
             self.assertTrue(answer["data"].get("found") or answer["data"]["class"]["name"] == now, old)
+        small = {name.lower() for name in api.load(engine.find()["path"])}
+        for names in others.ENGINES.values():
+            for theirs, told in names.items():
+                now = told.partition("; ")[0]
+                if theirs.lower() in small:  # Then it is the class with other capital letters: Rigidbody2D.
+                    continue
+                answer = run("api", theirs)
+                self.assertEqual(codes(answer), ["other_engine"], theirs)
+                self.assertIn((answer["data"].get("class") or answer["data"]["found"][0])["name"].rpartition(".")[2], (now.rpartition(".")[2], now), theirs)
+        self.assertEqual(first("GetComponent<Rigidbody>()")["name"], "Node.get_node")
+        self.assertEqual(first("Random.Range")["name"], "randf_range")
+        classes = api.load(engine.find()["path"])
+        for base, members in others.MEMBERS.items():
+            known = {i["name"] for i in classes[base]["items"]}
+            for theirs, ours in members.items():
+                self.assertNotIn(theirs, known, base)
+                self.assertTrue(not re.fullmatch(r"\w+\(\)", ours) or ours[:-2] in known, (base, ours))
         answer = Server(REPO, None).answer({"id": 1, "method": "tools/call", "params": {"name": "api", "arguments": {"words": "Node.add_child"}}})
         self.assertEqual(answer["result"]["structuredContent"]["data"]["found"][0]["name"], "Node.add_child")
 
@@ -1706,7 +1723,7 @@ theme_override_colors/font_colour = Color(1, 0, 0, 1)
         path = self.folder / "messages"
         shutil.copytree(REPO / "tests/projects/messages", path)
         wrong = {
-            "speling": "print(speeed)", "no_class": "var a: Enemmy = null", "waits": "var a := later()", "old_call": "move_and_slide(velocity, Vector2.UP)",
+            "speling": "print(qqzzxx)", "no_class": "var a: Qqzzxx = null", "mixed": "pass\n    pass", "waits": "var a := later()", "old_call": "move_and_slide(velocity, Vector2.UP)",
             "anything": "for one: Variant in [1]: var a := one", "no_kind": "var a := null", "old_class": "var a := KinematicBody2D.new()", "old_function": "var a := OS.get_unix_time()",
             "rounds": "print(7 / get_index())", "hides": "for rotation in 3: print(rotation)",
         }
@@ -1723,6 +1740,45 @@ theme_override_colors/font_colour = Color(1, 0, 0, 1)
         said = {p["file"][6:-3]: [q["hint"] for q in checked if q["file"] == p["file"] and q["code"] == "script_error"] for p in checked}
         self.assertEqual(said["old_class"], ["KinematicBody2D is a name of Godot 3. Now it is CharacterBody2D."])  # And nothing about its type.
         self.assertEqual(said["old_function"], ["get_unix_time is a name of Godot 3. Now it is Time.get_unix_time_from_system."])
+
+    def test_what_was_meant(self) -> None:
+        start = "extends Node3D\n\nvar health := 3\n\n\nfunc _ready() -> void:\n\t"
+        written = {  # A line of another engine or language, or with a typing error, and a part of the hint.
+            "Instantiate(null)": "PackedScene.instantiate", "transform.position = Vector3()": "without transform", "print([1].push(2))": "append()", "print(\"a\".upper())": "to_upper()",
+            "print(None)": "null", "helth -= 1": "Did you mean health?", "lookAt(Vector3.ZERO)": "Did you mean look_at?", "print(Vector3.up)": "Did you mean UP?", "var t := Timr.new()": "Did you mean Timer?",
+            "print(move_towrd(1, 2, 3))": "Did you mean move_toward?", "health++": "a += 1", "if (true) {": "No { }", "var a = true ? 1 : 2": "a if condition else b", "for (int i = 0; i < 3; i++)": "for i in 3:",
+            "float x = 1.0": "var speed", "var a = [x * 2 for x in [1]]": "list.map", "var a = f\"{health}\"": "format", "var a = new Node()": "Enemy.new()", "try:": "no exceptions", "print \"a\"": "print(", "else if health:": "elif",
+        }
+        files = {f"line{number}.gd": start + line + "\n" for number, line in enumerate(written)}
+        files |= {
+            "top1.gd": "using UnityEngine;\n", "top2.gd": "extends Node\n\ndef hit():\n\tpass\n", "top3.gd": "extends Node\n\npublic float speed = 5f;\n", "top4.gd": "extends Node\n\nvoid Start() {\n}\n",
+            "top5.gd": "extends Node\n\n[SerializeField] var a = 1\n", "top6.gd": "extends Node\n\n\nfunc hit()\n\tpass\n",
+            "main.gd": "extends Node\n\n\nfunc _ready() -> void:\n\tvar other: Variant = self\n\tother.add_chidl(null)\n",
+            "main.tscn": '[gd_scene format=3]\n\n[ext_resource type="Script" path="res://main.gd" id="1"]\n\n[node name="Main" type="Node"]\nscript = ExtResource("1")\n\n[node name="Ball" type="Rigidbody" parent="."]\n',
+        }
+        path = self.write(files)
+        found = {p["file"][6:]: p for p in reversed(run("check", path)["problems"]) if "file" in p}
+        for number, (line, hint) in enumerate(written.items()):
+            self.assertIn(hint, found[f"line{number}.gd"].get("hint", ""), line)
+        for number, hint in enumerate(("Nothing has to be imported", "begins with func", "Everything is public", "begins with func", "annotation", "end with a colon"), 1):
+            self.assertIn(hint, found[f"top{number}.gd"].get("hint", ""))
+        self.assertEqual(found["main.tscn"]["hint"], 'Did you mean "RigidBody3D"?')
+        problems = [p for p in run("check", path)["problems"] if p.get("file") == "res://line0.gd"]
+        self.assertEqual([p["code"] for p in problems], ["script_error"])  # And not also that the script failed to load.
+        (Path(path) / "main.tscn").write_text(files["main.tscn"].replace("Rigidbody", "RigidBody3D"), encoding="utf-8")
+        self.assertEqual(run("run", path, "--seconds", "0.1")["problems"][0]["hint"], "Did you mean add_child?")
+
+    def test_functions_that_nothing_calls(self) -> None:
+        functions = ("Start", "FixedUpdate", "physics_process", "_phisics_process", "_on_ready", "OnTriggerEnter", "_unhandledInput", "tick", "update", "_on_draw", "_reset", "help")
+        path = self.write({
+            "main.gd": "extends Node2D\n" + "".join(f"\n\nfunc {name}() -> void:\n\tpass\n" for name in functions) + "\n\nfunc _draw() -> void:\n\tpass\n\n\nfunc _process(_delta: float) -> void:\n\tupdate()\n",
+            "main.tscn": '[gd_scene format=3]\n\n[ext_resource type="Script" path="res://main.gd" id="1"]\n\n[node name="Main" type="Node2D"]\nscript = ExtResource("1")\n\n[connection signal="ready" from="." to="." method="_on_ready"]\n',
+        })
+        found = {p["message"].split("(")[0].split()[-1]: p["hint"] for p in run("check", path)["problems"] if p["code"] == "script_never_called"}
+        self.assertEqual(found, {
+            "Start": "The engine calls Node._ready() by itself.", "FixedUpdate": "The engine calls Node._physics_process() by itself.", "physics_process": "Did you mean _physics_process()?",
+            "_phisics_process": "Did you mean _physics_process()?", "OnTriggerEnter": "Use Area3D.body_entered: a signal.", "_unhandledInput": "Did you mean _unhandled_input()?", "tick": "The engine calls Node._process() by itself.", "_on_draw": "Did you mean _draw()?",
+        })
 
     def test_doubts_of_the_compiler(self) -> None:
         path = self.write({"main.gd": """extends Node2D

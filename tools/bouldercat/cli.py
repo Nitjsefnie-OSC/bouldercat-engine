@@ -353,6 +353,10 @@ def execute(a: argparse.Namespace, result: Result) -> None:
             from .train import train
 
             train(result, path, str(folder), axes=words(a.axes), observe=words(a.observe), hidden=[int(n) for n in numbers(a.hidden, ordered=False)], population=max(5, a.population), generations=max(1, a.generations), episodes=max(1, a.episodes), goal=a.goal, frames=a.frames, max_steps=a.max_steps, workers=a.workers, seed=a.seed, scene=a.scene, output=a.output, timeout=a.timeout)
+        if any(p["code"] == "script_error" for p in result.problems):
+            from .hints import improve
+
+            improve(result, path, folder)
 
 
 def words(text: str) -> list[str]:

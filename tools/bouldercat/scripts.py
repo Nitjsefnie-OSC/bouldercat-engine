@@ -6,11 +6,14 @@ have made while the game runs is not reported.
 
 from __future__ import annotations
 
+import difflib
 import posixpath
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterator
+
+from . import others
 
 if TYPE_CHECKING:
     from .scenes import Scenes
@@ -28,7 +31,8 @@ class Script:
     actions: list[tuple[str, int]] = field(default_factory=list)
     texts: set[str] = field(default_factory=set)  # All others: a node may get such a name.
     adds: set[str] = field(default_factory=set)  # Actions that the script itself makes. "?" when the name can't be known.
-    functions: set[str] = field(default_factory=set)
+    functions: dict[str, int] = field(default_factory=dict)  # Name, line.
+    words: set[str] = field(default_factory=set)  # Every name in it, except where a function is declared.
     loads: list[tuple[str, int]] = field(default_factory=list)  # Path of a file, line.
     sets: set[str] = field(default_factory=set)  # Properties that it gives a value, of whatever object.
     instantiates: bool = False
@@ -73,8 +77,10 @@ def read(text: str) -> Script:
             script.nodes.append(("%" + _plain(value[1:]), line))
         elif kind == "word":
             if tokens[i - 1][1] == "func":
-                script.functions.add(value)
-            elif value in ("instantiate", "duplicate"):
+                script.functions[value] = line
+                continue
+            script.words.add(value)
+            if value in ("instantiate", "duplicate"):
                 script.instantiates = True
             elif tokens[i + 1][1] == "=" != tokens[i + 2][1]:
                 script.sets.add(value)
@@ -120,7 +126,41 @@ def _users(scenes: Scenes, facts: dict[str, Any]) -> dict[str, list[tuple[str, s
     return found
 
 
-def compare(scenes: Scenes, texts: dict[str, Script], actions: list[str], strict: bool) -> Iterator[dict[str, Any]]:
+def _plain_name(name: str) -> str:
+    return name.replace("_", "").lower()
+
+
+# Start() of Unity, but also start(), _start() and _on_start() as somebody writes them here.
+_THEIRS = {_plain_name(name).removeprefix("on"): name for name in (*others.UNREAL_CALLS, *others.UNITY_CALLS)} | {"fixedprocess": "FixedUpdate"}
+
+
+def _never_called(scenes: Scenes, texts: dict[str, Script], virtuals: dict[str, list[str]]) -> Iterator[tuple[str, int, str, str]]:
+    """Functions that look like one the engine calls, and are not: Update(), ready() or _phisics_process()."""
+    used: set[str] | None = None
+    for file, script in texts.items():
+        real = [*virtuals.get(scenes.scripts.get(file, {}).get("base", ""), []), "_init", "_static_init"]
+        if len(real) == 2 or file.startswith("res://addons/"):
+            continue
+        plain = {_plain_name(name): name for name in real}
+        for name, line in script.functions.items():
+            if name in real:
+                continue
+            short = _plain_name(name)
+            meant = plain.get(short) or plain.get(short.removeprefix("on")) or ((difflib.get_close_matches(name, real, 1, 0.85) or [""])[0] if name.startswith("_") else "")
+            theirs = "" if meant else _THEIRS.get(short.removeprefix("on"), "")
+            if not meant and not theirs:
+                continue
+            if used is None:
+                used = set().union(*(s.words | {part for text in s.texts for part in re.findall(r"\w+", text)} for s in texts.values()))
+                for path in scenes.all_files():
+                    if path.endswith((".tscn", ".tres", ".godot", ".cfg", ".json", ".talk", ".quests")):
+                        used.update(re.findall(r"\w+", (scenes.project / path[6:]).read_text(encoding="utf-8", errors="replace")))
+            if name not in used:
+                now, _, how = ({**others.UNITY_CALLS, **others.UNREAL_CALLS}[theirs] if theirs else meant).partition("; ")
+                yield file, line, name, f"The engine calls {now}() by itself." if theirs and "._" in now else f"Use {now}{f': {how}' if how else ''}." if theirs else f"Did you mean {now}()?"
+
+
+def compare(scenes: Scenes, texts: dict[str, Script], actions: list[str], virtuals: dict[str, list[str]], strict: bool) -> Iterator[dict[str, Any]]:
     """With strict also what could be made while the game runs: for comparing before and after a change."""
     from .scenes import near
 
@@ -156,6 +196,8 @@ def compare(scenes: Scenes, texts: dict[str, Script], actions: list[str], strict
             same = [p for p in below if p.rpartition("/")[2] == parts[-1]]
             meant = same[0] if len(same) == 1 else near(path, below)
             yield problem("script_node_missing", f"\"{path}\" leads to no node, seen from {'the root' if at == '.' else at} in {scene}.", file, line, scenes.meant(meant) or "If a script adds it later: get_node_or_null() doesn't give this warning.")
+    for file, line, name, hint in _never_called(scenes, texts, virtuals):
+        yield problem("script_never_called", f"Nothing calls {name}(), and the engine doesn't either.", file, line, hint)
     said = set().union(*(s.texts for s in texts.values()))  # A script that writes the file, or asks whether it exists, names it too.
     files: list[str] = []
     for file, script in texts.items():

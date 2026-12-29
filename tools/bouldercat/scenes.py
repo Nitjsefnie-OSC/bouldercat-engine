@@ -194,7 +194,7 @@ class Scenes:
         for file in self.files:
             self._file(file)
         self.problems += touching.compare(self)
-        self.problems += scripts.compare(self, self.texts, facts.get("actions", []), self.strict)
+        self.problems += scripts.compare(self, self.texts, facts.get("actions", []), facts.get("virtuals", {}), self.strict)
         return self.problems
 
     def _given(self) -> set[str]:
@@ -347,7 +347,7 @@ class Scenes:
         if own:
             hint = f"{name} is the class_name of {own}. Write type=\"{self.scripts[own]['base']}\" and script = ExtResource(\"...\")."
         else:
-            hint = self.meant(api.OLD.get(name, "") or near(name, self.names))
+            hint = self.meant(api.now(name) or near(name, self.names))
         self._add("scene_unknown_type", f"There is no class \"{name}\" in the engine that can be made.", file, s.line, hint)
         return False
 

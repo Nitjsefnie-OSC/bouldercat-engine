@@ -376,6 +376,7 @@ func _facts() -> Dictionary:
 	var names := []
 	var types: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(str(job.types)))
 	var scripts := {}
+	var virtuals := {} # Of each class that a script extends: what the engine calls by itself.
 	var files := PackedStringArray()
 	_files("res://", ["gd"], files)
 	for path in files:
@@ -387,6 +388,9 @@ func _facts() -> Dictionary:
 			"name": script.get_global_name(), "base": script.get_instance_base_type(), "properties": _property_types(script.get_script_property_list()), "parent": script.get_base_script().resource_path if script.get_base_script() else "",
 			"signals": _names(script.get_script_signal_list()), "methods": methods, "own_set": methods.has("_set") or methods.has("_get_property_list"),
 		}
+		var base := script.get_instance_base_type()
+		if base not in virtuals:
+			virtuals[base] = ClassDB.class_get_method_list(base).filter(func(method: Dictionary) -> bool: return method.flags & METHOD_FLAG_VIRTUAL).map(func(method: Dictionary) -> String: return method.name)
 		if mode == "facts" and script.get_instance_base_type() not in types:
 			types[str(script.get_instance_base_type())] = [] # A script can be named instead of a class.
 	for type: String in types:
@@ -407,7 +411,7 @@ func _facts() -> Dictionary:
 		classes[type] = {"parents": parents, "properties": properties, "signals": _names(object.get_signal_list()), "methods": _names(object.get_method_list())}
 		if not object is RefCounted:
 			object.free()
-	return {"classes": classes, "scripts": scripts, "names": names, "files": files, "actions": InputMap.get_actions()}
+	return {"classes": classes, "scripts": scripts, "names": names, "files": files, "actions": InputMap.get_actions(), "virtuals": virtuals}
 
 
 func _names(list: Array[Dictionary]) -> Dictionary:

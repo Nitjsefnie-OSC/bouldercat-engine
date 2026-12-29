@@ -249,6 +249,8 @@ def louder(samples: list[float], peak: float) -> list[float]:
 
 def write(path: Path, sides: list[list[float]], rate: int, loop: bool) -> None:
     """A .wav file. Godot repeats it by itself when the file says that it is a loop."""
+    if loop:  # Godot also plays the value at the end of a loop, on its way back to the first. So the first stands there again.
+        sides = [side + side[:1] for side in sides]
     whole = array("h", bytes(2 * len(sides) * len(sides[0])))
     for number, side in enumerate(sides):
         whole[number::len(sides)] = array("h", [int(max(-1.0, min(1.0, value)) * 32767) for value in side])

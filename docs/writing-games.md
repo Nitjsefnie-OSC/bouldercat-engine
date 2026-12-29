@@ -123,6 +123,7 @@ are warnings:
 | `script_node_missing` | `$Path`, `%Name` or `get_node("Path")` leads to no node in any scene that uses the script |
 | `script_action_missing` | `Input.is_action_pressed("jmp")` and the like, with an action that is neither in the project nor made by a script |
 | `script_file_missing` | `load()` or `change_scene_to_file()` with a file that isn't there |
+| `script_never_called` | a function looks like one that the engine calls by itself, and isn't: `Update()`, `ready()` or `_phisics_process()`. It would never run, without an error |
 | `script_warning` | the compiler has a doubt: a variable that is never used, a line that does nothing or is never reached, a variable that hides one of the class, or a whole number that loses its rest |
 
 When a `script_warning` is meant that way, write `@warning_ignore("integer_division")` above the line: `./bouldercat api warnings`
@@ -169,10 +170,13 @@ Don't guess a name. `api` asks the engine you use, without the internet:
 ```
 
 A name that doesn't exist gives `nothing_found`, with the nearest one that does. A name of Godot 3 gives `old_name` and what it
-is now. The first time takes some seconds. `preload`, `range`, `@export` and the other things of GDScript itself have no
+is now. A name of Unity or Unreal, such as `Instantiate` or `BeginPlay`, gives `other_engine` and what to use here. The first time takes some seconds. `preload`, `range`, `@export` and the other things of GDScript itself have no
 explanation, only their parameters. It doesn't know the classes of your own project.
 
 ## Mistakes that are easy to make
+
+`check` and `run` say what was probably meant when a name in a script doesn't exist, also when it is one of Unity, Unreal, C# or
+Python, and how a line goes here that is written as in another language.
 
 | Wrong (often Godot 3) | Right |
 |---|---|

@@ -137,6 +137,8 @@ func set_volume(bus: String, share: float) -> void: # From 0 to 1, for a slider 
 - A sound at a place is an `AudioStreamPlayer2D` or `AudioStreamPlayer3D`: it gets quieter further away. For music and menus use
   `AudioStreamPlayer`.
 - A `.wav` made here says in itself whether it is a loop. For an `.ogg` or `.mp3` set `loop=true` in its `.import` file.
+- A loop that a script makes with `AudioStreamWAV` ticks when `loop_end` is simply the number of frames, because the engine also
+  plays the value at `loop_end`. Put the first frame once more at the end of `data`, and don't count it in `loop_end`.
 - A browser stays silent until the first click, touch or key. Begin with a screen that has a button, and start the music there.
 - Music belongs behind the effects. What is made here is at -20 LUFS, and most effects are louder.
 - To see whether a sound plays at the right moment, look at `sounds` in an observation of `play`: `docs/playing.md`.

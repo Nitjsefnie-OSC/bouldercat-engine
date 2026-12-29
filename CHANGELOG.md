@@ -47,6 +47,11 @@ First version, experimental.
 
 Added for finding mistakes:
 
+- An error in a script says what was probably meant: `Did you mean move_and_slide?`, `append()` instead of `push()`, or how a line of C#,
+  Python or JavaScript goes in GDScript. A name of Unity or Unreal gives the one to use here, in `check`, `run` and `api`.
+- `check` warns for functions that look like one the engine calls and are not, such as `Update()` and `_phisics_process()`:
+  `script_never_called`.
+- A page for who comes from Unity: `docs/unity.md`.
 - An error in a script tells what the variables held at that moment and who called the function, and a failed check in a
   test does too: `docs/problems.md`.
 - `check` passes on what the compiler doubts in a script, such as a line that does nothing or a variable that is never used:

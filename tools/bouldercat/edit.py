@@ -14,6 +14,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from . import api
 from .result import Result, Stop, TemporaryFolder
 from .scenes import REFERENCE, Node, Scenes, Section, near, parse, plain_text
 
@@ -305,7 +306,7 @@ class Editor:
         script = next((p for p, f in self.facts["scripts"].items() if f["name"] == type), "")
         base = self.facts["scripts"][script]["base"] if script else type
         if base not in self.facts["classes"]:
-            raise Wrong("unknown_type", f"There is no resource \"{type}\" in the engine that can be made.", self.meant(near(str(type), self.facts["names"])))
+            raise Wrong("unknown_type", f"There is no resource \"{type}\" in the engine that can be made.", self.meant(api.now(str(type)) or near(str(type), self.facts["names"])))
         if "Resource" not in self.facts["classes"][base]["parents"]:
             raise Wrong("unknown_type", f"{type} is a node or something else, not a resource.", "Add nodes with \"add\".")
         lines = [f"script = {self.external(script)}"] if script else []
@@ -553,7 +554,7 @@ class Editor:
                 raise Wrong("unknown_type", f"{type} is not a node.", "A resource is the value of a property: {\"shape\": {\"type\": \"CircleShape2D\", \"radius\": 10}}")
             what = f"type=\"{type}\""
         else:
-            raise Wrong("unknown_type", f"There is no node \"{type}\" in the engine that can be made.", self.meant(near(type, self.facts["names"])) or "The name of a class, or a scene such as res://enemy.tscn.")
+            raise Wrong("unknown_type", f"There is no node \"{type}\" in the engine that can be made.", self.meant(api.now(type) or near(type, self.facts["names"])) or "The name of a class, or a scene such as res://enemy.tscn.")
         place = self.after("gd_scene", "ext_resource", "sub_resource") if first else self._place(parent, change.get("before"))
         # In the order of the editor: type, parent, instance.
         parts = [what, *([] if first else [f"parent={quote(parent)}"])]

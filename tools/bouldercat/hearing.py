@@ -159,8 +159,8 @@ def doubts(samples: list[float], rate: int, about: dict[str, Any], goes_on: list
         most = max(most, row)
     if peak > 0.97 and most > 8:
         found.append(("sound_clipped", "The tops of its waves are cut off, which sounds torn.", "Make it again with less loudness."))
-    end = max(map(abs, samples[-max(int(rate * 0.002), 1):]))
-    if not about["loop"] and end > peak * 0.2:
+    end = max(map(abs, samples[-max(int(rate * 0.001), 1):]))
+    if not about["loop"] and end > peak * 0.3:
         found.append(("sound_cut_off", "It stops in the middle of a wave, which gives a tick.", "Let it fade in the last 5 milliseconds, or make it a loop."))
     if about["loop"]:
         steps = sorted(abs(a - b) for a, b in zip(samples[-2000:], samples[-1999:]))

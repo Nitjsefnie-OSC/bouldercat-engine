@@ -6,7 +6,7 @@ result.
 1. For something large, open an issue first.
 2. Read [AGENTS.md](AGENTS.md); it is short and also meant for people. For the engine itself:
    [docs/engine/changing.md](docs/engine/changing.md).
-3. Run `python3 -m unittest discover -s tests`.
+3. Run `python3 tests`.
 4. Open a pull request. Say what you tested and on which computer, and what you didn't test.
 
 Commit under your own name. Your work stays under your name and is mentioned in the [changelog](CHANGELOG.md). If an agent

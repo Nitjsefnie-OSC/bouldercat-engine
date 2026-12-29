@@ -386,6 +386,79 @@ pitch = -15.0
 - `BcShake.amount` makes all shaking less, down to 0. Some players get sick from it, so put it in the settings of your game.
 - Thin things such as tree trunks make it jump forward for a moment. Give them a physics layer that isn't in `walls`.
 
+## Carrying things
+
+`BcInventory` is a node with slots and stacks: a bag, a chest, a shop. It counts, and your game decides how it looks.
+
+```gdscript
+extends CharacterBody2D
+
+@onready var bag: BcInventory = $Bag
+
+
+func pick_up(item: StringName, how_many: int) -> int:
+	return bag.add(item, how_many) # What did not fit, so 0 when all of it did.
+
+
+func make_sword() -> void:
+	if not bag.trade({&"wood": 2, &"iron": 3}, {&"sword": 1}):
+		print("Not enough, or no room for a sword.")
+```
+
+| Function | What it does |
+|---|---|
+| `add(item, 3)` | fills stacks of the same item, then empty slots. Gives how many did **not** fit |
+| `remove(item, 3)`, `trade(give, receive)` | everything or nothing. `false`: nothing changed |
+| `take(slot, 1)` | takes out of one slot, to use or to drop. Without a number the whole stack |
+| `move(from, to, 5, chest)` | what dragging does. Onto the same item it fills the stack, onto something else they change places. The last two can be left out: the whole stack, in the same bag |
+| `send(slot, chest)` | as much as fits, to wherever there is room |
+| `slot(2)`, `count(item)`, `has(item, 3)`, `room_for(item)` | look and change nothing. A slot is `{"item": &"wood", "count": 3}`, or `{}` |
+| `sort()`, `clear()` | |
+
+- In the scene: `size`, `stack`, `stacks = {"sword": 1}` for items with another number, `start` for what is in it at first, and
+  `most_weight` with `weights`.
+- An item with something of its own: `add(&"sword", 1, {"wear": 0.4})`. It is in `slot(2).data`, and only goes on a stack with the same.
+- A slot for one kind of thing: `bag.allows = func(slot: int, item: StringName) -> bool: return slot != 0 or item == &"helmet"`.
+- `changed(slots)` comes once for each call that changed something. `BcSave` keeps it all by itself.
+
+This shows a bag on a `GridContainer`, and the player can drag, also to another one:
+
+```gdscript
+extends GridContainer
+
+@export var bag: BcInventory
+
+
+func _ready() -> void:
+	for i in bag.size:
+		var button := Button.new()
+		button.custom_minimum_size = Vector2(72, 72)
+		button.set_drag_forwarding(_lift.bind(i), _can_drop, _drop.bind(i))
+		add_child(button)
+	bag.changed.connect(_show)
+	_show(range(bag.size))
+
+
+func _show(slots: PackedInt32Array) -> void:
+	for i in slots:
+		var slot := bag.slot(i)
+		(get_child(i) as Button).text = "%s\n%d" % [slot.item, slot.count] if slot else ""
+
+
+func _lift(_at: Vector2, i: int) -> Variant:
+	if bag.slot(i).is_empty():
+		return null
+	return {"bag": bag, "slot": i}
+
+
+func _can_drop(_at: Vector2, what: Variant) -> bool:
+	return what is Dictionary and "bag" in what
+
+
+func _drop(_at: Vector2, what: Variant, i: int) -> void:
+	(what.bag as BcInventory).move(what.slot, i, -1, bag)
+```
+
 ## Saving and loading a game
 
 `BcSave` keeps a whole game in one file and brings it back. It needs no node.

@@ -122,8 +122,8 @@ def together(answers: list[tuple[Any, list[dict[str, Any]]]], what: str) -> list
     found: dict[tuple[Any, ...], tuple[dict[str, Any], list[str]]] = {}
     for name, problems in answers:
         for p in problems:
-            # With a line, the rest of the message may differ: often there are numbers in it.
-            found.setdefault((p["severity"], p["code"], p.get("test"), p.get("file"), p.get("line") or p["message"]), (p, []))[1].append(str(name))
+            # The numbers in a message may differ, such as a time or a place.
+            found.setdefault((p["severity"], p["code"], p.get("test"), p.get("file"), p.get("line"), re.sub(r"\d[\d.]*", "", p["message"])), (p, []))[1].append(str(name))
     result = []
     for p, names in found.values():
         if len(names) < len(answers):

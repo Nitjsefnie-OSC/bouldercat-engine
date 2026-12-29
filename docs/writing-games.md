@@ -202,6 +202,15 @@ explanation, only their parameters. It doesn't know the classes of your own proj
 A name that doesn't exist gives the nearest one. Keys go by their place on the keyboard, named as on an American one, so that
 W, A, S and D are next to each other everywhere.
 
+Menus go with `ui_left`, `ui_right`, `ui_up`, `ui_down`, `ui_accept` and `ui_cancel`, which are always there. The arrow keys and
+a gamepad move the focus, but Godot gives the last two no button of a gamepad, so nothing can be chosen with one. This repairs
+it:
+
+```sh
+./bouldercat input my_game ui_accept --keys Enter,Space --gamepad a
+./bouldercat input my_game ui_cancel --keys Escape --gamepad b
+```
+
 By hand: actions are in `project.godot` under `[input]`. The physical key code is that of the key on a US keyboard: 65 is A, 68 is
 D, 87 is W, 83 is S, 32 is Space, 4194319 to 4194322 are Left, Up, Right, Down.
 

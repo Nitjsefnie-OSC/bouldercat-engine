@@ -62,13 +62,29 @@ npx bouldercat connect my_game claude codex # writes the file that each of them 
 - **Nobody tests what they didn't think of.** `fuzz` plays at random and turns each mistake into a test of a few steps, and
   `agent_rules()` says what must hold in every frame.
 - **"Why is it null?" needs more than a log.** `debug` stops at any line, tells what every variable is and who called it, and
-  shows what each next line changes. In one answer, without an editor.
+  shows what each next line changes. In one answer, without an editor. [See it below](#why-does-this-enemy-never-die).
 - **You are not tied to anyone.** A plain command line, plain text files and open standards. No account, and nothing is sent
   anywhere.
 
 ![An agent walks to the light in seven pictures. Each shows the step it sent and the state the game answered.](https://laaielichter.github.io/bouldercat-engine/img/play.gif)
 
 *A real session with `play`: the agent sends a step, the game answers with its state, a reward and a picture.*
+
+## Why does this enemy never die?
+
+Every script loads and there is no error. So the agent stops the game at the moment that matters:
+
+```sh
+./bouldercat debug my_game --at enemy.gd:hurt --when 'health == 1' --trace 4
+```
+
+| Line | | What it changed |
+|---|---|---|
+| 12 | `var left := health - amount` | `left` = -1 |
+| **13** | **`health = clampi(left, 1, 3)`** | **nothing: `health` stays 1** |
+| 14 | `if health == 0:` | not true, so the function is done |
+
+Line 13 never lets the health drop below 1. The answer also has every variable and who called the function. [More](docs/debugging.md)
 
 ## For which agents
 
@@ -169,6 +185,9 @@ crowds, a sky with weather and a time of day, and a world that is loaded in cell
 | Mistakes in scenes | `check` on 134 official demo projects of Godot (373 scenes) reported three connections to functions that don't exist. All three are real, and there were no false reports |
 | Names in scripts | the same 134 projects: two paths that lead to no node, both real, and no false reports. No wrong input actions |
 | Changing scenes | 397 scenes of those projects are the same text again after renaming nodes and naming them back. In 60 of the projects `scene --dry-run` made five changes: 59 times the engine loads the result, and once the change was refused because it would break another scene |
+| Finding out why | `debug` by tests on Linux and Windows, without a window |
+| Connecting | the real Gemini CLI, opencode, Kilo Code and Qwen Code connect to the server, and Claude Code, Codex and Copilot CLI list it. Cursor, VS Code, Antigravity, Crush, Kiro and Zed only by their documentation |
+| The container | with Docker on Linux: making, testing, looking, debugging and learning without a network, and not as root |
 | Learning | the `balance` example learned in 33 seconds on 4 processor cores, then 20 of 20 new attempts succeeded |
 | Adapting to the computer | the choices with made-up computers from fast to very slow, and in a real game on a processor that imitates a graphics card; not yet on real graphics cards |
 | Open worlds, breaking, abilities and behavior | by tests: no holes in the ground while it loads, solid where it is drawn, the same world each time; pictures without a graphics card. Not on a real graphics card, so nothing is known about frame rates |

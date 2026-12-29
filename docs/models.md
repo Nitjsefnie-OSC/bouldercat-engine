@@ -62,8 +62,8 @@ Put the scene below a `CharacterBody3D`, with its feet where the feet of that ar
 the middle of the player is 0.9 m high, this gives the player a body:
 
 ```sh
-./bouldercat scene my_game main.tscn --edit '[{"remove": "Player/Mesh"},
-  {"add": "res://models/hero.tscn", "name": "Hero", "parent": "Player", "set": {"position": [0, -0.9, 0]}}]'
+./bouldercat scene my_game main.tscn --edit '[{"remove": "Player/Mesh"}]'
+./bouldercat scene my_game main.tscn --edit '[{"add": "res://models/hero.tscn", "parent": "Player", "set": {"position": [0, -0.9, 0]}}]'
 ```
 
 That is the work of `BcBody`, the script on the scene. It looks at the `velocity`, turns the body to where that goes, plays `idle`,
@@ -71,11 +71,13 @@ That is the work of `BcBody`, the script on the scene. It looks at the `velocity
 another node, such as a `PathFollow3D`, it looks at how far it was moved. All else you ask for:
 
 ```gdscript
+extends CharacterBody3D
+
 @onready var hero: BcBody = $Hero
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("attack") and not hero.is_acting():
+	if event.is_action_pressed("ui_accept") and not hero.is_acting():
 		hero.act("attack")
 
 

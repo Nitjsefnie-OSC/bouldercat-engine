@@ -129,7 +129,7 @@ def load(engine: str) -> dict[str, Any]:
     classes = _make(engine)
     half = kept.with_name(f"{kept.name}.{os.getpid()}")  # In two steps: another command may be reading.
     try:
-        STATE.mkdir(exist_ok=True)
+        STATE.mkdir(parents=True, exist_ok=True)
         half.write_text(json.dumps(classes, ensure_ascii=False), encoding="utf-8")
         os.replace(half, kept)
     except OSError:

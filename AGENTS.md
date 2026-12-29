@@ -55,6 +55,7 @@ For people there is `--text`.
 | Tasks with a score, to compare agents | `docs/tasks.md` |
 | Measuring speed | `docs/measuring.md` |
 | MCP | `docs/mcp.md` |
+| The npm package | `docs/npm.md` |
 | What the engine adds to Godot | `docs/engine/overview.md` |
 | Changing the engine | `docs/engine/changing.md` |
 

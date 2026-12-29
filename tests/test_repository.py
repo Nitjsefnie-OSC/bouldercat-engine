@@ -9,7 +9,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "tools"))
-from bouldercat import cli, docs, mcp  # noqa: E402
+from bouldercat import __version__, cli, docs, mcp  # noqa: E402
 
 PICTURES_AND_FONTS = {".png", ".ico", ".gif", ".webp", ".woff2"}
 
@@ -73,6 +73,9 @@ class Repository(unittest.TestCase):
             result = json.loads(path.read_text(encoding="utf-8"))
             self.assertTrue(result["model"] and result["date"] and result["agent"], path.name)
             self.assertEqual(result["solved"], sum(r["solved"] for r in result["results"]), path.name)
+
+    def test_npm_package_has_the_same_version(self) -> None:
+        self.assertEqual(json.loads((REPO / "package.json").read_text(encoding="utf-8"))["version"], __version__)
 
     def test_templates_match_the_mcp_tool(self) -> None:
         tool = next(t for t in mcp.TOOLS if t["name"] == "new")

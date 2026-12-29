@@ -122,6 +122,48 @@ class WithoutEngine(unittest.TestCase):
                 self.assertEqual(answer["result"]["structuredContent"]["command"], "docs")
 
 
+@unittest.skipUnless(shutil.which("npm"), "no npm")
+class NpmPackage(unittest.TestCase):
+    """Packs the package, installs it in an empty folder, and uses it from there."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.folder = Path(tempfile.mkdtemp(prefix="bouldercat npm "))
+        cls.addClassCleanup(shutil.rmtree, cls.folder, ignore_errors=True)
+        npm = shutil.which("npm")
+        packed = subprocess.run([npm, "pack", "--json", "--pack-destination", str(cls.folder)], cwd=REPO, capture_output=True, encoding="utf-8", check=True)
+        package = json.loads(packed.stdout)
+        package = package[0] if isinstance(package, list) else next(iter(package.values()))  # npm 12 made it an object.
+        cls.names = {f["path"] for f in package["files"]}
+        (cls.folder / "package.json").write_text("{}", encoding="utf-8")
+        subprocess.run([npm, "install", "--offline", "--no-audit", "--no-fund", str(cls.folder / package["filename"])], cwd=cls.folder, capture_output=True, check=True)
+
+    def use(self, *arguments: str, **environment: str) -> subprocess.CompletedProcess:
+        script = self.folder / "node_modules" / "bouldercat" / "npm" / "bouldercat.js"
+        kept = {k: v for k, v in os.environ.items() if k != "npm_command"}
+        return subprocess.run([shutil.which("node"), str(script), *arguments], cwd=self.folder, env={**kept, "BOULDERCAT_HOME": str(self.folder / "home"), **environment}, stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", timeout=120)
+
+    def test_everything_needed_is_in_it(self) -> None:
+        listed = subprocess.run(["git", "ls-files", "-z"], cwd=REPO, capture_output=True, encoding="utf-8", check=True).stdout.split("\0")
+        wanted = {n for n in listed if n.startswith(("addons/", "docs/", "engine/", "licenses/", "runtime/", "schemas/", "tasks/", "templates/", "tools/")) and (REPO / n).is_file()}
+        self.assertEqual(wanted - self.names, set())
+        self.assertEqual([n for n in self.names if n.startswith(("site/", "tests/", ".")) or "__pycache__" in n], [])
+
+    def test_commands_work_and_name_themselves(self) -> None:
+        made = self.use("new", "game")
+        self.assertEqual(made.returncode, 0, made.stdout + made.stderr)
+        self.assertTrue(json.loads(made.stdout)["next"][0].startswith("bouldercat check "))
+        self.assertTrue((self.folder / "game" / "project.godot").is_file())
+        self.assertIn('"npx bouldercat setup"', self.use("doctor", npm_command="exec", BOULDERCAT_ENGINE="").stdout)
+        self.assertNotIn("./bouldercat", self.use("docs", "check").stdout)
+        self.assertEqual(self.use("nonsense").returncode, 2)
+        self.assertEqual(json.loads(self.use("engine-save").stdout)["problems"][0]["code"], "needs_clone")
+
+    def test_no_python_is_explained(self) -> None:
+        done = self.use("doctor", BOULDERCAT_PYTHON="no_such_python")
+        self.assertEqual((done.returncode, json.loads(done.stdout)["problems"][0]["code"]), (3, "python_missing"))
+
+
 @unittest.skipUnless(HAS_ENGINE, "no engine: run ./bouldercat setup")
 class WithEngine(unittest.TestCase):
     def setUp(self) -> None:
@@ -1127,8 +1169,8 @@ func _process(_delta: float) -> void:
                 elif kind == "sh":
                     for line in code.splitlines():
                         command = shlex.split(line, comments=True)
-                        if command[:1] == ["./bouldercat"]:
-                            parser().parse_args(command[1:])  # Fails when an option doesn't exist.
+                        if command[:1] == ["./bouldercat"] or command[:2] == ["npx", "bouldercat"]:
+                            parser().parse_args(command[2 if command[0] == "npx" else 1:])  # Fails when an option doesn't exist.
         self.assertGreater(count, 6)
         answer = run("check", str(path))
         self.assertEqual(answer["problems"], [])

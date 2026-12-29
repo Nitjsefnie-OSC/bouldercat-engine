@@ -112,7 +112,7 @@ def run(result: Result, engine: str, *, agent: str, model: str, chosen: list[str
     tools = top / "tools"
     shutil.copytree(REPO, tools, ignore=lambda folder, inside: {".git", ".bouldercat", "tasks", "tests", "site"} & set(inside) if Path(folder) == REPO else {"src", "upstream.patch", "__pycache__"} & set(inside))
     engine = _own_engine(engine, tools)
-    environment = {**os.environ, "BOULDERCAT_ENGINE": engine}
+    environment = {k: v for k, v in os.environ.items() if k not in ("BOULDERCAT_HOME", "BOULDERCAT_COMMAND")} | {"BOULDERCAT_ENGINE": engine}
     # The sandbox of an agent may not let it write outside its project, so what 'api' keeps is made here.
     try:
         api.load(engine)

@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from .result import REPO, Result
+from .result import REPO, Result, as_called
 
 
 def sections() -> list[dict[str, Any]]:
@@ -17,7 +17,7 @@ def sections() -> list[dict[str, Any]]:
             part = part.replace("\0", "").strip()
             if part.startswith("#"):
                 title, _, body = part.partition("\n")
-                found.append({"id": f"{name}#{re.sub(r'[^a-z0-9]+', '-', title.lstrip('# ').lower()).strip('-')}", "title": title.lstrip("# "), "text": body.strip()})
+                found.append({"id": f"{name}#{re.sub(r'[^a-z0-9]+', '-', title.lstrip('# ').lower()).strip('-')}", "title": title.lstrip("# "), "text": as_called(body.strip())})
     return found
 
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import secrets
 import shutil
 import tempfile
@@ -13,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 REPO = Path(__file__).resolve().parents[2]
+COMMAND = os.environ.get("BOULDERCAT_COMMAND", "./bouldercat")  # How it was called. The npm package has another name for it.
 
 EXIT_OK = 0
 EXIT_PROBLEMS = 1  # The command ran and found errors.
@@ -29,6 +31,11 @@ def usable_cores() -> int:
     except (OSError, ValueError):
         pass  # Not Linux, or no limit ("max").
     return max(1, count)
+
+
+def as_called(text: str) -> str:
+    """Text of ours, with the commands in it written so that they work for whoever called."""
+    return re.sub(r"\./bouldercat(?![\w/-])", lambda _: COMMAND, text)
 
 
 class TemporaryFolder:
@@ -56,7 +63,7 @@ class Stop(Exception):
 
     def __init__(self, code: str, message: str, hint: str = "", exit_code: int = EXIT_MISSING):
         super().__init__(message)
-        self.code, self.message, self.hint, self.exit_code = code, message, hint, exit_code
+        self.code, self.message, self.hint, self.exit_code = code, message, as_called(hint), exit_code
 
 
 @dataclass
@@ -74,7 +81,7 @@ class Result:
         if line:
             entry["line"] = line
         if hint:
-            entry["hint"] = hint
+            entry["hint"] = as_called(hint)
         if count > 1:
             entry["count"] = count
         self.problems.append(entry)
@@ -90,7 +97,7 @@ class Result:
         return EXIT_OK if self.ok else EXIT_PROBLEMS
 
     def as_dict(self) -> dict[str, Any]:
-        return {"ok": self.ok, "command": self.command, "data": self.data, "problems": self.problems, "next": self.next}
+        return {"ok": self.ok, "command": self.command, "data": self.data, "problems": self.problems, "next": [as_called(n) for n in self.next]}
 
     def as_json(self) -> str:
         return json.dumps(self.as_dict(), ensure_ascii=False, indent=1)
@@ -104,5 +111,5 @@ class Result:
                 lines.append(f"    hint: {p['hint']}")
         for key, value in self.data.items():
             lines.append(f"  {key}: {value if isinstance(value, (str, int, float)) else json.dumps(value, ensure_ascii=False)}")
-        lines += [f"  next: {n}" for n in self.next]
+        lines += [f"  next: {as_called(n)}" for n in self.next]
         return "\n".join(lines)

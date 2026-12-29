@@ -48,7 +48,7 @@ For people: `--text`.
 | Scenes, scripts, common mistakes | `docs/writing-games.md` |
 | A first game; a finished one | `docs/first-game.md`, `examples/downhill/` |
 | Tests | `docs/testing.md` |
-| A problem code | `docs/problems.md` |
+| Problem codes | `docs/problems.md` |
 | Seeing and controlling a game | `docs/playing.md` |
 | Games for computers, Android, the web | `docs/export.md` |
 | Sounds and music | `docs/sound.md` |
@@ -63,7 +63,7 @@ For people: `--text`.
 | Abilities, inventory, quests, enemies, movement, conversations, cameras, saving | `docs/gameplay.md` |
 | From Unreal or Unity, or C# | `docs/unreal.md`, `docs/unity.md`, `docs/csharp.md` |
 | Neural networks, learning | `docs/neural-networks.md` |
-| Any computer | `docs/every-computer.md` |
+| Computers | `docs/every-computer.md` |
 | Tasks with a score | `docs/tasks.md` |
 | Measuring speed | `docs/measuring.md` |
 | MCP | `docs/mcp.md` |

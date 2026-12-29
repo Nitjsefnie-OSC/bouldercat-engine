@@ -189,8 +189,11 @@ def parser() -> Parser:
     p = add("debug", "Stop the game at a line: what every variable is there, who called it, and what the next lines change. Also stops at a script error.", True)
     p.add_argument("--at", default="", metavar="PLACES", help="where to stop: player.gd:42, or player.gd:jump for the beginning of a function; several with commas (default: only at a script error)")
     p.add_argument("--when", default="", metavar="CONDITION", help="only stop when this holds, such as 'health < 1 and state == \"run\"'")
-    p.add_argument("--watch", default="", metavar="NAMES", help="what else to tell, such as velocity.x,target.name")
-    p.add_argument("--hits", type=count, default=1, help="how many times to stop (default 1)")
+    p.add_argument("--watch", default="", metavar="NAMES", help="with --at: what else to tell, such as velocity.x,target.name. Without: how these go in time, as a table, such as Player:velocity.y,Enemy:health")
+    p.add_argument("--every", type=count, default=1, metavar="FRAMES", help="for the table: look once in so many frames (default 1)")
+    p.add_argument("--all", action="store_true", help="for the table: also the rows in which nothing changed")
+    p.add_argument("--changes", default="", metavar="NAME", help="which line changes this: Player:health, 'Player:health < 1' for the moment that begins, or Player for who removes it")
+    p.add_argument("--hits", type=count, default=1, help="how many times to stop, or how many changes to tell (default 1)")
     p.add_argument("--trace", type=int, default=0, metavar="LINES", help="after each stop, go on line by line and tell what each line changed")
     p.add_argument("--into", action="store_true", help="with --trace: also follow the functions that are called")
     p.add_argument("--steps", default="", help="play the game like this meanwhile: a JSON list as for play")
@@ -394,7 +397,7 @@ def execute(a: argparse.Namespace, result: Result) -> None:
         elif a.command == "debug":
             from .debug import debug
 
-            debug(result, path, folder, at=words(a.at), when=a.when, watch=words(a.watch), hits=a.hits, trace=max(0, a.trace), into=a.into, steps=steps(a.steps), test=a.test, seconds=a.seconds, scene=a.scene, seed=a.seed, size=a.size, timeout=a.timeout)
+            debug(result, path, folder, at=words(a.at), when=a.when, watch=words(a.watch), hits=a.hits, trace=max(0, a.trace), into=a.into, changes=a.changes, every=a.every, everything=a.all, steps=steps(a.steps), test=a.test, seconds=a.seconds, scene=a.scene, seed=a.seed, size=a.size, timeout=a.timeout)
         elif a.command == "fuzz":
             from .fuzz import fuzz
 

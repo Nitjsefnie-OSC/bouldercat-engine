@@ -30,6 +30,8 @@ var came := {"shaders": [], "nodes": [], "resources": []} # And how much came in
 
 # run
 var growth: RefCounted # runtime/growth.gd
+var follower: RefCounted # runtime/follow.gd
+var test_running := "" # The name of the test.
 
 # agent_rules()
 var rules_broken := {}
@@ -101,6 +103,8 @@ func _start() -> void:
 		# Without a window the size would be 64 x 64, and everything that is placed by the size of the screen ends up wrong.
 		var size: Array = job.get("size", [1152, 648])
 		root.size = Vector2i(int(size[0]), int(size[1]))
+	if job.has("follow"):
+		follower = load((get_script() as Script).resource_path.get_base_dir() + "/follow.gd").new(self, job.follow)
 	if mode == "test":
 		await _test()
 		return
@@ -193,6 +197,8 @@ func _send(message: Dictionary) -> void:
 
 
 func _finish(data: Dictionary, code := 0) -> void:
+	if follower:
+		follower.close()
 	ready_to_go = false
 	answered = true
 	data["event"] = "result"
@@ -755,6 +761,7 @@ func _test() -> void:
 			if object is Node:
 				root.add_child(object)
 			_send({"event": "test", "file": path, "name": name})
+			test_running = name
 			var skipped := false
 			var before := script_errors.count
 			script_errors.told.clear()
@@ -789,6 +796,7 @@ func _test() -> void:
 			tests.append({"file": path, "name": name, "ok": good, "checks": tester.checks})
 			_send({"event": "tested", "test": tests.back()})
 			tester = null
+			test_running = ""
 	_finish({"tests": tests, "passed": passed, "failed": tests.size() - passed})
 
 #endregion

@@ -53,6 +53,9 @@ About `debug`: `docs/debugging.md`.
 | `line_not_reached` | the game never came to that line. The message says whether its function was called |
 | `condition_never_held` | it came there, but never with what `--when` asks |
 | `place_unknown` | there is no such script, function or line. The hint lists the right ones |
+| `watch_unknown` | the game never had this node or property |
+| `never_changed` | with `--changes`: the value stayed as it was, or the condition never began to hold |
+| `change_not_found` | with `--changes`: the second run of the game went another way than the first |
 
 ## Conversations
 

@@ -22,7 +22,7 @@ Your games can be anywhere; from another folder use the full path of the command
 1. `outline` tells what is in a game, `find` who uses a name. Change its files. For scenes `tree` and `scene` are safer than
    writing `.tscn` yourself, `input` writes keys, `move` moves a file, `rename` a name: `docs/writing-games.md`.
 2. `check`. Fix every error. `check --fix` does the clear ones.
-3. `run` or `test`. Fix every error. `values` says what the variables held; `debug` stops at any line: `docs/debugging.md`.
+3. `run` or `test`. Fix every error. `debug --changes Player:health` says who does that: `docs/debugging.md`.
 4. `play` with steps, or `shot`, and look; `--describe` puts it in words. Keep a good game as a test: `docs/testing.md`.
 5. Give the game `agent_rules()`, what must hold in every frame, and let `fuzz` play at random: `docs/testing.md`.
 6. `bench` before and after what costs time. `--profile` says which function or pass takes it.

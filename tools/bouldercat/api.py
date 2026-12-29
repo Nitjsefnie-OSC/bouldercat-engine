@@ -282,8 +282,9 @@ def api(result: Result, engine: str, asked: str, limit: int) -> None:
         return
 
     old = next((n for n in (asked, asked.rpartition(".")[2]) if n in OLD), "")
-    if old and not any(i["name"] == old for one in classes.values() for i in one["items"]):
-        result.problem("old_name", f"'{old}' is a name of Godot 3. Now it is {OLD[old]}.", severity="warning")
+    still = [(c, i["kind"]) for c, one in classes.items() for i in one["items"] if i["name"] == old] if old else []
+    if old and all(kind == "theme_items" and "." not in asked for _, kind in still):
+        result.problem("old_name", f"'{old}' is a name of Godot 3. Now it is {OLD[old]}.", severity="warning", hint=f"The theme of a {still[0][0]} still has it: ./bouldercat api {still[0][0]}.{old}" if still else "")
         asked = OLD[old]
         if asked in classes:
             result.data["class"] = _overview(classes, asked)

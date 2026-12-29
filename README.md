@@ -64,8 +64,8 @@ npx bouldercat connect my_game claude codex # writes the file that each of them 
   a test.
 - **Nobody tests what they didn't think of.** `fuzz` plays at random and turns each mistake into a test of a few steps, and
   `agent_rules()` says what must hold in every frame.
-- **"Why is it null?" needs more than a log.** `debug` stops at any line, tells what every variable is and who called it, and
-  shows what each next line changes. In one answer, without an editor. [See it below](#why-does-this-enemy-never-die).
+- **"Why is it null?" needs more than a log.** `debug --changes Player:health` finds the line that changes a value and who
+  called it. `debug` also stops at any line, tells what every variable is there, and shows what each next line changes. [See it below](#why-does-this-enemy-never-die).
 - **You are not tied to anyone.** A plain command line, plain text files and open standards. No account, and nothing is sent
   anywhere.
 
@@ -121,7 +121,7 @@ Line 13 never lets the health drop below 1. The answer also has every variable a
 | `test` | run `test_*` functions and games that were kept as a test, with one seed or many, and with a report for CI |
 | `shot` | make pictures, in one size of the window or several; tell in words what is in them, find what changed since an earlier one, and find texts and buttons that are off screen, cut off, covered or hard to read |
 | `play` | control the game step by step, with keys, mouse, gamepad or fingers |
-| `debug` | stop the game at a line or a script error: every variable there, who called it, and what the next lines change |
+| `debug` | which line changes a value, how a value goes in time, and at any line or script error: every variable, who called it, and what the next lines change |
 | `fuzz` | play at random to find mistakes, and keep the shortest way to each one as a test |
 | `export` | make a finished game for Windows, Linux, macOS, Android or a web page, and try it |
 | `train` | let a small neural network learn to play |

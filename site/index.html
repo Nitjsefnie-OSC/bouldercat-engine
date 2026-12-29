@@ -277,6 +277,7 @@ footer p { max-width: 60rem; margin: 0 0 0.75rem; }
 <h2>Why does this enemy never die?</h2>
 <p>Every script loads, and there is no error. <code>debug</code> stops the game at the moment that matters, tells what every variable is and who called it, and then goes on line by line.</p>
 <p>Here line 13 never lets the health drop below 1. An agent sees that in one answer, without an editor and without filling the script with prints.</p>
+<p>Don't know where to look? <code>debug --changes Player:health</code> finds the line that changes a value, and who called it. When no line did it, it names the animation, the tween or the physics.</p>
 <p><a href="https://github.com/laaielichter/bouldercat-engine/blob/main/docs/debugging.md">How it finds out why</a></p>
 </div>
 </div>

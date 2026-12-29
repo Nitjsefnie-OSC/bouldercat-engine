@@ -111,11 +111,12 @@ class Place:
 class Debugger:
     """One run of the game that can be stopped."""
 
-    def __init__(self, engine: str, project: Path, job: dict[str, Any], result: Result, places: list[Place], *, size: str, timeout: float):
+    def __init__(self, engine: str, project: Path, job: dict[str, Any], result: Result, places: list[Place], *, size: str, timeout: float, arguments: list[str] | None = None):
         self.project, self.result, self.timeout = project, result, timeout
         self.until = time.monotonic() + timeout
-        lines = sorted({f"{p.file}:{line}" for p in places for line in (p.line, p.begin) if line})
-        arguments = ["--debug", *(["--breakpoints", ",".join(lines).replace(" ", "%20")] if lines else [])]
+        if arguments is None:
+            lines = sorted({f"{p.file}:{line}" for p in places for line in (p.line, p.begin) if line})
+            arguments = ["--debug", *(["--breakpoints", ",".join(lines).replace(" ", "%20")] if lines else [])]
         self.game = Game(engine, project, job, result, size=size, arguments=arguments)
         self.texts: dict[str, list[str]] = {}
         self.prefix_is_set = False
@@ -383,13 +384,15 @@ class Run:
         return None
 
 
-def debug(result: Result, engine: str, project: Path, *, at: list[str], when: str, watch: list[str], hits: int, trace: int, into: bool, steps: list[dict[str, Any]], test: str, seconds: float, scene: str, seed: int, size: str, timeout: float) -> None:
+def debug(result: Result, engine: str, project: Path, *, at: list[str], when: str, watch: list[str], hits: int, trace: int, into: bool, changes: str = "", every: int = 1, everything: bool = False, steps: list[dict[str, Any]], test: str, seconds: float, scene: str, seed: int, size: str, timeout: float) -> None:
     places = [Place(project, text) for text in at]
     if steps and test:
         raise Stop("usage", "--steps and --test don't go together.", "A test plays the game itself.", EXIT_USAGE)
+    if changes and (places or watch):
+        raise Stop("usage", "--changes doesn't go together with --at or --watch.", "It finds the place by itself.", EXIT_USAGE)
     if (when or trace) and not places:
         raise Stop("usage", "--when and --trace need a place to stop: --at.", "For example --at player.gd:_physics_process", EXIT_USAGE)
-    for text in [*([when] if when else []), *watch]:
+    for text in [*([when] if when else []), *(watch if places else [])]:
         if not only_looks(text):
             raise Stop("usage", f"'{text}' can't be used here: it may only look, and not call a function.", 'Names, parts of them, numbers, texts and signs, such as velocity.x < 0 and state == "run".', EXIT_USAGE)
         if len(text.encode()) > MOST_EXPRESSION:
@@ -401,11 +404,18 @@ def debug(result: Result, engine: str, project: Path, *, at: list[str], when: st
     ensure_imported(engine, project, timeout)
     mode = "test" if test else "play" if steps else "run"
     job = {"mode": mode, "scene": scene, "seed": seed, "filter": test, "frames": max(1, int(seconds * FPS)), "output": ""}
+    looks = [{k: v for k, v in s.items() if k not in ("image", "strip", "describe", "layout")} for s in steps]
+    if changes or watch and not places:
+        from . import follow
+
+        if changes:
+            return follow.changes(result, engine, project, changes, hits=hits, job=job, steps=looks, size=size, timeout=timeout)
+        return follow.table(result, engine, project, watch, every=every, everything=everything, job=job, steps=looks, size=size, timeout=timeout)
     debugger = Debugger(engine, project, job, result, places, size=size, timeout=timeout)
     run = Run(debugger, places, when=when, watch=watch, hits=hits, trace=trace, into=into)
     last: dict[str, Any] = {}
     try:
-        waiting = [{k: v for k, v in s.items() if k not in ("image", "strip", "describe", "layout")} for s in steps]
+        waiting = looks
         while (message := run.go()) is not None:
             last = message
             if message["event"] == "fatal":

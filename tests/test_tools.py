@@ -2335,6 +2335,179 @@ func test_hurt(t) -> void:
         stop = run("debug", path, "--at", "main.gd:_process", "--trace", "9")["data"]["stops"][0]
         self.assertEqual(([t["line"] for t in stop["then"]], stop["then_ended"]), ([15, 17], "the function was done"))
 
+    FOLLOWED = {"main.gd": """extends Node2D
+
+var score := 0
+var bag: Array[String] = []
+var fade := 0.0
+var odd := 1.0
+
+
+func _ready() -> void:
+	create_tween().tween_property(self, "fade", 1.0, 1.0).set_delay(0.2)
+
+
+func _process(_delta: float) -> void:
+	if Engine.get_process_frames() % 40 == 0:
+		bag.append("coin")
+		score = worth(bag)
+		odd = sqrt(-1.0)
+
+
+func worth(what: Array[String]) -> int:
+	return what.size() * 5
+
+
+func agent_state() -> Dictionary:
+	var all := [{"health": 3}]
+	return {"score": score, "health": $Player.health, "all": all}
+""", "player.gd": """extends CharacterBody2D
+
+var health := 10:
+	set(value):
+		health = maxi(value, 0)
+
+
+func _physics_process(delta: float) -> void:
+	velocity.y += 900.0 * delta
+	if Input.is_key_pressed(KEY_SPACE):
+		velocity.y = -400.0
+	move_and_slide()
+
+
+func hit(amount: int) -> void:
+	health -= amount
+""", "enemy.gd": """extends Node2D
+
+var frames := 0
+
+
+func _process(_delta: float) -> void:
+	frames += 1
+	if frames in [30, 50]:
+		bite($"../../Player")
+	if frames == 60:
+		queue_free()
+
+
+func bite(who: Node) -> void:
+	who.hit(4)
+""", "tests/test_main.gd": """extends RefCounted
+
+
+func test_nothing(t) -> void:
+	t.eq(1, 1)
+
+
+func test_hit(t) -> void:
+	var main: Node = await t.scene("res://main.tscn")
+	await t.frames(3)
+	main.get_node("Player").hit(2)
+	await t.frames(3)
+	t.eq(main.get_node("Player").health, 8)
+""", "main.tscn": """[gd_scene format=3]
+
+[ext_resource type="Script" path="res://main.gd" id="1"]
+[ext_resource type="Script" path="res://player.gd" id="2"]
+[ext_resource type="Script" path="res://enemy.gd" id="3"]
+
+[sub_resource type="Animation" id="a"]
+length = 1.0
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Lamp:energy")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [1.0, 0.0]
+}
+
+[sub_resource type="AnimationLibrary" id="l"]
+_data = {
+&"blink": SubResource("a")
+}
+
+[sub_resource type="CircleShape2D" id="c"]
+
+[node name="Main" type="Node2D" groups=["agent"]]
+script = ExtResource("1")
+
+[node name="Player" type="CharacterBody2D" parent="."]
+script = ExtResource("2")
+
+[node name="Shape" type="CollisionShape2D" parent="Player"]
+shape = SubResource("c")
+
+[node name="Enemies" type="Node" parent="."]
+
+[node name="Enemy" type="Node2D" parent="Enemies"]
+script = ExtResource("3")
+
+[node name="Box" type="RigidBody2D" parent="."]
+position = Vector2(100, 0)
+
+[node name="Shape" type="CollisionShape2D" parent="Box"]
+shape = SubResource("c")
+
+[node name="Lamp" type="PointLight2D" parent="."]
+
+[node name="Anim" type="AnimationPlayer" parent="."]
+libraries/ = SubResource("l")
+autoplay = &"blink"
+"""}
+
+    def test_which_line_changes_a_value(self) -> None:
+        path = self.write(self.FOLLOWED)
+
+        def changes(name: str, *more: str) -> list[tuple]:
+            answer = run("debug", path, "--seconds", "1.2", "--changes", name, *more)
+            self.assertEqual(answer["problems"], [], name)
+            return [(c["frame"], c["from"], c["to"], [(b.get("file", "")[6:], b.get("line"), b["to"]) for b in c["by"]]) for c in answer["data"]["changes"]]
+
+        answer = run("debug", path, "--changes", "Player:health", "--hits", "2")
+        first, second = answer["data"]["changes"]
+        self.assertEqual((answer["problems"], answer["data"]["name"], first["frame"], first["from"], first["to"], second["to"]), ([], "Main/Player:health", 29, 10, 6, 2))
+        self.assertEqual((first["by"][0]["line"], first["by"][0]["variables"], first["by"][0]["called_from"]), (5, {"value": "6"}, ["hit (res://player.gd:16)", "bite (res://enemy.gd:15)", "_process (res://enemy.gd:9)"]))
+        self.assertLess(answer["data"]["looked_at"]["lines"], 60)  # Not the whole game.
+        self.assertEqual(changes("Player:health < 3"), [(49, 6, 2, [("player.gd", 5, 2)])])
+        self.assertEqual(changes("health"), [(29, 10, 6, [("player.gd", 5, 6)])])  # What agent_state() tells, looked up behind it.
+        self.assertEqual(changes("Main:score"), [(39, 0, 5, [("main.gd", 16, 5)])])  # Not the return above it, which ran last.
+        self.assertEqual(changes("Main:bag"), [(39, [], ["coin"], [("main.gd", 15, ["coin"])])])
+        self.assertEqual(changes("Main:odd = nan"), [(39, 1.0, "nan", [("main.gd", 17, "nan")])])
+        self.assertEqual(changes("Enemies/Enemy"), [(59, True, "gone", [("enemy.gd", 11, "gone")])])
+        self.assertEqual(changes("Player:position.y")[0][3], [("player.gd", 12, 0.25)])
+        jump = '[{"frames": 9}, {"frames": 5, "keys": ["Space"]}]'
+        self.assertEqual(changes("Player:velocity.y < 0", "--steps", jump), [(11, 165.0, -400.0, [("player.gd", 9, 180.0), ("player.gd", 11, -400.0)])])
+        self.assertEqual([(c[1], c[2], c[3][0][1]) for c in changes("Player:health", "--test", "test_hit")], [(10, 8, 5)])
+        for name, words in (("Lamp:energy", "the animation 'blink' of Main/Anim"), ("Main:fade", "a tween"), ("Box:position.y", "because it is a RigidBody2D")):
+            by = run("debug", path, "--seconds", "1", "--changes", name)["data"]["changes"][0]["by"]
+            self.assertEqual((len(by), "file" in by[0]), (1, False), name)
+            self.assertIn(words, " ".join(by[0]["engine"]), name)
+        for name, code, words in (("Player:rotation", "never_changed", "stayed 0"), ("Player:health > 90", "never_changed", "from 2 to 10"), ("Player:helth", "watch_unknown", "Player:health?"), ("Plyer:health", "watch_unknown", "Main/Player:health?"), ("all", "usage", "agent_state()")):
+            answer = run("debug", path, "--seconds", "1", "--changes", name)
+            self.assertEqual(codes(answer), [code], name)
+            self.assertIn(words, answer["problems"][0]["message"] + answer["problems"][0].get("hint", ""), name)
+        self.assertEqual(codes(run("debug", path, "--changes", "Player:health", "--at", "main.gd:_process")), ["usage"])
+
+    def test_a_value_through_time(self) -> None:
+        path = self.write(self.FOLLOWED)
+        answer = run("debug", path, "--watch", "Player:health,score,Enemy,Main:bag.0", "--seconds", "1.2", "--every", "10")
+        self.assertEqual((answer["problems"], answer["data"]["table"]), ([], [
+            "frame | Main/Player:health | score | Main/Enemies/Enemy | Main:bag.0", "0 | 10 | 0 | true | -", "30 | 6 | 0 | true | -", "40 | 6 | 5 | true | coin", "50 | 2 | 5 | true | coin", "60 | 2 | 5 | - | coin",
+        ]))
+        self.assertEqual(answer["data"]["ranges"]["Main/Player:health"], "2 (frame 50) to 10 (frame 0)")
+        self.assertEqual(len(run("debug", path, "--watch", "Player:health", "--seconds", "0.2", "--all")["data"]["table"]), 14)
+        answer = run("debug", path, "--watch", "Player:velocity.y", "--seconds", "5")
+        self.assertEqual(len(answer["data"]["table"]), 201)
+        self.assertIn("--every 2 ", answer["next"][0])
+        self.assertEqual(run("debug", path, "--watch", "Player:health", "--test", "test_hit")["data"]["table"][1:4], ["test_hit:", "0 | 10", "4 | 8"])
+        found = Server(Path(path), None).answer({"id": 1, "method": "tools/call", "params": {"name": "debug", "arguments": {"changes": "Player:health"}}})["result"]["structuredContent"]
+        self.assertEqual(found["data"]["changes"][0]["by"][0]["line"], 5)
+
     def test_debug_while_playing_and_testing(self) -> None:
         path = self.write(self.DEBUGGED)
         answer = run("debug", path, "--steps", '[{"frames": 3}, {"frames": 5, "keys": ["A"], "image": true}]')

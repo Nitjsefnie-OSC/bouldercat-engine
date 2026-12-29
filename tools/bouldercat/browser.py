@@ -6,6 +6,7 @@ import base64
 import http.server
 import json
 import os
+import re
 import secrets
 import shutil
 import signal
@@ -78,8 +79,16 @@ _LISTENER = """<script>
 })();
 </script>"""
 
+# Godot's page lists what the browser lacks. When that is only this, it says nothing about the game.
+_NO_DRAWING = re.compile(r"are missing:\s*WebGL2 [^\n]*$")
+
 # How much room a window leaves for the page differs from browser to browser, so the game gets a frame.
 _FRAME = b'<!doctype html><title>Bouldercat</title><body style="margin:0"><iframe src="index.html" width="1280" height="720" style="border:0"></iframe>'
+
+
+# Firefox: draw with WebGL also without a graphics card, and open nothing else.
+_FIREFOX = {"webgl.force-enabled": True, "browser.shell.checkDefaultBrowser": False, "browser.region.update.enabled": False, "app.normandy.enabled": False, "datareporting.policy.dataSubmissionEnabled": False,
+            "network.captive-portal-service.enabled": False, "network.connectivity-service.enabled": False}
 
 
 def find() -> list[str]:
@@ -98,9 +107,15 @@ def find() -> list[str]:
     return result + [str(p) for pattern in _IN_PLAYWRIGHT for p in sorted(own.glob(pattern), reverse=True) if os.access(p, os.X_OK)]
 
 
+def _is_firefox(browser: str) -> bool:
+    return "firefox" in Path(browser).name.lower()
+
+
 def _command(browser: str, profile: str, page: str) -> list[str]:
-    if "firefox" in Path(browser).name.lower():
-        return [browser, "--headless", "--no-remote", "--profile", profile, page]
+    if _is_firefox(browser):
+        # On Linux it has no WebGL without a window, so it gets a screen that nobody sees.
+        unseen = ["xvfb-run", "-a", "-s", "-screen 0 1280x900x24"] if sys.platform == "linux" and shutil.which("xvfb-run") else []
+        return [*unseen, browser, *([] if unseen else ["--headless"]), "--no-remote", "--profile", profile, page]
     as_root = hasattr(os, "geteuid") and os.geteuid() == 0  # Then Chromium refuses to start in any other way.
     return [browser, "--headless=new", f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check", "--disable-background-networking", "--disable-component-update", "--disable-sync", "--disable-extensions",
             "--mute-audio", "--window-size=1280,900", "--enable-unsafe-swiftshader", *(["--no-sandbox"] if as_root else []), page]
@@ -145,6 +160,11 @@ class _Reports:
         self.last: dict[str, Any] = {}
         self.done = threading.Event()
 
+    def again(self) -> None:
+        """For the next browser."""
+        self.last = {}
+        self.done.clear()
+
     def add(self, data: bytes) -> None:
         try:
             report = json.loads(data)
@@ -162,8 +182,13 @@ def _stop(process: subprocess.Popen[bytes]) -> None:
         subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True)
     else:
         try:
+            os.killpg(process.pid, signal.SIGTERM)  # First kindly: a screen of xvfb leaves a file behind otherwise.
+            for _ in range(15):
+                process.poll()
+                os.killpg(process.pid, 0)  # Fails when all of them are gone.
+                time.sleep(0.1)
             os.killpg(process.pid, signal.SIGKILL)
-        except ProcessLookupError:
+        except (ProcessLookupError, PermissionError):  # A Mac says the second about processes that have ended.
             pass
     process.wait()
 
@@ -172,6 +197,8 @@ def _open(browser: str, page: str, reports: _Reports) -> str:
     """Waits for the report. Returns what the browser itself said."""
     try:
         with TemporaryFolder() as profile, tempfile.TemporaryFile() as said:
+            if _is_firefox(browser):
+                Path(profile, "user.js").write_text("".join(f'user_pref("{name}", {json.dumps(value)});\n' for name, value in _FIREFOX.items()), encoding="utf-8")
             process = subprocess.Popen(_command(browser, profile, page), stdin=subprocess.DEVNULL, stdout=said, stderr=said, start_new_session=os.name != "nt")
             try:
                 began = time.monotonic()
@@ -193,9 +220,10 @@ def look(result: Result, folder: Path, picture: Path, log: Any) -> bool:
     try:
         for browser in find()[:3]:
             said = _open(browser, f"http://127.0.0.1:{server.server_address[1]}/", reports)
-            if reports.last:
+            if reports.last and not _NO_DRAWING.search(reports.last.get("stopped", "")):
                 break
-            failed.append(f"{browser} ({said})")
+            failed.append(f"{browser} ({'it has no WebGL 2, so it can draw no game here' if reports.last else said})")
+            reports.again()
     finally:
         server.shutdown()
         server.server_close()

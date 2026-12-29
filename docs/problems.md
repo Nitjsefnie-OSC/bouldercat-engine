@@ -109,7 +109,9 @@ About a file of `BcTalk`: `docs/gameplay.md`.
 | `no_reference` | this engine can't tell about its classes. `api` needs an editor build |
 | `no_screen` | pictures need a screen or `xvfb` |
 | `needs_bouldercat` | only in Bouldercat Engine itself, not in the official Godot |
-| `export_failed`, `export_doesnt_run` | no finished game was made, or it stops by itself or doesn't start in a browser: `docs/export.md` |
+| `export_failed`, `export_doesnt_run` | no finished game was made, or it stops by itself or doesn't start in a browser or on a phone: `docs/export.md` |
+| `phone_no_touch`, `phone_orientation`, `no_icon` | warnings of `export --platform android`: what the game lacks for a phone. The hint tells how to add it |
+| `adb_not_found`, `no_phone`, `phone_refused` | `--install` can't reach a phone, or the phone didn't take the game: `docs/export.md` |
 | `browser_failed` | a warning: the web version was made, but no browser could open it. Set `BOULDERCAT_BROWSER` to one that works |
 | `build_error`, `build_result_missing`, `scons_missing`, `zstandard_missing`, `git_failed`, `needs_clone`, `source_changed` | about building the engine: `docs/engine/building.md` |
 

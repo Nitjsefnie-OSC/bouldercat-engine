@@ -137,9 +137,11 @@ def parser() -> Parser:
     p = add("fuzz", "Play the game at random to find mistakes, and keep the shortest way to each one as a test.", True)
     p.add_argument("--minutes", type=above_zero, default=5.0, help="of game time, which passes faster than a clock (default 5)")
     p.add_argument("--no-keep", action="store_true", help="put what is found in .bouldercat/found instead of tests")
-    p = add("export", "Make a finished game that runs on its own, for Windows, Linux, macOS or a web page.", True)
+    p = add("export", "Make a finished game that runs on its own, for Windows, Linux, macOS, Android or a web page.", True)
     p.add_argument("--platform", default="", choices=["", *export.PLATFORMS], help="default: this computer")
     p.add_argument("--output", default="", help="a new folder (default <project>/.bouldercat/export/<platform>)")
+    p.add_argument("--install", action="store_true", help="android: put it on the phone or emulator that is connected, play it for a few seconds and look")
+    p.add_argument("--key", default="", metavar="FILE", help="android: sign with the key in this file, which is made when it isn't there")
     p.add_argument("--include", default="", help="more files to take along, such as '*.bin,levels/*'; json, txt, csv and cfg go along by themselves")
     p = add("train", "Let a small neural network learn to play the game. Writes a policy that runs inside the game.", True)
     p.add_argument("--axes", default="", help="what the network controls, for example move_left:move_right,jump")
@@ -283,7 +285,7 @@ def execute(a: argparse.Namespace, result: Result) -> None:
             platform_name = a.platform or engine.host()
             if platform_name not in export.PLATFORMS:
                 raise Stop("usage", f"There is no export for {platform_name} yet.", f"Pass --platform with one of: {', '.join(export.PLATFORMS)}.", EXIT_USAGE)
-            export.export(result, path, folder, platform=platform_name, output=a.output, include=a.include, timeout=a.timeout)
+            export.export(result, path, folder, platform=platform_name, output=a.output, include=a.include, timeout=a.timeout, key=a.key, install=a.install)
         elif a.command == "train":
             from .train import train
 

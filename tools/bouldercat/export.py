@@ -1,8 +1,9 @@
-"""Makes a finished game that runs without this repository, for Windows, Linux, macOS or a web page."""
+"""Makes a finished game that runs without this repository, for Windows, Linux, macOS, Android or a web page."""
 
 from __future__ import annotations
 
 import hashlib
+import html
 import io
 import json
 import os
@@ -12,12 +13,13 @@ import subprocess
 import urllib.request
 import zipfile
 from pathlib import Path
+from typing import Any
 
-from . import browser, engine, project
+from . import android, browser, engine, project
 from .result import Result, Stop, TemporaryFolder
 
 PIN = json.loads((engine.ENGINE / "templates.json").read_text(encoding="utf-8"))
-PLATFORMS = {"windows": ("Windows Desktop", ".exe"), "linux": ("Linux", ".x86_64"), "macos": ("macOS", ".zip"), "web": ("Web", ".html")}
+PLATFORMS = {"windows": ("Windows Desktop", ".exe"), "linux": ("Linux", ".x86_64"), "macos": ("macOS", ".zip"), "android": ("Android", ".apk"), "web": ("Web", ".html")}
 LEAVE = shutil.ignore_patterns(".git", ".bouldercat")
 # Files that are not resources of the engine are only taken along when they are named.
 DATA = "*.talk,*.json,*.txt,*.csv,*.cfg"
@@ -78,28 +80,53 @@ def template(platform: str) -> Path:
     return target
 
 
-def _preset(platform: str, custom: Path, include: str, title: str) -> str:
-    kind, _ = PLATFORMS[platform]
+def _about(folder: Path) -> dict[str, str]:
+    """What project.godot tells about the game."""
+    text = (folder / "project.godot").read_text(encoding="utf-8", errors="replace")
+    found = {name: re.search(rf'^config/{name}="((?:[^"\\]|\\.)*)"', text, re.M | re.S) for name in ("name", "description", "version", "icon", "id")}
+    about = {name: re.sub(r"\\(.)", r"\1", m[1], flags=re.S) if m else "" for name, m in found.items()}
+    about["name"] = about["name"] or folder.name
+    about["title"] = re.sub(r"[^\w-]+", "_", about["name"]).strip("_") or "game"
+    if not about["id"]:  # The name under which a phone or a Mac knows the game. Two games with the same one replace each other.
+        short = re.sub(r"[^a-z0-9]", "", about["name"].lower()) + ("" if about["name"].isascii() else hashlib.sha256(about["name"].encode()).hexdigest()[:8])
+        about["id"] = "org.bouldercat." + ("" if short[:1].isalpha() else "game") + short
+    return about
+
+
+def _preset(platform: str, custom: Path, include: str, about: dict[str, str], more: dict[str, Any]) -> str:
+    computer = {"binary_format/embed_pck": True, "binary_format/architecture": "x86_64", "texture_format/s3tc_bptc": True}
+    line = " ".join(about["description"].split())
     own = {
-        "web": "variant/thread_support=false\nvariant/extensions_support=false\nvram_texture_compression/for_desktop=true\nhtml/canvas_resize_policy=2\nhtml/focus_canvas_on_start=true\n",
+        # Windows shows the description in its list of running programs, so there it is the name.
+        "windows": {**computer, "application/product_name": about["name"], "application/file_description": about["name"]},
+        "linux": computer,
         # An Apple processor starts nothing without a signature. This one says only that the files belong together, not who made them.
-        "macos": f'binary_format/architecture="universal"\napplication/bundle_identifier="org.bouldercat.{re.sub("[^A-Za-z0-9-]", "-", title)}"\ncodesign/codesign=1\nnotarization/notarization=0\n',
-    }.get(platform, 'binary_format/embed_pck=true\nbinary_format/architecture="x86_64"\ntexture_format/s3tc_bptc=true\n')
+        "macos": {"binary_format/architecture": "universal", "application/bundle_identifier": about["id"], "codesign/codesign": 1, "notarization/notarization": 0},
+        "android": more,
+        "web": {"variant/thread_support": False, "variant/extensions_support": False, "vram_texture_compression/for_desktop": True, "html/canvas_resize_policy": 2, "html/focus_canvas_on_start": True,
+                "html/head_include": f'<meta name="description" content="{html.escape(line)}">' if line else ""},
+    }[platform]
+    options = {"custom_template/debug": "", "custom_template/release": custom.as_posix(), **own}
     return (
-        f'[preset.0]\n\nname="bouldercat"\nplatform="{kind}"\nrunnable=true\ndedicated_server=false\ncustom_features=""\nexport_filter="all_resources"\n'
-        f'include_filter={json.dumps(include)}\nexclude_filter="tests/*,TASK.md,export_presets.cfg"\nexport_path=""\n\n'
-        f'[preset.0.options]\n\ncustom_template/debug=""\ncustom_template/release={json.dumps(custom.as_posix())}\n{own}'
+        f'[preset.0]\n\nname="bouldercat"\nplatform="{PLATFORMS[platform][0]}"\nrunnable={json.dumps(platform != "android")}\ndedicated_server=false\ncustom_features=""\nexport_filter="all_resources"\n'
+        f'include_filter={json.dumps(include, ensure_ascii=False)}\nexclude_filter="tests/*,TASK.md,export_presets.cfg"\nexport_path=""\n\n[preset.0.options]\n\n' + "".join(f"{name}={json.dumps(value, ensure_ascii=False)}\n" for name, value in options.items())
     )
 
 
-def export(result: Result, path: str, folder: Path, *, platform: str, output: str, include: str, timeout: float) -> None:
-    name = re.search(r'^config/name="(.*)"', (folder / "project.godot").read_text(encoding="utf-8", errors="replace"), re.M)
-    title = re.sub(r"[^\w-]+", "_", name[1] if name else folder.name).strip("_") or "game"
+def export(result: Result, path: str, folder: Path, *, platform: str, output: str, include: str, timeout: float, key: str = "", install: bool = False) -> None:
+    about = _about(folder)
     target = Path(output).expanduser().resolve() if output else project.output_folder(folder) / "export" / platform
     if target.exists() and (not target.is_dir() or output and any(target.iterdir())):
         raise Stop("folder_not_empty", f"{target} is not empty.", "Choose another folder with --output.", 2)
     if target != folder and folder in target.parents and (folder / ".bouldercat") not in target.parents:
         raise Stop("usage", "The finished game can't be inside the project, because the next export would take it along.", "Leave out --output, or choose a folder outside the project.", 2)
+
+    if platform != "android" and (key or install):
+        raise Stop("usage", "--key and --install are only for Android.", "Add --platform android.", 2)
+    pem = Path(key).expanduser().resolve() if key else engine.STATE / "android.pem"
+    if folder in pem.parents:
+        raise Stop("usage", "The key can't be inside the project: whoever has it can make an update of your game.", "Keep it in a folder of its own.", 2)
+    adb = android.phone() if install else ""
 
     checked = Result("check")
     project.check(checked, path, folder, timeout)
@@ -108,16 +135,20 @@ def export(result: Result, path: str, folder: Path, *, platform: str, output: st
         result.next.append(f'./bouldercat check "{folder}"')
         return
     custom = template(platform)
-    file = target / ("index.html" if platform == "web" else title + PLATFORMS[platform][1])
+    file = target / ("index.html" if platform == "web" else about["title"] + PLATFORMS[platform][1])
     with TemporaryFolder() as place:
         # In a copy, so that nothing in the project changes, such as an export_presets.cfg of its own.
         copy, made = Path(place) / "project", Path(place) / "made"
         shutil.copytree(folder, copy, ignore=LEAVE)
         made.mkdir()
-        (copy / "export_presets.cfg").write_text(_preset(platform, custom, ",".join(x for x in (DATA, include) if x), title), encoding="utf-8")
+        settings, more = "", {}
+        if platform == "android":
+            width, height = map(int, project.own_size(folder).split("x"))
+            settings, more = android.pretend_tools(Path(place) / "tools"), android.options(result, copy, Path(place), about, (width, height), path)
+        (copy / "export_presets.cfg").write_text(_preset(platform, custom, ",".join(x for x in (DATA, include) if x), about, more), encoding="utf-8")
         log = project.Log(result, copy)
         try:
-            done = engine.work([path, "--headless", "--path", str(copy), "--export-release", "bouldercat", str(made / file.name)], timeout)
+            done = engine.work([path, "--headless", "--path", str(copy), "--export-release", "bouldercat", str(made / file.name)], timeout, settings=settings)
         except subprocess.TimeoutExpired:
             raise Stop("timeout", f"The export took longer than {timeout:.0f} seconds.", "Pass --timeout.", 1) from None
         for line in (done.stdout + done.stderr).decode("utf-8", "replace").splitlines():
@@ -128,6 +159,14 @@ def export(result: Result, path: str, folder: Path, *, platform: str, output: st
                 result.problem("export_failed", f"The engine made no game (exit code {done.returncode}).")
                 result.data["log_tail"] = log.tail[-20:]
             return
+        if platform == "android":
+            is_new = not pem.is_file()
+            if is_new:
+                android.write_key(android.new_key("Bouldercat"), pem)
+            android.sign(made / file.name, android.read_key(pem))
+            result.data.update({"id": about["id"], "key": str(pem)})
+            if is_new:
+                result.next.append(f"Keep {pem} and show it to nobody: a phone takes an update of this game only when it is signed with the same key.")
         if not output and target.exists():
             shutil.rmtree(target)  # Of the export before this one, in .bouldercat.
         shutil.copytree(made, target, dirs_exist_ok=True)
@@ -141,6 +180,10 @@ def export(result: Result, path: str, folder: Path, *, platform: str, output: st
             else:
                 file.chmod(0o755)
                 _try(result, file, folder)
+    elif platform == "android":
+        result.data["tried"] = install and android.look(result, adb, file, about["id"], project.output_folder(folder) / "phone.png", project.Log(result, folder))
+        if not install:
+            result.next.append(f'./bouldercat export "{folder}" --platform android --install')
     else:
         result.data["tried"] = platform == "web" and browser.look(result, target, project.output_folder(folder) / "web.png", project.Log(result, folder))
     if platform == "web":

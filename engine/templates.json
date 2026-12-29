@@ -15,6 +15,10 @@
    "name": "macos.zip",
    "sha512": "57403f74a5d6bf82c1fd931d4b37ce1608acd00d05018896c8e761d00e826bce600f0d70419fde537c859d318fac03f23577a0d6b151552e27e8020e88380eb7"
   },
+  "android": {
+   "name": "android_release.apk",
+   "sha512": "17c25ea450584a65b19a806d367e34d695c06ca14c039aee1b65c17ccb4ce0b6343adcabdd19773666665e83d93b58fefe4a41c419b9766249fdd7968893e671"
+  },
   "web": {
    "name": "web_nothreads_release.zip",
    "sha512": "599a58ae0d190d395eac4daafb2ad0b769bafb575c9b57ed9eeff2a4af9f73212348585181dfc5f7305bbd3d1939c29d0155860a5054b8a15b658ffea14292fe"

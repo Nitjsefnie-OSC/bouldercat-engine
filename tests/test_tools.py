@@ -24,7 +24,7 @@ from xml.etree import ElementTree
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "tools"))
-from bouldercat import actions, api, browser, engine, hints, tasks  # noqa: E402
+from bouldercat import actions, android, api, browser, engine, export, hints, tasks  # noqa: E402
 from bouldercat.cli import call, parser  # noqa: E402
 from bouldercat.env import Env  # noqa: E402
 from bouldercat.mcp import Server  # noqa: E402
@@ -290,6 +290,90 @@ class WithoutEngine(unittest.TestCase):
             for value in ("--output=/tmp/x", "; ls", "$(ls)"):
                 answer = server.answer({"id": 1, "method": "tools/call", "params": {"name": "docs", "arguments": {"words": value}}})
                 self.assertEqual(answer["result"]["structuredContent"]["command"], "docs")
+
+    def test_a_signature_for_android(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            pem, apk = Path(folder) / "own" / "key.pem", Path(folder) / "game.apk"
+            android.write_key(android.new_key("Tester", bits=1024), pem)
+            key = android.read_key(pem)
+            with zipfile.ZipFile(apk, "w") as archive:
+                archive.writestr("one", b"1" * 3000000)
+                archive.writestr("two", b"2")
+            before = apk.read_bytes()
+            android.sign(apk, key)
+            after = apk.read_bytes()
+            with zipfile.ZipFile(apk) as archive:  # What is in it can still be found.
+                self.assertEqual((archive.testzip(), archive.read("two")), (None, b"2"))
+            magic = after.index(b"APK Sig Block 42")
+            self.assertEqual(after[magic + 16:magic + 20], b"PK\1\2")  # The list of files comes right after it.
+            self.assertEqual(after[:3000000], before[:3000000])
+            size = int.from_bytes(after[magic - 8:magic], "little")
+            block = after[magic + 16 - size:magic]
+            wrong = bytearray(before)
+            wrong[2000000] ^= 1
+            apk.write_bytes(wrong)
+            android.sign(apk, key)
+            self.assertNotIn(block, apk.read_bytes())  # One other bit gives another signature.
+
+            text = pem.read_text(encoding="ascii")
+            pem.write_text(text.partition("-----BEGIN CERTIFICATE")[0], encoding="ascii")
+            with self.assertRaises(Stop):
+                android.read_key(pem)
+            with self.assertRaises(FileExistsError):  # A key is never written over.
+                android.write_key(key, pem)
+
+    def test_what_a_game_tells_about_itself(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            def about(text: str) -> dict:
+                (Path(folder) / "project.godot").write_text(f"[application]\n\n{text}\n", encoding="utf-8")
+                return export._about(Path(folder))
+
+            found = about('config/name="Cats \\"and\\" Dogs"\nconfig/description="Two\nlines"\nconfig/version="1.2.3"')
+            self.assertEqual((found["name"], found["title"], found["description"], found["version"], found["id"]), ('Cats "and" Dogs', "Cats_and_Dogs", "Two\nlines", "1.2.3", "org.bouldercat.catsanddogs"))
+            self.assertEqual(about('config/name="2048"')["id"], "org.bouldercat.game2048")
+            self.assertEqual(about('config/name="A"\nconfig/id="com.me.a"')["id"], "com.me.a")
+            first, second = about('config/name="\u732b"')["id"], about('config/name="\u72ac"')["id"]
+            self.assertNotEqual(first, second)  # Otherwise one would replace the other on a phone.
+            self.assertRegex(first, r"^org\.bouldercat\.[a-z][0-9a-z]{7,}$")
+
+
+    def test_trying_a_game_on_a_phone(self) -> None:
+        started = "Godot Engine v4.8.stable\nVulkan 1.3.0 - Forward Mobile - Using Device #0: Phone\n"
+        ends = "SCRIPT ERROR: Invalid call.\n   at: _ready (res://main.gd:7)\n"
+
+        def play(log: str, *, alive: bool = True, said: str = "Success") -> tuple[Result, bool]:
+            def answer(adb: str, *words: str, seconds: float = 60) -> tuple[str, bytes]:
+                text = {"install": said, "logcat": log}.get(words[0], "123\n" if "date" in words or "pidof" in words and alive else "")
+                return text, b"\x89PNG..." if "screencap" in words else text.encode()
+
+            result = Result("export")
+            with tempfile.TemporaryDirectory() as folder, unittest.mock.patch.object(android, "_call", answer), unittest.mock.patch("time.sleep"), unittest.mock.patch("time.monotonic", side_effect=range(0, 9999, 5)):
+                tried = android.look(result, "adb", Path("game.apk"), "org.test", Path(folder) / "phone.png", Log(result, Path(folder)))
+            return result, tried
+
+        result, tried = play(started)
+        self.assertEqual((tried, result.problems, result.data["drawn_with"][:10]), (True, [], "Vulkan 1.3"))
+        self.assertIn("picture", result.data)
+        result, tried = play(started + ends)
+        self.assertEqual([(p["code"], p["file"], p["line"]) for p in result.problems], [("script_error", "res://main.gd", 7)])
+        self.assertEqual([p["code"] for p in play(started, alive=False)[0].problems], ["export_doesnt_run"])
+        self.assertEqual([p["code"] for p in play("")[0].problems], ["export_doesnt_run"])
+        result, tried = play("", said="adb: failed to install game.apk: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: signatures do not match]")
+        self.assertEqual((tried, result.problems[0]["code"]), (False, "phone_refused"))
+        self.assertIn("--key", result.problems[0]["hint"])
+
+        def connected(text: str) -> str:
+            with tempfile.TemporaryDirectory() as folder, unittest.mock.patch.dict(os.environ, {"ANDROID_HOME": folder, "ANDROID_SERIAL": ""}), unittest.mock.patch.object(android, "_call", lambda *_: (text, b"")):
+                program = Path(folder) / "platform-tools" / ("adb.exe" if os.name == "nt" else "adb")
+                program.parent.mkdir()
+                program.touch()
+                return android.phone()
+
+        self.assertIn("platform-tools", connected("List of devices attached\nemulator-5554\tdevice\n"))
+        for text in ("List of devices attached\n", "x\nabc\tunauthorized\n", "x\none\tdevice\ntwo\tdevice\n"):
+            with self.assertRaises(Stop) as caught:
+                connected(text)
+            self.assertEqual(caught.exception.code, "no_phone")
 
 
 @unittest.skipUnless(shutil.which("npm"), "no npm")
@@ -1016,8 +1100,13 @@ print(json.dumps({{'type': 'result', 'usage': {{'input_tokens': 10 * number, 'ca
         else:
             self.assertIn(b"policy.json", made.read_bytes())
         self.assertEqual(files(), before)
+        project = path / "project.godot"
+        project.write_text(project.read_text(encoding="utf-8").replace("[application]\n", '[application]\n\nconfig/description="Keep a \\"pole\\"\nupright"', 1), encoding="utf-8")
         answer = run("export", str(path), "--platform", "web", "--output", str(self.folder / "web"))
         self.assertTrue(answer["ok"], answer)
+        page = (self.folder / "web" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('<meta name="description" content="Keep a &quot;pole&quot; upright">', page)
+        self.assertRegex(page, "<title>\\w+</title>")
         self.assertTrue({"index.html", "index.pck", "index.wasm"} <= set(answer["data"]["files"]))
         self.assertEqual(answer["data"]["tried"], bool(browser.find()), answer)
         if browser.find():
@@ -1034,6 +1123,34 @@ print(json.dumps({{'type': 'result', 'usage': {{'input_tokens': 10 * number, 'ca
         answer = run("export", str(path))
         self.assertIn("script_error", codes(answer))
         self.assertNotIn("game", answer["data"])
+
+    def test_export_for_android(self) -> None:
+        path, key = Path(self.new("2d")), self.folder / "keys" / "own.pem"
+        project = path / "project.godot"
+        text = project.read_text(encoding="utf-8").replace("[application]\n", '[application]\n\nconfig/version="1.2.3"\nconfig/id="com.example.tested"')
+        project.write_text(re.sub(r"viewport_width=\d+", "viewport_width=300", text), encoding="utf-8")
+        (path / "online.gd").write_text("extends HTTPRequest\n", encoding="utf-8")
+        before = project.read_bytes()
+        answer = run("export", str(path), "--platform", "android", "--key", str(key))
+        self.assertEqual((answer["ok"], answer["data"].get("tried"), sorted(codes(answer))), (True, False, ["no_icon", "phone_no_touch", "phone_orientation"]), answer)
+        self.assertEqual((answer["data"]["id"], answer["data"]["key"], project.read_bytes()), ("com.example.tested", str(key.resolve()), before))
+        made = Path(answer["data"]["game"])
+        with zipfile.ZipFile(made) as archive:
+            names, manifest = archive.namelist(), archive.read("AndroidManifest.xml")
+            self.assertIsNone(archive.testzip())
+        self.assertIn("assets/project.binary", names)
+        self.assertEqual(sorted(name for name in names if name.endswith("libgodot_android.so")), [f"lib/{kind}/libgodot_android.so" for kind in ("arm64-v8a", "armeabi-v7a", "x86_64")])
+        for word, there in (("com.example.tested", True), ("1.2.3", True), ("android.permission.INTERNET", True), ("android.permission.VIBRATE", False)):
+            self.assertEqual(word.encode("utf-16-le") in manifest, there, word)
+        self.assertIn((1002003).to_bytes(4, "little"), manifest)
+        # The program of Google that checks this is there on the computers of GitHub, and on those of people who make apps.
+        tools = sorted(Path(os.environ.get("ANDROID_HOME") or os.devnull).glob("build-tools/*/apksigner*"))
+        checker = shutil.which("apksigner") or (str(tools[-1]) if tools else None)
+        if checker:
+            done = subprocess.run([checker, "verify", "-v", str(made)], stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", timeout=120)
+            self.assertIn("(APK Signature Scheme v2): true", done.stdout, done.stderr)
+        self.assertEqual(codes(run("export", str(path), "--platform", "android", "--key", str(path / "my.pem"))), ["usage"])
+        self.assertEqual(codes(run("export", str(path), "--platform", "web", "--install")), ["usage"])
 
     def test_looking_up_the_engine(self) -> None:
         def first(*words: str) -> dict:

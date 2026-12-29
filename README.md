@@ -95,7 +95,7 @@ codex mcp add bouldercat -- npx -y bouldercat mcp --root .
 | `shot` | make pictures, in one size of the window or several; tell in words what is in them, find what changed since an earlier one, and find texts and buttons that are off screen, cut off, covered or hard to read |
 | `play` | control the game step by step, with keys, mouse, gamepad or fingers |
 | `fuzz` | play at random to find mistakes, and keep the shortest way to each one as a test |
-| `export` | make a finished game for Windows, Linux, macOS or a web page, and try it |
+| `export` | make a finished game for Windows, Linux, macOS, Android or a web page, and try it |
 | `train` | let a small neural network learn to play |
 | `bench` | measure frame times, tell whether the processor or the graphics card is the slow one, what made a frame stutter, which function of a script takes the time, and what got worse since an earlier measurement |
 | `docs` | search the documentation |

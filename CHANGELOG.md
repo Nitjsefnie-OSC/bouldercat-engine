@@ -57,6 +57,9 @@ Added for seeing:
   `docs/export.md`.
 - `export --platform web` opens the finished game in a browser without a window, when one is installed. It reports the errors
   and gives a picture: `docs/export.md`.
+- `export --platform android` makes an `.apk` without Android Studio, Java or an account, from any computer. `--install` plays it
+  on a phone or emulator and tells what happened: `docs/export.md`.
+- A finished game shows its own name, version, icon and description, taken from `project.godot`.
 
 Added for every computer:
 

@@ -3835,6 +3835,40 @@ func _ready() -> void:
                 self.assertAlmostEqual(second - first, 0.4, delta=0.03, msg=answer)
                 self.assertLess(int(re.search(r"drawn in frame (\d+)", json.dumps(answer))[1]), 5, answer)
 
+    @unittest.skipUnless(shutil.which("openbox") and shutil.which("Xvfb"), "no openbox")
+    def test_a_window_that_cannot_be_seen(self) -> None:
+        """Minimized here. A Mac does the same with a window that is behind another one: Godot draws nothing in it."""
+        path = self.write({"main.gd": """extends Node2D
+
+
+func _ready() -> void:
+	var look := ShaderMaterial.new()
+	look.shader = Shader.new()
+	look.shader.code = "shader_type canvas_item; void fragment() { COLOR = vec4(vec3(TIME * 0.2), 1.0); }"
+	var sheet := ColorRect.new()
+	sheet.size = Vector2(5000, 5000)
+	sheet.material = look
+	add_child(sheet)
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MINIMIZED)
+	await get_tree().create_timer(0.5).timeout
+	if DisplayServer.window_can_draw():
+		push_error("still there")
+"""})
+        got, given = os.pipe()
+        with open(got) as said, subprocess.Popen(["Xvfb", "-displayfd", str(given), "-screen", "0", "1280x800x24"], pass_fds=[given], stderr=subprocess.DEVNULL) as server:
+            os.close(given)
+            screen = ":" + said.readline().strip()
+            with subprocess.Popen(["openbox"], env={**os.environ, "DISPLAY": screen}, stderr=subprocess.DEVNULL) as manager:
+                try:
+                    with unittest.mock.patch.dict("os.environ", {"DISPLAY": screen}):
+                        answer = run("shot", path, "--at", "1,3", "--size", "64x64", "--timeout", "40")
+                finally:
+                    manager.kill()
+                    server.kill()
+        self.assertTrue(answer["ok"], answer)
+        first, second = (p["darkest"] for p in answer["data"]["pictures"])
+        self.assertTrue(0.18 < first < 0.23 and 0.58 < second < 0.63, answer)
+
     def test_layout(self) -> None:
         """Main/Far overlaps the box of another label, but not its text."""
         path = str(self.folder / "layout")

@@ -98,6 +98,8 @@ Also new:
   and gives a picture: `docs/export.md`.
 - Repaired: `bench --baseline` could call a small game `heavier` because the graphics card was behind for a moment.
 - On Windows Godot now and then ends before it has begun, on a busy computer. The tools try again, or say so.
+- Repaired: `shot` and `play` waited for ever, or gave the picture of another moment, when the window of the game was minimized, or on a
+  Mac when another window was in front of it.
 - Repaired: on a Mac a command that was stopped halfway could end with `system_error`, because its game had just ended.
 
 Engine:

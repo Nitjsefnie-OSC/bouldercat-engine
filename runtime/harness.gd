@@ -179,6 +179,9 @@ func _process(_delta: float) -> bool:
 	frame += 1
 	if job.get("unseen", false):
 		_draw_nothing(true)
+	# Godot draws nothing in a window that is minimized, and on a Mac nothing behind another window either. After the nodes had their turn.
+	if RenderingServer.render_loop_enabled and mode != "bench" and DisplayServer.get_name() != "headless" and not DisplayServer.window_can_draw():
+		RenderingServer.force_draw.call_deferred(false, 1.0 / 60.0)
 	match mode:
 		"run":
 			_run_frame(int(job.get("frames", 60)))

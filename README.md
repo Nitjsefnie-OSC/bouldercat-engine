@@ -91,9 +91,10 @@ source; the commands on this page also work with the official Godot, which `setu
 | | What is built in |
 |---|---|
 | NVIDIA RTX, on Windows | DLSS, DLAA, Frame Generation and Reflex. [How](docs/engine/nvidia.md) |
-| AMD, on Windows | FSR 4.1, which falls back to FSR 3.1 on a card that can't run it. [How](docs/engine/upscalers.md) |
+| AMD, on Windows | FSR 4.1, which falls back to FSR 3.1 on a card that can't run it, with its frame generation. [How](docs/engine/upscalers.md) |
 | Intel, on Windows | XeSS 3. [How](docs/engine/upscalers.md) |
 | Every card with Vulkan | What is hidden behind something else is skipped by the graphics card. Of large groups only what is on screen is drawn |
+| Off until you turn it on | [Ray tracing](docs/engine/rays.md), DLSS Ray Reconstruction, [groups of triangles](docs/engine/clusters.md) as in Nanite, and Anti-Lag 2 of AMD. None has been tried on a real card yet |
 | Every computer | Cheaper shadows of the sun, shaders that are built beside the game and remembered, shorter calls between scripts |
 | Repairs | Errors of Godot 4.8, such as a hang when all worker threads wait |
 
@@ -101,7 +102,7 @@ The engine picks DLSS, FSR or XeSS by the card of the player. Their files have l
 of the three has been tried on a real card in this version yet.
 
 **An agent can control all of it.** `features` lists every switch, with what it does to the picture. `bench --compare hidden` measures one
-switch on and off, and a script can choose the mode of DLSS, FSR or XeSS.
+switch on and off, and `graphics` turns on DLSS, FSR, XeSS or ray tracing in a game and tells [what really runs](docs/graphics.md).
 
 [What is different](docs/engine/overview.md) · [Building](docs/engine/building.md) · [Changing it](docs/engine/changing.md)
 · [Measuring](docs/measuring.md) · [Roadmap](docs/ROADMAP.md)
@@ -137,6 +138,7 @@ switch on and off, and a script can choose the mode of DLSS, FSR or XeSS.
 | `export` | make a finished game for Windows, Linux, macOS or a web page, and try it |
 | `train` | let a small neural network learn to play |
 | `bench` | measure frame times, tell whether the processor or the graphics card is the slow one, what made a frame stutter, and what got worse since an earlier measurement |
+| `graphics` | turn on [DLSS, FSR, XeSS, extra frames or ray tracing](docs/graphics.md), and see what really runs, and why not |
 | `docs` | search the documentation |
 | `api` | look up classes and functions of Godot, offline |
 | `task` | small jobs of making a game, with a score, to compare agents, models and people |

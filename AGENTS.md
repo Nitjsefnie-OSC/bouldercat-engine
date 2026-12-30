@@ -55,14 +55,15 @@ For people there is `--text`.
 | A race with cars and rivals | `docs/racing-games.md` |
 | A shooter | `docs/shooters.md` |
 | Menus, settings, keys, pause, saving, languages | `docs/complete-games.md` |
-| Large open worlds: ground, roads, forests, water, crowds | `docs/open-worlds.md` |
+| Open worlds: ground, roads, forests, water, crowds | `docs/open-worlds.md` |
 | A style for the whole game: film, cartoon, ink | `docs/looks.md` |
 | A game for several players | `docs/multiplayer.md` |
 | Things that break, abilities, enemies, movement, conversations, cameras, saving | `docs/gameplay.md` |
-| You know Unreal Engine 5: what to use here | `docs/unreal.md` |
-| Neural networks in a game, learning | `docs/neural-networks.md` |
+| Coming from Unreal Engine 5 | `docs/unreal.md` |
+| Neural networks, learning | `docs/neural-networks.md` |
 | Running well on every computer | `docs/every-computer.md` |
-| Tasks with a score, to compare agents | `docs/tasks.md` |
+| Tasks with a score | `docs/tasks.md` |
+| DLSS, FSR, XeSS, ray tracing | `docs/graphics.md` |
 | Measuring speed | `docs/measuring.md` |
 | MCP | `docs/mcp.md` |
 | The npm package | `docs/npm.md` |

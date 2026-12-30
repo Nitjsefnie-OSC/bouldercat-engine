@@ -3,10 +3,10 @@
 # Jobs kept (verbatim, except the two sanctioned adaptations:
 # checkout pinned to ${{ inputs.target_ref }}, and the inserted
 # Provenance step; job-level concurrency is dropped):
+#   - tools
+#   - container
 #   - source
 # DELIBERATELY EXCLUDED (loud):
-#   - tools: not in the keep list
-#   - container: not in the keep list
 #   - engine: not in the keep list
 
 name: OSC manual CI
@@ -22,6 +22,97 @@ on:
 permissions:
   contents: read
 jobs:
+  tools:
+    name: Tools (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - label: Ubuntu
+          os: ubuntu-latest
+          python: ''
+        - label: Ubuntu on ARM, Python 3.10
+          os: ubuntu-24.04-arm
+          python: '3.10'
+        - label: Windows
+          os: windows-latest
+          python: ''
+        - label: macOS
+          os: macos-latest
+          python: ''
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        ref: ${{ inputs.target_ref }}
+        persist-credentials: false
+    - name: Provenance
+      shell: bash
+      run: |
+        set -euo pipefail
+        echo "tested_target_ref=${{ inputs.target_ref }}"
+        checked_out_sha="$(git -c safe.directory='*' rev-parse HEAD)"
+        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}$ ]]; then
+          echo "::error::git rev-parse HEAD did not produce a 40-character commit SHA: $checked_out_sha"
+          exit 1
+        fi
+        printf 'checked-out SHA: %s\n' "$checked_out_sha"
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+      if: matrix.python != ''
+      with:
+        python-version: ${{ matrix.python }}
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: |
+          .bouldercat/godot
+          .bouldercat/templates
+        key: godot-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('engine/upstream.json',
+          'engine/templates.json') }}
+    - name: Virtual screen
+      if: runner.os == 'Linux'
+      run: |
+        for try in 1 2 3; do
+          sudo timeout --kill-after=10 180 sh -c 'apt-get update -qq && apt-get install -y -qq xvfb mesa-vulkan-drivers' && exit 0
+          sudo dpkg --configure -a
+        done
+        exit 1
+    - run: ${{ runner.os == 'macOS' && 'python3' || 'python' }} bouldercat setup --text
+    - run: ${{ runner.os == 'macOS' && 'python3' || 'python' }} tests
+  container:
+    name: Container
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        ref: ${{ inputs.target_ref }}
+        persist-credentials: false
+    - name: Provenance
+      shell: bash
+      run: |
+        set -euo pipefail
+        echo "tested_target_ref=${{ inputs.target_ref }}"
+        checked_out_sha="$(git -c safe.directory='*' rev-parse HEAD)"
+        if [[ ! "$checked_out_sha" =~ ^[0-9a-f]{40}$ ]]; then
+          echo "::error::git rev-parse HEAD did not produce a 40-character commit SHA: $checked_out_sha"
+          exit 1
+        fi
+        printf 'checked-out SHA: %s\n' "$checked_out_sha"
+    - run: docker build -t bouldercat .
+    - name: Make, test and look at a game, without a network or root
+      run: |
+        mkdir games && cd games
+        bouldercat() {
+          docker run -i --rm --network none --cap-drop ALL --security-opt no-new-privileges --read-only --tmpfs /tmp \
+            --user "$(id -u):$(id -g)" -v "$PWD:$PWD" -w "$PWD" bouldercat "$@"
+        }
+        bouldercat doctor
+        bouldercat new game --template 3d
+        bouldercat check game
+        bouldercat test game
+        bouldercat shot game --at 1
+        test -O game/.bouldercat/shot_0.png
   source:
     name: Engine changes apply to Godot
     runs-on: ubuntu-latest

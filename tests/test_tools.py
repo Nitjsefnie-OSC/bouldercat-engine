@@ -30,12 +30,12 @@ from xml.etree import ElementTree
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "tools"))
-from bouldercat import actions, android, api, browser, csharp, effects, engine, export, graphics, others, hearing, hints, materials, model, models, music, tasks, texture  # noqa: E402
+from bouldercat import actions, android, api, browser, csharp, effects, engine, export, fix, graphics, others, hearing, hints, materials, model, models, music, scenes, tasks, texture  # noqa: E402
 from bouldercat.cli import call, parser  # noqa: E402
 from bouldercat.debug import Place, only_looks  # noqa: E402
 from bouldercat.env import Env  # noqa: E402
 from bouldercat.mcp import Server  # noqa: E402
-from bouldercat.project import Log, Saves, compare_with, has_screen, import_project, wrong_step  # noqa: E402
+from bouldercat.project import MARK, Game, Log, Saves, compare_with, has_screen, import_project, wrong_step  # noqa: E402
 from bouldercat.result import Result, Stop  # noqa: E402
 from bouldercat.scenes import parse  # noqa: E402
 from bouldercat.train import compute  # noqa: E402
@@ -61,7 +61,7 @@ def codes(answer: dict) -> list[str]:
 
 class WithoutEngine(unittest.TestCase):
     def test_a_driver_that_draws_the_same_is_no_problem(self) -> None:
-        for message, expected in (("Your video card drivers seem not to support the required OpenGL 3.3 version, switching to ANGLE.", []), ("Virtual Machine detected, switching to ANGLE.", []), ("Your video card drivers seem not to support Vulkan, switching to OpenGL 3.", ["no_graphics_card"])):
+        for message, expected in (("Your video card drivers seem not to support the required OpenGL 3.3 version, switching to ANGLE.", []), ("Virtual Machine detected, switching to ANGLE.", []), ("Your video card drivers seem not to support Vulkan, switching to Direct3D 12.", []), ("Your video card drivers seem not to support Vulkan, switching to OpenGL 3.", ["no_graphics_card"])):
             result = Result("run")
             log = Log(result, REPO)
             for line in ("ERROR: Can't create an instance.", "   at: create (drivers/some/file.cpp:12)", f"WARNING: {message}", "   at: DisplayServer (platform/some/file.cpp:3)"):
@@ -529,6 +529,30 @@ interface IHurt { void Hurt(); }
         with unittest.mock.patch("bouldercat.engine.run", return_value=bad) as tried, self.assertRaises(Stop):
             engine.version("godot")
         self.assertEqual(tried.call_count, 3)
+
+    def test_a_game_that_ends_while_it_starts_gets_another_try(self) -> None:
+        begin = subprocess.Popen
+        for good, starts in ((3, 3), (4, 3)):  # At which start it goes well, and how many there are.
+            with tempfile.TemporaryDirectory() as folder:
+                (Path(folder) / "project.godot").write_text("", encoding="utf-8")
+                count = Path(folder) / "count"
+                code = f"import json, sys\nopen({str(count)!r}, 'a').write('x')\nif len(open({str(count)!r}).read()) < {good}: sys.exit(77)\nprint({MARK!r} + json.dumps({{'event': 'result', 'frames': 5}}))"
+                result = Result("run")
+                with unittest.mock.patch("bouldercat.project.BAD_START", 77), unittest.mock.patch("bouldercat.project.subprocess.Popen", side_effect=lambda command, **options: begin([sys.executable, "-c", code], **options)):
+                    answer = Game("godot", Path(folder), {"mode": "run"}, result).finish(60)
+                self.assertEqual(len(count.read_text(encoding="utf-8")), starts)
+                self.assertEqual((answer, codes(result.as_dict())), ({"frames": 5}, []) if good == 3 else ({}, ["engine_stopped"]))
+
+    def test_a_file_with_other_capitals(self) -> None:
+        scene = '[gd_scene format=3]\n\n[ext_resource type="Script" uid="uid://a" path="res://Main.gd" id="1"]\n[ext_resource type="Script" path="res://other.gd" id="2"]\n\n[node name="Main" type="Node"]\nscript = ExtResource("1")\n'
+        with tempfile.TemporaryDirectory() as folder:
+            for name, text in (("main.gd", "extends Node\n"), ("other.gd", "extends Node\n"), ("main.tscn", scene), ("project.godot", "")):
+                (Path(folder) / name).write_text(text, encoding="utf-8")
+            with unittest.mock.patch.object(Path, "is_file", return_value=True):  # As on Windows and a Mac.
+                problems = [p for p in scenes.Scenes(Path(folder)).compare({}) if p["code"] != "scene_unknown_type"]  # Without the engine no type is known.
+            self.assertEqual([(p["code"], p["line"], p["hint"]) for p in problems], [("scene_file_capitals", 3, 'Did you mean "res://main.gd"?')])
+            changes = fix._Repairs("godot", Path(folder)).of("res://main.tscn", problems)
+            self.assertEqual([(c.line, c.new) for c in changes], [(3, ['[ext_resource type="Script" path="res://main.gd" id="1"]'])])
 
     def test_a_mistake_of_our_own_keeps_the_shape(self) -> None:
         with unittest.mock.patch("bouldercat.docs.docs", side_effect=KeyError("x")):
@@ -3692,7 +3716,9 @@ func _ready() -> void:
 
         settings = path / "project.godot"
         settings.write_text(settings.read_text(encoding="utf-8") + "\n[rendering]\n\ntextures/canvas_textures/default_texture_filter=0\n", encoding="utf-8")
-        self.assertNotIn("pixel art", " ".join(run("shot", str(path), "--describe")["data"]["pictures"][0]["advice"]))
+        answer = run("shot", str(path), "--describe")
+        self.assertIn("pictures", answer["data"], answer)
+        self.assertNotIn("pixel art", " ".join(answer["data"]["pictures"][0]["advice"]))
 
     def test_every_look(self) -> None:
         styles = ["NONE", "FILM", "NOIR", "TOON", "COMIC", "INK", "PAINT", "PIXEL", "CRT"]

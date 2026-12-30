@@ -189,7 +189,7 @@ class Log:
             self.result.problems.remove(self.seen.pop(key))
         if "switching to OpenGL 3" in message:
             self.add("warning", "no_graphics_card", message, "", 0, "It worked, but with a simpler renderer than the one of the project, so 3D can look different. See 'Without a graphics card' in docs/playing.md.")
-        elif "switching to ANGLE" not in message:  # That draws the same, through Direct3D or Metal.
+        elif "switching to ANGLE" not in message and "switching to Direct3D 12" not in message:  # These draw the same, through Direct3D or Metal.
             self.add("warning", "engine_warning", message, "", 0, "")
 
     def add(self, severity: str, code: str, message: str, file: str, line: int, hint: str, moment: dict[str, Any] | None = None) -> None:
@@ -298,12 +298,26 @@ class Game:
         self.log.advice = job["mode"] == "check"
         self.saves = Saves(project, window)
         self.coverage = copy.copy(coverage)  # What is left to reach is shared by all games.
-        self.process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={**os.environ, **(environment or {}), **(coverage.environment() if coverage else {}), Saves.VARIABLE: self.saves.folder.name, "BOULDERCAT_JOB": json.dumps(job)}, start_new_session=os.name != "nt")
+        self.command, self.environment = command, {**os.environ, **(environment or {}), **(coverage.environment() if coverage else {}), Saves.VARIABLE: self.saves.folder.name, "BOULDERCAT_JOB": json.dumps(job)}
+        self.starts, self.begun = 0, False
         # With a limit, so that a game that never stops printing waits for us instead of filling the memory.
         self.lines: queue.Queue[str | None] = queue.Queue(maxsize=10000)
+        self._start()
+        progress.now().holds(self, self.kill)
+
+    def _start(self) -> None:
+        self.starts += 1
+        self.process = subprocess.Popen(self.command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=self.environment, start_new_session=os.name != "nt")
         self.reader = threading.Thread(target=self._read, daemon=True)
         self.reader.start()
-        progress.now().holds(self, self.kill)
+
+    def _starts_again(self) -> bool:
+        """See BAD_START. Only when the game hasn't said or been told anything yet, so nobody can tell the difference."""
+        if self.begun or self.starts == 3 or self.process.wait() != BAD_START:
+            return False
+        self._close_input()
+        self._start()
+        return True
 
     def _read(self) -> None:
         assert self.process.stdout
@@ -327,6 +341,8 @@ class Game:
                 return
             if line is None:
                 progress.now().check()  # Then it was us who ended it.
+                if self._starts_again():
+                    continue
                 self.log.close()
                 return
             line = _PROMPT.sub("", line)
@@ -339,6 +355,7 @@ class Game:
                 continue
             message = self.log.feed(line)
             if message is not None:
+                self.begun = True
                 yield message
 
     def tell(self, *commands: str) -> None:
@@ -353,6 +370,7 @@ class Game:
 
     def _write(self, line: bytes) -> None:
         assert self.process.stdin
+        self.begun = True
         try:
             self.process.stdin.write(line + b"\n")
             self.process.stdin.flush()
@@ -439,7 +457,7 @@ class Game:
         if answered and code not in (0, 1):  # The two that the harness gives.
             self.result.problem("crash_when_quitting", f"All work was done, but then the engine crashed while quitting (exit code {code}).", severity="warning", hint="Often a script that still runs on a thread. End it in _exit_tree(), with wait_to_finish().")
         if not answered and not any(p["code"] in ("timeout", "game_quit") for p in self.result.problems):
-            self.result.problem("engine_stopped", f"The engine stopped early (exit code {code}).", hint="A fault of Godot on Windows, now and then while it starts. Try again." if code == BAD_START else "The last lines of the log are in data.log_tail.")
+            self.result.problem("engine_stopped", f"The engine stopped early (exit code {code}).", hint="A fault of Godot on Windows, now and then while it starts, and here three times in a row. Try again." if code == BAD_START else "The last lines of the log are in data.log_tail.")
             self.result.data["log_tail"] = self.log.tail[-20:]
 
 
@@ -553,6 +571,9 @@ def check(result: Result, engine: str, project: Path, timeout: float) -> None:
     if facts:
         for p in scenes.compare(facts):
             result.problem(**p)
+        # On Windows and a Mac the engine says it too, without the line.
+        capitals = {p["message"].partition(" is called ")[0].rpartition("/")[2] for p in result.problems if p["code"] == "scene_file_capitals"}
+        result.problems = [p for p in result.problems if not (p["message"].startswith("Case mismatch opening requested file") and any(f"{name}', stored" in p["message"] for name in capitals))]
         # The engine says this one without a file and a line.
         signals = {m[1] for p in result.problems if p["code"] == "scene_unknown_signal" and (m := re.search(r'has no signal "(.+?)"', p["message"]))}
         result.problems = [p for p in result.problems if not ((m := re.search(r"connect nonexistent signal '(.+?)'", p["message"])) and m[1] in signals)]

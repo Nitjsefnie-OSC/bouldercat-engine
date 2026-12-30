@@ -181,6 +181,7 @@ class Scenes:
         self.strict = False  # See scripts.compare().
         self.given: set[str] = set()
         self.warned: set[str] = set()  # Pictures.
+        self.stored: dict[str, list[str]] = {}  # Every file, by its path in small letters. On Linux there can be two.
 
     def all_files(self) -> list[str]:
         return ["res://" + path.relative_to(self.project).as_posix() for path in _walk(self.project)]
@@ -205,6 +206,8 @@ class Scenes:
         if self.texts is None:
             self.texts = scripts.read_all(self.project, facts.get("files", []))
         self.given = self._given()
+        for path in self.all_files():
+            self.stored.setdefault(path.lower(), []).append(path)
         for file in self.files:
             self._file(file)
         self.problems += touching.compare(self)
@@ -296,6 +299,8 @@ class Scenes:
         for s in sections:
             if (header if s.kind == "resource" else s).get("type") in ("StandardMaterial3D", "ORMMaterial3D"):
                 self._pictures(file, s)
+            if s.kind == "ext_resource":
+                self._capitals(file, s)
             if s.kind == "sub_resource":
                 if self._type(file, s, s.get("type")):
                     self._properties(file, s, Node(s.get("type"), self.script_of(file, s)), inner)
@@ -303,6 +308,13 @@ class Scenes:
                 self._properties(file, s, Node(header.get("type"), self.script_of(file, s)), inner)
         if any(s.kind == "node" for s in sections):
             self._nodes(file, sections, inner)
+
+    def _capitals(self, file: str, s: Section) -> None:
+        """Windows and a Mac open main.gd for Main.gd, so there the engine finds nothing wrong. Elsewhere it does by itself."""
+        path = s.get("path")
+        stored = self.stored.get(path.lower(), [])
+        if stored and path not in stored and (self.project / path[6:]).is_file():
+            self._add("scene_file_capitals", f"{path} is called {stored[0]}. This computer finds it, but a finished game doesn't, and neither does Linux.", file, s.line, self.meant(stored[0]))
 
     def _pictures(self, file: str, s: Section) -> None:
         """Only the editor sees that a picture is used in 3D, and then imports it for that. An agent has no editor."""

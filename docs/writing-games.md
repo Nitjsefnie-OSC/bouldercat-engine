@@ -129,6 +129,7 @@ classes of the engine and the scripts of the project, and gives the line and oft
 | `scene_unknown_property` | neither the class nor its script has this property |
 | `scene_wrong_value` | a text where a number belongs, or a resource of the wrong class |
 | `scene_wrong_script` | the script extends a class that this node isn't |
+| `scene_file_capitals` | `res://Main.gd` for a file that is called `main.gd`: works on Windows and a Mac, and not in the finished game |
 | `scene_parent_missing`, `scene_no_type` | a node in a place that doesn't exist, or without `type` or `instance` |
 | `scene_node_missing`, `scene_unknown_signal`, `scene_unknown_method` | a connection that leads nowhere |
 | `texture_flickers` | a warning: a picture in a 3D material has no smaller copies for far away. The hint says what to write in its `.import` file |

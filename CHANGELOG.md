@@ -20,6 +20,8 @@ Finding out what is wrong:
   got lost in a translation: `docs/complete-games.md`.
 - `check` warns for functions that look like one the engine calls and are not, such as `Update()` and `_phisics_process()`:
   `script_never_called`.
+- `check` finds `res://Main.gd` for a file that is called `main.gd` on Windows and a Mac too, where it works until the game is exported:
+  `scene_file_capitals`.
 - `check` warns when an area, a body or a ray can never notice anything, because nothing is on a layer it looks at: `scene_never_touches`.
 - `check` warns when a picture in 3D flickers far away, because nobody opened it in the editor: `texture_flickers`.
 - `check` passes on what the compiler doubts in a script, such as a line that does nothing or a variable that is never used:

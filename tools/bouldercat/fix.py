@@ -410,11 +410,12 @@ class _Repairs:
 
     def _scene(self, p: dict[str, Any], lines: list[str], found: list[Change]) -> None:
         message, number = p["message"], p.get("line", 0)
-        if gone := re.search(r"referenced non-existent resource at: (.+?)\.?$", message):
-            new = self.moved(gone[1])
+        if gone := re.search(r"referenced non-existent resource at: (.+?)\.?$|^(res://.+) is called res://", message):
+            old = gone[1] or gone[2]
+            new = self.moved(old)
             for at, line in enumerate(lines, 1):
-                if new and line.startswith("[ext_resource") and f'path="{gone[1]}"' in line:
-                    found.append(Change(at, [re.sub(r' uid="[^"]*"', "", line).replace(f'path="{gone[1]}"', f'path="{new}"')], message, new))
+                if new and line.startswith("[ext_resource") and f'path="{old}"' in line:
+                    found.append(Change(at, [re.sub(r' uid="[^"]*"', "", line).replace(f'path="{old}"', f'path="{new}"')], message, new))
             return
         if unknown := re.search(r"invalid UID: (uid://\w+) - using text path instead", message):
             for at, line in enumerate(lines, 1):

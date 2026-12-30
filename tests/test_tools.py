@@ -4429,8 +4429,8 @@ func _process(_delta: float) -> void:
         count = 0
         for page in [REPO / "README.md", REPO / "AGENTS.md", *sorted((REPO / "docs").rglob("*.md"))]:
             for kind, code in re.findall(r"(?ms)^```(\w+)\n(.*?)^```", page.read_text(encoding="utf-8")):
-                if page.name == "csharp.md" and kind == "gdscript":
-                    continue  # InCSharp runs it with the game that it belongs to.
+                if page.name in ("csharp.md", "first-game.md") and kind == "gdscript":
+                    continue  # Tests of their own run these with the game that they belong to.
                 if kind in ("gdscript", "gdshader"):
                     (path / f"example_{page.stem.replace('-', '_')}_{count}.{'gd' if kind == 'gdscript' else 'gdshader'}").write_text(code, encoding="utf-8")
                     count += 1
@@ -4442,10 +4442,16 @@ func _process(_delta: float) -> void:
                     code = code.replace('"tools"', repr(str(REPO / "tools"))).replace('"balance_game"', repr(str(path)))
                     subprocess.run([sys.executable, "-c", code], check=True, timeout=120)
                 elif kind == "sh":
-                    for line in code.splitlines():
-                        command = shlex.split(line, comments=True)
+                    begun = ""
+                    for line in code.splitlines(keepends=True):
+                        try:
+                            begun, command = "", shlex.split(begun + line, comments=True)
+                        except ValueError:  # What is between quotes goes on on the next line.
+                            begun += line
+                            continue
                         if command[:1] == ["./bouldercat"] or command[:2] == ["npx", "bouldercat"]:
                             parser().parse_args(command[2 if command[0] == "npx" else 1:])  # Fails when an option doesn't exist.
+                    self.assertEqual(begun, "", page.name)
         self.assertGreater(count, 6)
         answer = run("check", str(path))
         self.assertEqual(answer["problems"], [])

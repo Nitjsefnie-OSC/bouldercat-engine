@@ -42,8 +42,9 @@ Privacy & Security, scrolls down to Security, and chooses Open Anyway, within an
 
 ## Good to know
 
-- The first export for a platform downloads that one engine from the official Godot release: 10 to 37 MB, or 119 MB for macOS, checked by checksum.
-  With Bouldercat Engine too the finished game holds the official Godot, so without our changes for speed.
+- The first export for a platform downloads the engine for it, checked by checksum: 10 to 40 MB, or 119 MB for macOS.
+- `data.engine` tells which engine is in the game. It is `bouldercat` when you work with Bouldercat Engine and there is a
+  [ready-made one](engine/releasing.md) for that platform. Otherwise it is the official `godot`, without our changes for speed.
 - A finished game doesn't check scripts while they run. A call on null that `run` reports as an error can end the game.
 - The start without a window finds errors in scripts, not mistakes in what is drawn. A game for Windows can't be tried on
   Linux, nor the other way round: try it there.
@@ -51,6 +52,7 @@ Privacy & Security, scrolls down to Security, and chooses Open Anyway, within an
   this. Without a browser `tried` is `false`.
 - Letters that aren't in the font of the game are empty boxes on the web. `shot`, `play` and `test` warn for that:
   `layout_missing_letters`.
-- Godot has the MIT license: put its license text with the game, or on a page with credits.
+- Godot has the MIT license: put its license text with the game, or on a page with credits. With Bouldercat Engine on Windows
+  add the one of mimalloc. Both are in the folder `licenses/`.
 - Windows can warn about a program without a signature. This one has none.
 - There is no export for phones yet.

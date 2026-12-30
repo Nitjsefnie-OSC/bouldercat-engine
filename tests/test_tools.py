@@ -24,7 +24,7 @@ from xml.etree import ElementTree
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "tools"))
-from bouldercat import actions, api, browser, engine, hints, tasks  # noqa: E402
+from bouldercat import actions, api, browser, engine, export, hints, tasks  # noqa: E402
 from bouldercat.cli import call, parser  # noqa: E402
 from bouldercat.debug import Place, only_looks  # noqa: E402
 from bouldercat.env import Env  # noqa: E402
@@ -230,7 +230,7 @@ class WithoutEngine(unittest.TestCase):
     def test_no_network_is_explained(self) -> None:
         with tempfile.TemporaryDirectory() as folder, unittest.mock.patch.object(engine, "STATE", Path(folder)), unittest.mock.patch("urllib.request.urlopen", side_effect=OSError("no route")), \
                 unittest.mock.patch.object(engine, "host", return_value="linux"), unittest.mock.patch("platform.machine", return_value="x86_64"):  # Not every computer has a pinned download.
-            self.assertEqual(codes(run("setup")), ["download_failed"])
+            self.assertEqual(codes(run("setup", "--official")), ["download_failed"])
             self.assertEqual([p for p in Path(folder).rglob("*") if p.is_file()], [])
 
     def test_setup_takes_the_download_for_this_computer(self) -> None:
@@ -245,13 +245,39 @@ class WithoutEngine(unittest.TestCase):
                     unittest.mock.patch.dict(engine.UPSTREAM["godot"], {"downloads": pins}), unittest.mock.patch("platform.system", return_value=system), \
                     unittest.mock.patch("platform.machine", return_value=machine), unittest.mock.patch.object(engine, "version", return_value="4.8"), \
                     unittest.mock.patch("urllib.request.urlopen", return_value=io.BytesIO(packed.getvalue())) as asked:
-                answer = run("setup")
+                answer = run("setup", "--official")
                 self.assertTrue(answer["ok"], answer)
                 made = Path(answer["data"]["engine"]["path"])
                 self.assertTrue(made.as_posix().endswith(program), made)
                 self.assertIn({"Linux": "linux.arm64", "Windows": "win64", "Darwin": f"macos.{machine}"}[system], asked.call_args[0][0])
                 self.assertTrue(os.name == "nt" or os.access(made, os.X_OK))
                 self.assertEqual([p.name for p in (Path(folder) / "godot").iterdir()], [made.relative_to(Path(folder) / "godot").parts[0]])
+
+    def test_our_own_engine_goes_first(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            place, listed = Path(folder), {"tag": "engine-1", "editor": {}, "template": {}}
+            for part, system in (("editor", "linux-x86_64"), ("template", "windows-x86_64")):
+                with zipfile.ZipFile(place / f"{part}.zip", "w") as archive:
+                    archive.writestr(part, "engine")
+                    archive.writestr("licenses/godot.txt", "MIT")
+                listed[part][system] = {"url": (place / f"{part}.zip").as_uri(), "sha512": hashlib.sha512((place / f"{part}.zip").read_bytes()).hexdigest(), "executable": part}
+            with unittest.mock.patch.object(engine, "STATE", place / "state"), unittest.mock.patch.object(engine, "OURS", listed), \
+                    unittest.mock.patch.object(engine, "version", return_value="4.8"), \
+                    unittest.mock.patch("platform.system", return_value="Linux"), unittest.mock.patch("platform.machine", return_value="x86_64"):
+                answer = run("setup")["data"]["engine"]
+                self.assertEqual((answer["kind"], Path(answer["path"]).read_text()), ("bouldercat", "engine"))
+                self.assertTrue((Path(answer["path"]).parent / "licenses/godot.txt").is_file())
+                self.assertEqual(export.template("windows", "bouldercat").read_text(), "engine")
+                with unittest.mock.patch.object(export, "Remote", side_effect=OSError("asked Godot")):
+                    for platform_name, kind in (("windows", "godot"), ("linux", "bouldercat"), ("web", "bouldercat")):
+                        with self.assertRaisesRegex(Stop, "asked Godot"):
+                            export.template(platform_name, kind)
+                with unittest.mock.patch.object(engine, "fetch", return_value=place) as asked:
+                    self.assertEqual(run("setup", "--official")["data"]["engine"]["kind"], "godot")
+                    self.assertIn("godotengine", asked.call_args[0][0]["url"])
+                listed["editor"]["linux-x86_64"]["sha512"] = "wrong"
+                shutil.rmtree(place / "state")
+                self.assertEqual(codes(run("setup")), ["checksum_wrong"])
 
     def test_an_engine_that_does_not_start_is_explained(self) -> None:
         with tempfile.TemporaryDirectory() as folder:

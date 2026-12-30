@@ -3,7 +3,7 @@
 For who has Node.js: the same tools, without Git. Python 3.10 or newer is still needed.
 
 ```sh
-npx bouldercat setup                       # once: the official Godot 4.8
+npx bouldercat setup                       # once: the engine
 npx bouldercat new my_game --template 2d
 ```
 

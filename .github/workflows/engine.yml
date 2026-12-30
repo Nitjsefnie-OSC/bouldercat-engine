@@ -1,0 +1,149 @@
+name: Engine
+
+# Builds Bouldercat Engine for Windows and Linux, tries it, and puts it in a draft release that only maintainers can see.
+# Publishing that draft is a step of its own, after a try on a real computer: docs/engine/releasing.md.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Name of the release, such as engine-4.8-1
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: engine
+
+env:
+  TAG: ${{ inputs.tag }}
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  draft:
+    name: Draft release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - run: |
+          [[ "$TAG" =~ ^engine-[0-9]+\.[0-9]+(\.[0-9]+)?-[0-9]+$ ]]
+          # A release that people can already download never changes.
+          if state=$(gh release view "$TAG" --json isDraft --jq .isDraft 2> /dev/null); then [ "$state" = true ]; exit; fi
+          gh release create "$TAG" --draft --latest=false --target "$GITHUB_SHA" --title "Bouldercat Engine ${TAG#engine-}" --notes "Bouldercat Engine, ready-made. \`npx bouldercat setup\` downloads it by itself. Based on Godot 4.8; the licenses are in every archive."
+
+  build:
+    name: ${{ matrix.part }}, ${{ matrix.system }}
+    needs: draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [linux-x86_64, windows-x86_64]
+        part: [editor, template]
+        include:
+          # What the official Godot is built with, so that it starts on the same computers (glibc 2.28).
+          - system: linux-x86_64
+            platform: linux
+            compiler: https://github.com/godotengine/buildroot/releases/download/godot-2023.08.x-4/x86_64-godot-linux-gnu_sdk-buildroot.tar.bz2
+            sha512: 2c74373c2f94d2cb658c494a18494875ea4069b6666ff8db0b4c40fd800641cfb8af16196fce0ee44dd13c8a2135f9a273c216ab5be0aa3d09b15e996c807249
+          - system: windows-x86_64
+            platform: windows
+            compiler: https://github.com/mstorsjo/llvm-mingw/releases/download/20260324/llvm-mingw-20260324-ucrt-ubuntu-22.04-x86_64.tar.xz
+            sha512: 5ac1aaf0b57436178360242cbf756b7e78b4866287a99d3e1d7653283c0e130747c32c97190b3570882ece239d48fb4194c6e00774f77f180fa88022dc428a37
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: pip install scons==4.11.1 zstandard==0.26.0
+      - name: Compiler
+        env:
+          COMPILER: ${{ matrix.compiler }}
+          SHA512: ${{ matrix.sha512 }}
+        run: |
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/compiler" "$COMPILER"
+          echo "$SHA512  $RUNNER_TEMP/compiler" | sha512sum --check
+          mkdir "$RUNNER_TEMP/sdk"
+          tar xf "$RUNNER_TEMP/compiler" -C "$RUNNER_TEMP/sdk" --strip-components 1
+          rm "$RUNNER_TEMP/compiler"
+          [ ! -x "$RUNNER_TEMP/sdk/relocate-sdk.sh" ] || "$RUNNER_TEMP/sdk/relocate-sdk.sh"
+      - name: What Wayland needs
+        if: matrix.platform == 'linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libwayland-bin
+      - name: Source, and the parts of Godot that come ready-made
+        run: |
+          python bouldercat build --prepare-only --text
+          cd .bouldercat/source
+          python misc/scripts/install_accesskit.py
+          python misc/scripts/install_angle.py
+      - name: Build
+        shell: bash # Stops when the build fails, not only when tee does.
+        env:
+          TARGET: ${{ matrix.part == 'editor' && 'editor' || 'template_release' }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          export PATH="$pythonLocation/bin:$RUNNER_TEMP/sdk/bin:$PATH" # The compiler of Godot brings a Python of its own.
+          options=(production=yes arch=x86_64 disable_path_overrides=yes)
+          [ "$PLATFORM" = linux ] || options+=(use_llvm=yes "mingw_prefix=$RUNNER_TEMP/sdk")
+          python bouldercat build --platform "$PLATFORM" --target "$TARGET" -- "${options[@]}" | tee "$RUNNER_TEMP/built.json"
+      - name: Nothing was left out in silence
+        run: "! grep -i -E 'disabling|requires dependencies' .bouldercat/build.log"
+      - if: failure()
+        run: tail -n 80 .bouldercat/build.log
+      - name: Put it in the draft
+        env:
+          SYSTEM: ${{ matrix.system }}
+          PART: ${{ matrix.part }}
+        run: |
+          binary=$(python -c 'import json, sys; print(json.load(open(sys.argv[1]))["data"]["engine"]["path"])' "$RUNNER_TEMP/built.json")
+          archive=$(python tools/release_engine.py pack "$binary" --tag "$TAG" --part "$PART" --system "$SYSTEM" --output "$RUNNER_TEMP/out")
+          ls -l "$binary" "$archive"
+          gh release upload "$TAG" "$archive" --clobber
+
+  try:
+    name: Try it (${{ matrix.os }})
+    needs: build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    permissions:
+      contents: write # Without this a draft can't be read.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Virtual screen
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-vulkan-drivers
+      - name: Take the engine out of the draft, as setup and export would
+        run: |
+          gh release download "$TAG" --dir "$RUNNER_TEMP/archives"
+          python tools/release_engine.py pin "$RUNNER_TEMP/archives" --tag "$TAG"
+          python tools/release_engine.py unpack "$RUNNER_TEMP/archives"
+          cat engine/downloads.json
+          python bouldercat setup
+          python bouldercat doctor --text
+      - name: Make a game, finish it and start it
+        run: |
+          cd "$RUNNER_TEMP"
+          python "$GITHUB_WORKSPACE/bouldercat" new game --template 3d
+          python "$GITHUB_WORKSPACE/bouldercat" export game | tee export.json
+          python -c 'import json; d = json.load(open("export.json"))["data"]; assert d["engine"] == "bouldercat" and d["tried"], d'
+      - run: python tests

@@ -129,10 +129,14 @@ class AtTheSameTime(unittest.TestCase):
 
     def test_a_long_tool_tells_how_far_it_is_and_others_go_on(self) -> None:
         p = self.program
+        change = {"scene": "res://main.tscn", "edit": [{"node": ".", "set": {"position": [1, 0]}}]}
+        p.call(0, "check", project="two")  # The first time takes longest, because everything is imported.
+        self.assertEqual(p.answer(0)["problems"], [])
+        p.kept.clear()
         p.call(1, "fuzz", "my token", project="one", minutes=20)
-        p.call(2, "scene", project="one", scene="res://main.tscn", edit=[{"node": ".", "set": {"position": [1, 0]}}])
+        p.call(2, "scene", project="one", **change)
         p.call(3, "api", words="Node2D")
-        p.call(4, "check", project="two")
+        p.call(4, "scene", project="two", **change)
         p.say("ping", 5)
         self.assertEqual(p.answer(1)["command"], "fuzz")
         answered = [m["id"] for m in p.kept if "id" in m]

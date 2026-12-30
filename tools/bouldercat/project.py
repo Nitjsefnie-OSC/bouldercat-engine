@@ -367,7 +367,7 @@ class Game:
 
                 try:
                     os.killpg(self.process.pid, signal.SIGKILL)
-                except ProcessLookupError:
+                except (ProcessLookupError, PermissionError):  # A Mac says the second about one that has just ended.
                     pass
         until = time.monotonic() + 2
         while self.reader.is_alive() and time.monotonic() < until:  # It may be waiting for room.

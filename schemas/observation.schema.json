@@ -11,6 +11,11 @@
   "state": {"type": "object", "description": "What agent_state() returned."},
   "reward": {"type": "number", "description": "Since the last observation. Only when the game has agent_reward()."},
   "done": {"type": "boolean"},
+  "paused": {"type": "boolean", "description": "Only when the game is paused, with get_tree().paused."},
+  "bot": {"type": "boolean", "description": "Only in the first: whether the game has agent_play()."},
+  "ends": {"type": "boolean", "description": "Only in the first: whether the game has agent_done()."},
+  "graphics_card": {"type": "boolean", "description": "Only in the first, and with a window. false: a processor imitates one, and drawing takes long."},
+  "recorded": {"type": "array", "items": {"type": "object"}, "description": "Only with record: what a step with bot did, as steps with the input itself."},
   "nodes": {
    "type": "array",
    "items": {

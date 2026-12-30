@@ -242,8 +242,12 @@ footer p { max-width: 60rem; margin: 0 0 0.75rem; }
 <p>Nothing depends on one company or model. It is a plain command line, plain text files and open standards.</p>
 <dl>
 <div><dt>Writes code</dt><dd>Checks, runs and tests after each change. That includes mistakes in scenes that Godot passes over in silence. Scenes and scripts are plain text, so nothing needs a click, and <code>scene</code> changes a scene without writing its text.</dd></div>
+<div><dt>Knows when it is finished</dt><dd><code>ready</code> tests a game, plays it to the end, looks, listens and measures, and tells what is still missing, the worst first.</dd></div>
 <div><dt>Finishes a game</dt><dd><code>export</code> makes a game for Windows, Linux, macOS or a web page that runs on its own.</dd></div>
 <div><dt>Sees and controls</dt><dd>Steps through a game with keys, mouse or actions, and gets back state, reward and a picture. A game that went well can be kept as a test.</dd></div>
+<div><dt>Hears it too</dt><dd><code>run --sound</code> tells in words how a game sounds: a jump that rises from 306 to 520 Hz, music that drowns the footsteps, a splash that is cut off.</dd></div>
+<div><dt>Finds the right numbers</dt><dd>The game plays itself, well and less well. <code>tune</code> does that with other speeds, jumps or enemies, and tells how often it was won and how long it took.</dd></div>
+<div><dt>Cleans up code</dt><dd><code>same</code> plays the version of before and the one of now with the same input, and tells the first moment at which they differ.</dd></div>
 <div><dt>Tests with several players</dt><dd><code>play --players 3 --ping 250 --loss 5</code> runs three games that play together over a bad line, and tells what each player sees and where they differ.</dd></div>
 <div><dt>Learns</dt><dd>An environment with <code>reset</code> and <code>step</code>, and a trainer that needs no packages.</dd></div>
 <div><dt>Has a small context window</dt><dd><code>docs</code> with a few words returns only the sections that fit the question, and <code>api</code> looks up one function of Godot, offline.</dd></div>
@@ -286,6 +290,18 @@ footer p { max-width: 60rem; margin: 0 0 0.75rem; }
 <p>There are also blocks for water that things float on, crowds of thousands, things that break, abilities, the behavior of enemies, cameras that follow, conversations with choices, and saving a whole game. All of it works in the official Godot too. Speed on real graphics cards hasn't been measured yet.</p>
 <p><a href="https://github.com/laaielichter/bouldercat-engine/blob/main/docs/unreal.md">Coming from Unreal Engine 5: what is here, and what is missing</a></p>
 </div>
+</div>
+</section>
+
+<section class="band" id="sprites">
+<div class="halves">
+<div>
+<h2>Characters without an artist</h2>
+<p>An agent writes code, but has nobody who draws. <code>sprite</code> makes people, animals, monsters and things as pixel art, and they walk, fight, fall and sleep. One command puts them in the game.</p>
+<p>It can change them, build its own from parts, or draw them in text, one sign for each point. Everything is made on your computer, without a service or a model.</p>
+<p><a href="https://github.com/laaielichter/bouldercat-engine/blob/main/docs/sprites.md">How it draws</a></p>
+</div>
+<picture><source srcset="img/sprites-still.webp" media="(prefers-reduced-motion: reduce)"><img src="img/sprites.webp" width="1080" height="609" loading="lazy" style="display:block;width:100%;height:auto;border-radius:1rem;image-rendering:pixelated" alt="A knight, a wizard, a king, a cat, a goblin, a dragon, a chest full of gold and more move in a small world at sunset"></picture>
 </div>
 </section>
 

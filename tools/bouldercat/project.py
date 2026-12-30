@@ -18,7 +18,7 @@ import zlib
 from pathlib import Path
 from typing import Any, Iterator
 
-from . import hints
+from . import hints, progress
 from .engine import BAD_START, USER_FOLDER, work
 from .result import REPO, Result, Stop, TemporaryFolder, together
 from .scenes import Scenes
@@ -197,6 +197,9 @@ class Saves:
         self.folder.cleanup()
 
 
+_SCREENS = itertools.count()
+
+
 class Game:
     """One run of the engine with the harness."""
 
@@ -212,7 +215,8 @@ class Game:
                 if not shutil.which("xvfb-run"):
                     raise Stop("no_screen", "This computer has no screen, and xvfb is not installed.", "Debian and Ubuntu: apt-get install xvfb mesa-vulkan-drivers")
                 job["virtual_screen"] = True
-                command = ["xvfb-run", "-a", "-s", f"-screen 0 {size}x24", *command]
+                # Two that look for a free number at the same moment can find the same one, so each begins somewhere else.
+                command = ["xvfb-run", "-a", "-n", str(100 + (os.getpid() * 16 + next(_SCREENS)) % 800), "-s", f"-screen 0 {size}x24", *command]
         else:
             command += ["--headless"]
         if fixed:
@@ -220,6 +224,7 @@ class Game:
         if renderer:
             command += ["--rendering-method", renderer]
         command += arguments or []
+        progress.now().check()
         self.result, self.log = result, Log(result, project)
         self.saves = Saves(project, window)
         self.process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={**os.environ, **(environment or {}), Saves.VARIABLE: self.saves.folder.name, "BOULDERCAT_JOB": json.dumps(job)}, start_new_session=os.name != "nt")
@@ -227,6 +232,7 @@ class Game:
         self.lines: queue.Queue[str | None] = queue.Queue(maxsize=10000)
         self.reader = threading.Thread(target=self._read, daemon=True)
         self.reader.start()
+        progress.now().holds(self, self.kill)
 
     def _read(self) -> None:
         assert self.process.stdout
@@ -249,6 +255,7 @@ class Game:
                 self.result.problem("timeout", f"Nothing came back within {timeout:.0f} seconds. The run was stopped.", hint="An endless loop, or a scene that takes longer to load: pass --timeout.")
                 return
             if line is None:
+                progress.now().check()  # Then it was us who ended it.
                 self.log.close()
                 return
             message = self.log.feed(line)
@@ -270,7 +277,8 @@ class Game:
         except OSError:
             pass
 
-    def stop(self) -> None:
+    def kill(self) -> None:
+        """Ends the program, and nothing else, so that any thread can do it."""
         if self.process.poll() is None:
             if os.name == "nt":
                 self.process.kill()
@@ -279,8 +287,12 @@ class Game:
 
                 try:
                     os.killpg(self.process.pid, signal.SIGKILL)
-                except ProcessLookupError:
+                except (ProcessLookupError, PermissionError):  # A Mac says the second about one that has just ended.
                     pass
+
+    def stop(self) -> None:
+        self.kill()
+        progress.now().lets_go(self)
         until = time.monotonic() + 2
         while self.reader.is_alive() and time.monotonic() < until:  # It may be waiting for room.
             try:
@@ -315,6 +327,7 @@ class Game:
                 # A script error ends a test halfway, so the checks after it were never made.
                 tests.append({**message["test"], "ok": message["test"]["ok"] and self.log.script_errors == errors})
                 running, self.log.current_test = {}, ""
+                progress.tell(len(tests), 0, message["test"]["name"])
             elif message.get("event") == "quit":
                 if message["mode"] == "run":  # Nothing wrong with that, but the rest was not seen.
                     answer = {"frames": message["frames"], "quit": True}
@@ -331,6 +344,7 @@ class Game:
 
     def _ended(self, answered: bool) -> None:
         code = self.process.wait()
+        progress.now().lets_go(self)
         self._close_input()
         self.saves.close()
         if answered and code not in (0, 1):  # The two that the harness gives.
@@ -415,7 +429,8 @@ def new(result: Result, folder: str, template: str) -> None:
     write_page(target)
     result.data["project"] = str(target)
     result.data["files"] = sorted(p.relative_to(target).as_posix() for p in target.rglob("*") if p.is_file() and "addons" not in p.parts)
-    result.next += [f"./bouldercat check {folder}", f"./bouldercat test {folder}", f"./bouldercat play {folder} --steps '[{{\"frames\":30,\"actions\":[\"move_right\"]}}]'"]
+    action = re.search(r"^(\w+_right)=", config.read_text(encoding="utf-8"), re.M)  # Of a car it is steer_right.
+    result.next += [f"./bouldercat check {folder}", f"./bouldercat test {folder}", f"./bouldercat play {folder} --steps '[{{\"frames\":30,\"actions\":[\"{action[1] if action else 'move_right'}\"]}}]'"]
 
 
 def check(result: Result, engine: str, project: Path, timeout: float) -> None:
@@ -449,9 +464,18 @@ def check(result: Result, engine: str, project: Path, timeout: float) -> None:
         result.next.append(f'./bouldercat test "{project}"')
 
 
-def run(result: Result, engine: str, project: Path, *, seconds: float, scene: str, seed: int, window: bool, timeout: float) -> None:
+def run(result: Result, engine: str, project: Path, *, seconds: float, scene: str, seed: int, window: bool, sound: bool = False, timeout: float) -> None:
     ensure_imported(engine, project, timeout)
-    result.data.update(Game(engine, project, {"mode": "run", "frames": max(1, int(seconds * FPS)), "scene": scene, "seed": seed}, result, window=window).finish(timeout))
+    job = {"mode": "run", "frames": max(1, int(seconds * FPS)), "scene": scene, "seed": seed}
+    if not sound:
+        result.data.update(Game(engine, project, job, result, window=window).finish(timeout))
+        return
+    from . import ears
+
+    with TemporaryFolder() as place:
+        job.update(sound=place, unseen=not window)
+        result.data.update(Game(engine, project, job, result, window=True, renderer="" if window else "gl_compatibility", arguments=ears.arguments(place)).finish(timeout))
+        ears.listen(result, project, place)
 
 
 def shot(result: Result, engine: str, project: Path, *, size: str, **options: Any) -> None:
@@ -471,9 +495,12 @@ def shot(result: Result, engine: str, project: Path, *, size: str, **options: An
     result.problems += together(answers, "size")
 
 
-def _shot(result: Result, engine: str, project: Path, *, moments: list[float], strip: bool = False, describe: bool = False, baseline: str = "", tolerance: float = 0.1, output: str, size: str, size_was_asked: bool = True, name: str = "", shapes: bool = False, touch: bool = False, scene: str, seed: int, renderer: str, timeout: float) -> None:
+def _shot(result: Result, engine: str, project: Path, *, moments: list[float], steps: list[dict[str, Any]] | None = None, strip: bool = False, describe: bool = False, baseline: str = "", tolerance: float = 0.1, output: str, size: str, size_was_asked: bool = True, name: str = "", shapes: bool = False, touch: bool = False, scene: str, seed: int, renderer: str, timeout: float) -> None:
     if strip and (describe or baseline):
         raise Stop("usage", "--strip doesn't go together with --describe or --baseline.", exit_code=2)
+    for step in steps or []:
+        if wrong := wrong_step(step) or ("Only steps with input and time go before a picture." if "cmd" in step or set(step) & set(NOT_KEPT) else ""):
+            raise Stop("bad_step", wrong, exit_code=2)
     if baseline:
         baseline = str(Path(baseline).expanduser().resolve())
         if len(moments) > 1 and "%d" not in Path(baseline).name:
@@ -484,7 +511,7 @@ def _shot(result: Result, engine: str, project: Path, *, moments: list[float], s
         path = path.with_name(f"{path.stem}_%d{path.suffix}")
     if name:
         path = path.with_name(f"{path.stem}_{name}{path.suffix}")
-    job = {"mode": "shot", "moments": moments, "strip": strip, "describe": describe or bool(baseline), "baseline": baseline, "output": str(path), "scene": scene, "seed": seed, "size_was_asked": size_was_asked, "touch": touch}
+    job = {"mode": "shot", "moments": moments, "steps": steps or [], "strip": strip, "describe": describe or bool(baseline), "baseline": baseline, "output": str(path), "scene": scene, "seed": seed, "size_was_asked": size_was_asked, "touch": touch}
     before = [Path(baseline.replace("%d", str(n))) for n in range(len(moments))] if baseline else []
     notes = [read_note(b) if b.is_file() else {} for b in before]  # Now: the new picture may take its place.
     answer = Game(engine, project, job, result, window=True, size=size, renderer=renderer, arguments=_SHAPES if shapes else None).finish(timeout)
@@ -723,7 +750,8 @@ def compare_with(result: Result, before: dict[str, Any], tolerance: float) -> No
 
 
 _LOOK = ("image", "describe", "layout", "nodes", "limit", "changes")
-_FIELDS = {"step": ("frames", "until", "expect", "actions", "keys", "mouse", "touch", "gamepad", "type", "strip", *_LOOK), "state": _LOOK, "reset": ("seed", "reload", *_LOOK), "save": ("name", "replace"), "quit": ()}
+_FIELDS = {"step": ("frames", "until", "expect", "bot", "actions", "keys", "mouse", "touch", "gamepad", "type", "strip", "record", "measure", *_LOOK), "state": _LOOK, "reset": ("seed", "reload", *_LOOK), "save": ("name", "replace"), "quit": ()}
+NOT_KEPT = (*_LOOK, "strip", "record", "measure")  # Asks something of the answer and changes nothing in the game.
 _SIGNS = ("=", "!=", ">", ">=", "<", "<=", "has")
 
 
@@ -765,8 +793,15 @@ def wrong_step(command: dict[str, Any]) -> str:
         return f"frames is a whole number from 1 to {MOST_FRAMES}."
     if not _number(command.get("limit", 0), int) or command.get("limit", 0) < 0 or not _number(command.get("seed", 0), int):
         return "limit is a whole number from 0, and seed is a whole number."
-    if not all(isinstance(command.get(name, True), bool) for name in ("image", "describe", "layout", "nodes", "changes", "reload")):
-        return "image, describe, layout, nodes, changes and reload are true or false."
+    if not all(isinstance(command.get(name, True), bool) for name in ("image", "describe", "layout", "nodes", "changes", "reload", "record")):
+        return "image, describe, layout, nodes, changes, reload and record are true or false."
+    if "bot" in command:
+        if command["bot"] is not True and not (_number(command["bot"]) and 0 <= command["bot"] <= 1):
+            return "bot is true, or a number from 0 to 1: how well the game plays itself."
+        if own := [name for name in ("actions", "keys", "mouse", "gamepad", "type") if name in command]:
+            return f"With bot the game decides what is held. Leave out {', '.join(own)}."
+    if "measure" in command and not (isinstance(command["measure"], list) and command["measure"] and all(isinstance(name, str) and name for name in command["measure"])):
+        return 'measure is a list of names, such as ["score", "player:y"].'
     if "strip" in command and (type(command["strip"]) is not int or not 2 <= command["strip"] <= 16):
         return "strip is how many pictures go into one, from 2 to 16."
     for name in ("until", "expect"):
@@ -819,7 +854,7 @@ def only_changes(old: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
 class Session:
     """A game that stands still until it gets the next command."""
 
-    def __init__(self, engine: str, project: Path, *, window: bool = False, size: str = "", scene: str = "", seed: int = 1, renderer: str = "", image_width: int = 0, shapes: bool = False, touch: bool = False, timeout: float = 60.0, environment: dict[str, str] | None = None):
+    def __init__(self, engine: str, project: Path, *, window: bool = False, size: str = "", scene: str = "", seed: int = 1, renderer: str = "", image_width: int = 0, shapes: bool = False, touch: bool = False, sound: bool = False, name: str = "", timeout: float = 60.0, environment: dict[str, str] | None = None):
         ensure_imported(engine, project, timeout)
         self.result, self.timeout = Result("play"), timeout
         self.engine, self.project = engine, project
@@ -828,8 +863,15 @@ class Session:
         self.steps: list[dict[str, Any]] = []  # What was played since the start or the last reset, for save.
         self.went_wrong = ""
         self.told: dict[str, Any] = {}  # The last observation, for "changes".
-        job = {"mode": "play", "scene": scene, "seed": seed, "output": str(output_folder(project) / "play_%d.png"), "image_width": image_width, "touch": touch}
-        self.game = Game(engine, project, job, self.result, window=window, size=size, renderer=renderer, arguments=_SHAPES if shapes else None, environment=environment)
+        job = {"mode": "play", "scene": scene, "seed": seed, "output": str(output_folder(project) / f"play{f'_{name}' if name else ''}_%d.png"), "image_width": image_width, "touch": touch}
+        arguments = [*(_SHAPES if shapes else [])]
+        self.place = TemporaryFolder() if sound else None
+        if self.place:
+            from . import ears
+
+            job["sound"], window = self.place.name, True
+            arguments += ears.arguments(self.place.name)
+        self.game = Game(engine, project, job, self.result, window=window, size=size, renderer=renderer, arguments=arguments, environment=environment)
         try:
             self.first = self.told = self._answer()
             self.frame = int(self.first.get("frame", 0))
@@ -874,7 +916,7 @@ class Session:
                 answer = only_changes(self.told, answer)
             self.told = full
         if kind in ("step", "reset"):
-            step = {k: v for k, v in command.items() if k not in (*_LOOK, "strip")}
+            step = {k: v for k, v in command.items() if k not in NOT_KEPT}
             frame = int(answer.get("frame", self.frame))
             if "until" in step and "frames" not in step:
                 # A test must notice when something takes far longer than it did, but not fail over a small change.
@@ -886,6 +928,9 @@ class Session:
                 self.went_wrong = errors[0]
         return answer
 
+    def kill(self) -> None:
+        self.game.kill()
+
     def close(self) -> None:
         self.game.send({"cmd": "quit"})
         try:
@@ -893,6 +938,14 @@ class Session:
         except subprocess.TimeoutExpired:
             pass
         self.game.stop()
+
+    def listen(self, result: Result) -> None:
+        """After close(): how all of it sounded."""
+        if self.place:
+            from . import ears
+
+            ears.listen(result, self.project, self.place.name)
+            self.place.cleanup()
 
 
 def play(result: Result, engine: str, project: Path, steps: list[dict[str, Any]], **options: Any) -> None:
@@ -908,6 +961,8 @@ def play(result: Result, engine: str, project: Path, steps: list[dict[str, Any]]
             observations.append(session.ask(step))
     finally:
         session.close()
+    if isinstance(session, Session):
+        session.listen(result)
     for number, observation in enumerate(observations):
         for p in observation.pop("problems", []):
             result.problems.append({**p, "step": number})

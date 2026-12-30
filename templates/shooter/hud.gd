@@ -37,7 +37,7 @@ func _ready() -> void:
 	if not touch and not OS.has_feature("web"): # A web page may only take the mouse after a click.
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif OS.has_feature("web"):
-		_pause(true, "Click to play" if not touch else "Touch to play")
+		pause(true, "Click to play" if not touch else "Touch to play")
 
 
 # On a phone that is held upright, buttons and texts stay large.
@@ -85,10 +85,10 @@ func _input(event: InputEvent) -> void:
 			player.turn(event.relative * 0.0048 * lerpf(1.0, 1.7, fast) * lerpf(1.0, 0.5, slow))
 	elif event is InputEventMouseButton and event.pressed and not touch and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		_pause(false)
+		pause(false)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("pause") and not event.is_echo():
-		_pause(not get_tree().paused)
+		pause(not get_tree().paused)
 		if not touch:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if get_tree().paused else Input.MOUSE_MODE_CAPTURED
 
@@ -104,7 +104,7 @@ func _finger(event: InputEventScreenTouch) -> void:
 			_look = -1
 		return
 	if get_tree().paused:
-		_pause(false)
+		pause(false)
 		return
 	for button: TouchScreenButton in buttons.find_children("*", "TouchScreenButton"):
 		if button.is_visible_in_tree() and Rect2(button.global_position, button.texture_normal.get_size() * button.global_scale).has_point(event.position):
@@ -117,7 +117,7 @@ func _finger(event: InputEventScreenTouch) -> void:
 		_look = event.index
 
 
-func _pause(on: bool, text := "Paused\nClick to go on") -> void:
+func pause(on: bool, text := "Paused\nClick to go on") -> void:
 	get_tree().paused = on
 	paused.text = text if not touch else text.replace("Click", "Touch")
 	paused.visible = on
@@ -132,7 +132,7 @@ func _exit_tree() -> void:
 func _process(delta: float) -> void:
 	var has_mouse := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	if _had_mouse and not has_mouse and not get_tree().paused and not touch: # Escape in a browser gives the mouse back.
-		_pause(true)
+		pause(true)
 	_had_mouse = has_mouse
 	player.touch_move = ((_stick_now - _stick_from) / REACH).limit_length(1.0) if _stick >= 0 else Vector2.ZERO
 	_mark -= delta

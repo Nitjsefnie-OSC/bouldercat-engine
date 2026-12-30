@@ -17,6 +17,7 @@ from multiprocessing.connection import Connection, wait
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
+from . import progress
 from .engine import log
 from .env import Env
 from .result import REPO, Result, Stop, usable_cores
@@ -98,7 +99,8 @@ class Crew:
             left = until - time.monotonic()
             if left <= 0:
                 return None
-            for pipe in wait(list(busy), None if left == math.inf else left):
+            progress.now().check()
+            for pipe in wait(list(busy), min(left, 0.5)):
                 try:
                     answer = pipe.recv()
                 except (EOFError, OSError):
@@ -220,7 +222,10 @@ def train(result: Result, engine_path: str | None, project: str, *, axes: list[s
             policy.generations = generation + 1
             policy.write()
             history.append({"mean": round(sum(scores) / population, 3), "best": round(max(scores), 3)})
-            log(f"generation {generation + 1}: mean {history[-1]['mean']}, best {history[-1]['best']}")
+            said = f"generation {generation + 1}: mean {history[-1]['mean']}, best {history[-1]['best']}"
+            log(said)
+            passed = time.monotonic() - began
+            progress.tell(*((passed, limit) if limit > 0 and passed / limit > len(history) / generations else (len(history), generations)), said)
             if goal and history[-1]["mean"] >= goal:
                 ended = "goal"
                 break

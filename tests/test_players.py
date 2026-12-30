@@ -209,7 +209,7 @@ class Together(unittest.TestCase):
         answer = run("test", str(self.path))
         self.assertEqual((codes(answer), answer["data"]["failed"]), (["test_failed"], 1))
         script = self.path / "main.gd"
-        script.write_text(script.read_text(encoding="utf-8").replace("score += 1 #", "_ask_for_a_point.rpc_id(1) #"), encoding="utf-8")
+        script.write_text(script.read_text(encoding="utf-8").replace("score += 1 #", "if multiplayer.get_peers(): _ask_for_a_point.rpc_id(1) #"), encoding="utf-8")
         self.assertEqual(run("test", str(self.path))["problems"], [])
 
     def test_wrong_use(self) -> None:

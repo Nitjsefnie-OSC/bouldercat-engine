@@ -60,8 +60,16 @@ npx bouldercat connect my_game claude codex # writes the file that each of them 
   a test.
 - **Nobody tests what they didn't think of.** `fuzz` plays at random and turns each mistake into a test of a few steps, and
   `agent_rules()` says what must hold in every frame.
+- **A game that plays itself is tested to its last level.** One function, `agent_play()`, says what a player would do now. `fuzz`,
+  `test` and `play` use it, also as a player who reacts too late. All templates have it.
+- **An agent can't feel whether a jump is right.** `tune` plays the game with other numbers in it, well and less well, and tells
+  what came out: how often it was won, how long it took, how often somebody fell.
+- **An agent has nobody who draws.** `sprite` makes a hero, a cat or a chest in pixels that walks, fights or opens, ready to put
+  in a scene. And it gives a picture back as text, for a model that can't see. [See them below](#characters-without-an-artist).
 - **"Why is it null?" needs more than a log.** `debug` stops at any line, tells what every variable is and who called it, and
   shows what each next line changes. In one answer, without an editor. [See it below](#why-does-this-enemy-never-die).
+- **Cleaning up code breaks things nobody sees.** `same` plays the last commit and your version with the same input, and tells
+  what differs first, such as a jump that no longer counts just after an edge.
 - **An agent can't be two players at once.** `play --players 3` runs three games that play together over a network with delay
   and loss, and tells what each player sees and where they differ.
 - **You are not tied to anyone.** A plain command line, plain text files and open standards. No account, and nothing is sent
@@ -113,7 +121,7 @@ switch on and off, and `graphics` turns on DLSS, FSR, XeSS or ray tracing in a g
 | Agent | How |
 |---|---|
 | Writes code | `check`, `run` and `test` report errors with file, line and a hint. [AGENTS.md](AGENTS.md) is one page. |
-| Sees and controls a game | `play`: the game stands still until the next step. Input in; state, reward and picture out. A game that went well can be kept as a test. [More](docs/playing.md) |
+| Sees, hears and controls a game | `play`: the game stands still until the next step. Input in; state, reward and picture out, and how it sounds in words. A game that went well can be kept as a test. [More](docs/playing.md) |
 | Learns | `Env` with `reset` and `step`, and `train`, which needs no packages. [More](docs/neural-networks.md) |
 | Has a small context window | `docs <words>` returns only the sections that fit the question. |
 | Speaks MCP | `connect` sets it up; `mcp`: the same commands as tools. [More](docs/mcp.md) |
@@ -130,12 +138,16 @@ switch on and off, and `graphics` turns on DLSS, FSR, XeSS or ray tracing in a g
 | `scene` | add, change, move, remove and connect nodes: all changes happen or none |
 | `input` | list and write input actions: keys, mouse and gamepad |
 | `move` | move or rename a file or folder, and repair every path that leads to it |
-| `run` | run the game and report every error |
+| `sprite` | draw characters, animals, monsters and things that move, as pixel art for a 2D game; from a kind, from parts, or from a drawing in text |
+| `run` | run the game and report every error; with `--sound` tell in words how it sounds, and what is too loud, silent or cut off |
 | `test` | run `test_*` functions and games that were kept as a test, with one seed or many, and with a report for CI |
-| `shot` | make pictures, in one size of the window or several; tell in words what is in them, find what changed since an earlier one, and find texts and buttons that are off screen, cut off, covered or hard to read |
+| `shot` | make pictures, at a time or when something happens, in one size of the window or several; tell in words what is in them, find what changed since an earlier one, and find texts and buttons that are off screen, cut off, covered or hard to read |
 | `play` | control the game step by step, with keys, mouse, gamepad or fingers |
 | `debug` | stop the game at a line or a script error: every variable there, who called it, and what the next lines change |
+| `ready` | is this game finished? Everything in one go: check, tests, playing to the end, pictures, sound, speed, and what a player expects |
+| `tune` | try other numbers in a game: it plays itself with each of them, and tells how hard and how long it gets |
 | `fuzz` | play at random to find mistakes, and keep the shortest way to each one as a test |
+| `same` | play an earlier version and this one with the same input, and tell the first difference |
 | `export` | make a finished game for Windows, Linux, macOS or a web page, and try it |
 | `train` | let a small neural network learn to play |
 | `bench` | measure frame times, tell whether the processor or the graphics card is the slow one, what made a frame stutter, and what got worse since an earlier measurement |
@@ -157,6 +169,14 @@ crowds, a sky with weather and a time of day, and a world that is loaded in cell
 [Coming from Unreal Engine 5](docs/unreal.md) lists its functions, with what to use here and what is still missing.
 
 ![The same valley with pines and a lake at sunset, in a storm, in snow and at night, made by the world template](site/img/world.webp)
+
+## Characters without an artist
+
+<img src="site/img/sprites.webp" alt="A knight, a wizard, a king, a cat, a goblin, a dragon, a chest full of gold and more move in a small world at sunset" width="720">
+
+`sprite` draws 31 kinds of people, animals and monsters and 33 things, seen from the side, from above or from a corner. An agent can
+change them, build its own from parts, or draw them in text, one sign for each point. It runs on your computer, without a service
+or a model. [More](docs/sprites.md)
 
 ## A look of its own
 

@@ -1,11 +1,17 @@
 class_name Bot
 extends RefCounted
-## Plays a cat that no player has. It gives the same input as a player does, and only runs on the server.
+## Plays a cat that no player has. It gives the same input as a player does, and only runs on the server. agent_play() in
+## main.gd uses it too, for your own cat while testing.
 
 const THINKS_EVERY := 0.3
 
+var chance := RandomNumberGenerator.new() # Not randf(): then the game does the same whether it is asked or not.
 var _goal := Vector3.ZERO
 var _left := 0.0
+
+
+func _init() -> void:
+	chance.seed = 1
 
 
 func think(cat: Cat, delta: float) -> Dictionary:
@@ -17,7 +23,7 @@ func think(cat: Cat, delta: float) -> Dictionary:
 		return {"way": Vector2.from_angle(BcNet.it.tick * 0.15) * 0.3, "jump": true, "pounce": false}
 	_left -= delta
 	if _left <= 0.0 or island.stands(island.tile_at(_goal)) < 25:
-		_left = THINKS_EVERY * randf_range(0.7, 1.3)
+		_left = THINKS_EVERY * chance.randf_range(0.7, 1.3)
 		_goal = _best_place(cat)
 	var victim := _victim(cat)
 	var to := (victim if victim != Vector3.INF else _goal) - cat.position
@@ -52,7 +58,7 @@ func _best_place(cat: Cat) -> Vector3:
 		var stands := island.stands(tile)
 		if far > 9.0 or stands == 0:
 			continue
-		var points := randf() * 1.2 - far * 0.35
+		var points := chance.randf() * 1.2 - far * 0.35
 		if stands < Island.SHAKES:
 			points -= 6.0
 		for side in 6:

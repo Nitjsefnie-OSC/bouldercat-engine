@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import re
 import shlex
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree
 
 from . import recording
+from .progress import Pool, quiet, tell
 from .project import Game, ensure_imported
 from .result import Result, Stop, together, usable_cores
 
@@ -42,6 +42,7 @@ def test(result: Result, engine: str, project: Path, *, filter: str = "", seed: 
 def _with_seeds(result: Result, engine: str, project: Path, job: dict[str, Any], seeds: range, timeout: float) -> None:
     """Several games at once. What goes wrong with more than one seed is told once."""
     games: list[Game] = []
+    done: list[int] = []
     stopped = False
 
     def run(seed: int) -> Result:
@@ -49,10 +50,13 @@ def _with_seeds(result: Result, engine: str, project: Path, job: dict[str, Any],
         if not stopped:
             game = Game(engine, project, {**job, "seed": seed}, one)
             games.append(game)
-            one.data = game.finish(timeout) | one.data
+            with quiet():
+                one.data = game.finish(timeout) | one.data
+            done.append(seed)
+            tell(len(done), len(seeds), f"{len(done)} of {len(seeds)} seeds")
         return one
 
-    with ThreadPoolExecutor(usable_cores()) as pool:
+    with Pool(usable_cores()) as pool:
         try:
             answers = dict(zip(seeds, pool.map(run, seeds)))
         except BaseException:

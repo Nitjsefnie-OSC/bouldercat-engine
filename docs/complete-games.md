@@ -10,6 +10,7 @@ on a wide screen and on a phone held upright, in English and Dutch. It needs no 
 |---|---|
 | `menu.tscn` | the start menu: go on, new game, settings, credits, quit |
 | `level.tscn` | the game itself. Put your own here, or change `GAME` in `menu.gd` |
+| `bot.gd` | plays the example level by itself, for `agent_play()` in `level.gd` and `menu.gd`: `docs/playing.md` |
 | `pause.tscn` | stops the game and shows a menu. Put it in the scene of your own game; it needs nothing else |
 | `settings.gd` | an autoload: what the player chose, what it does, and the file it is kept in |
 | `settings_panel.tscn` | the page with the settings, used by both menus |
@@ -20,7 +21,8 @@ on a wide screen and on a phone held upright, in English and Dutch. It needs no 
 
 ## Putting your own game in it
 
-1. Make your game in `level.tscn`, and keep the node `Pause` in it.
+1. Make your game in `level.tscn`, and keep the node `Pause` in it. Write its own `agent_play()`, and `ready` plays it from the menu
+   to the end: `docs/finished.md`.
 2. Give what has to be saved `save_state()`, see "Saving and loading a game" in `docs/gameplay.md`. "Save and stop" and closing
    the window save the game; closing a page in a browser doesn't. "Continue" is only there when there is something to go on with.
 3. Call `BcSave.remove("game")` when the game is over, as `_finish()` in `level.gd` does.

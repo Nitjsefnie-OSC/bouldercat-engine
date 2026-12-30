@@ -122,6 +122,7 @@ func _physics_process(delta: float) -> void:
 
 ## On the server, for a new round.
 func begin(place: Vector3, turn: float) -> void:
+	bot.chance.seed = randi()
 	position = place
 	rotation.y = turn
 	velocity = Vector3.ZERO

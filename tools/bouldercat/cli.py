@@ -14,7 +14,7 @@ import traceback
 from pathlib import Path
 from typing import Any
 
-from . import __version__, actions, api, browser, connect, docs, edit, engine, export, project, tasks
+from . import __version__, actions, api, browser, connect, docs, edit, engine, export, progress, project, tasks
 from .result import EXIT_USAGE, REPO, Result, Stop, usable_cores
 
 
@@ -92,6 +92,22 @@ def parser() -> Parser:
     p.add_argument("--gamepad", default="", help="such as a,dpad_left,left_stick_left,right_trigger")
     p.add_argument("--deadzone", type=from_zero, default=0.2, help="of a stick (default 0.2)")
     p.add_argument("--remove", action="store_true", help="take the action out")
+    p = add("sprite", "Make a sprite for a 2D game: a hero, an animal, a coin or an explosion that moves, or what you draw as text. Needs no engine.")
+    p.add_argument("project", nargs="?", default=".", help="folder with project.godot (default: this folder)")
+    p.add_argument("file", nargs="?", default="", help="such as sprites/hero, for sprites/hero.tscn with its picture and animations (default: list what can be made)")
+    made = p.add_mutually_exclusive_group()
+    made.add_argument("--make", default="", metavar="KIND", help="such as hero, person, cat, slime, coin, chest, tree or explosion; without a file, all kinds are listed")
+    made.add_argument("--recipe", default="", help="a sprite of your own, drawn as text or made of parts, as JSON or a file with JSON")
+    made.add_argument("--read", action="store_true", help="give a .png back as a drawing in text, to look at or to change")
+    p.add_argument("--clips", default="", metavar="NAMES", help="only these, such as idle,walk,jump (default: all it has)")
+    p.add_argument("--view", choices=["side", "above", "corner"], default="side", help="side: looks to the right. above: walk_down, walk_right, walk_up and walk_left, as in an adventure. corner: eight ways, isometric (default side)")
+    p.add_argument("--pixels", type=int, default=32, choices=range(12, 129), metavar="12..128", help="how high a person is, in points (default 32). Other things have their size next to it")
+    p.add_argument("--seed", type=int, default=1, help="another number gives another one of the same kind")
+    p.add_argument("--count", type=count, default=1, help="make so many that differ, as _1, _2 and so on")
+    p.add_argument("--color", default="", help="another main color, such as '#c23b2a': the shirt of a person, the coat of an animal")
+    p.add_argument("--palette", default="", metavar="COLORS", help="only these colors, such as '#0f380f,#306230,#8bac0f,#9bbc0f'")
+    p.add_argument("--outline", default="dark", help="dark, none or a color (default dark)")
+    p.add_argument("--frame", default="", metavar="16x16", help="with --read: the size of one frame, when there are several in the picture")
     p = add("move", "Move or rename a file or folder of a game, and repair every path that leads to it. Needs no engine.")
     p.add_argument("project", help="folder with project.godot")
     p.add_argument("source", help="such as player.gd, or a folder")
@@ -100,12 +116,15 @@ def parser() -> Parser:
     p = add("run", "Run the game without a window and report every error.", True)
     p.add_argument("--seconds", type=above_zero, default=2.0, help="game time (default 2)")
     p.add_argument("--window", action="store_true", help="with drawing, so that shaders are checked too")
+    p.add_argument("--sound", action="store_true", help="also tell in words how it sounds, and what is too loud, silent or cut off")
     p = add("test", "Run the test_* functions in test_*.gd.", True)
     p.add_argument("--filter", default="", help="only tests with this text in 'file:function'")
     p.add_argument("--seeds", type=count, default=1, metavar="NUMBER", help="run every test with this many seeds, beginning at --seed, and tell which ones fail")
     p.add_argument("--junit", default="", metavar="FILE", help="also write a report in the XML that GitHub and other CI programs read")
     p = add("shot", "Make pictures of the game.", True)
-    p.add_argument("--at", default="1", help="moments in seconds, separated by commas (default 1)")
+    p.add_argument("--at", default="", help="moments in seconds, separated by commas (default 1); with --until or --steps they count from there (default 0)")
+    p.add_argument("--until", default="", metavar="JSON", help='wait until this holds, for at most a minute of the game, such as {"score": 3}: the same as in a step of play')
+    p.add_argument("--steps", default="", metavar="JSON", help="play these steps first, as in play")
     p.add_argument("--strip", action="store_true", help="put all moments in one picture, to see movement")
     p.add_argument("--shapes", action="store_true", help="also draw the collision shapes")
     p.add_argument("--touch", action="store_true", help="as on a phone: the game is told that there is a touch screen")
@@ -135,6 +154,7 @@ def parser() -> Parser:
     p.add_argument("--stdio", action="store_true", help="one JSON step per line on stdin, one observation per line on stdout")
     p.add_argument("--window", action="store_true", help="needed for pictures; on by itself when a step asks for one")
     p.add_argument("--shapes", action="store_true", help="draw the collision shapes in pictures")
+    p.add_argument("--sound", action="store_true", help="at the end also tell in words how it sounded, and what was too loud, silent or cut off")
     p.add_argument("--touch", action="store_true", help="as on a phone: the game is told that there is a touch screen")
     p.add_argument("--image-width", type=int, default=0, help="make pictures smaller")
     p.add_argument("--renderer", default="", choices=["", "forward_plus", "mobile", "gl_compatibility"])
@@ -149,8 +169,26 @@ def parser() -> Parser:
     p.add_argument("--test", default="", help="run the tests with this text in 'file:function' meanwhile, to see why one fails")
     p.add_argument("--seconds", type=above_zero, default=5.0, help="game time without --steps or --test (default 5)")
     p = add("fuzz", "Play the game at random to find mistakes, and keep the shortest way to each one as a test.", True)
-    p.add_argument("--minutes", type=above_zero, default=5.0, help="of game time, which passes faster than a clock (default 5)")
+    p.add_argument("--minutes", type=above_zero, default=10.0, help="of game time, which passes faster than a clock (default 10)")
     p.add_argument("--no-keep", action="store_true", help="put what is found in .bouldercat/found instead of tests")
+    p = add("same", "Play an earlier version of the game and this one with the same input, and tell the first difference. For cleaning up code.", True)
+    p.add_argument("--before", default="HEAD", metavar="COMMIT", help="the earlier version: a commit, a branch, a tag, or a folder (default HEAD, the last commit)")
+    p.add_argument("--minutes", type=above_zero, default=5.0, help="of game time to play at random, after the games that were kept as tests (default 5)")
+    p.add_argument("--steps", default="", help="play exactly this instead: a JSON list as for play")
+    p.add_argument("--ignore", default="", metavar="NAMES", help="what may be different, such as score,Main/Hud")
+    p.add_argument("--tolerance", type=from_zero, default=0.001, help="how far apart two numbers may be (default 0.001)")
+    p = add("tune", "Try other numbers in the game: it plays itself with each of them many times, and tells what came out.", True)
+    p.add_argument("--set", action="append", default=[], required=True, metavar="PLACE=VALUES", help="such as player.gd:SPEED=200,240 or enemy.tscn:Enemy:speed=x0.8,x1.2 (times what it is now) or weapons.gd:31=8,12 for the number on that line. More than once: every combination")
+    p.add_argument("--skill", default="1,0.8", metavar="NUMBERS", help="how well agent_play() plays, from 0 to 1 (default 1,0.8)")
+    p.add_argument("--tries", type=count, default=5, help="games with each value, with seeds that go up from --seed (default 5)")
+    p.add_argument("--seconds", type=above_zero, default=120.0, help="the most time for one game (default 120)")
+    p.add_argument("--steps", default="", help="play exactly this instead of agent_play(): a JSON list as for play")
+    p.add_argument("--measure", default="", metavar="NAMES", help="also tell the least and the most of these during the game, such as player:y")
+    p = add("ready", "Is this game finished? Looks at everything in one go, and tells the worst first.", True)
+    p.add_argument("--only", default="", metavar="PARTS", help="such as test,sound: only these of check, play, test, fuzz, pictures, sound, speed and player")
+    p.add_argument("--minutes", type=above_zero, default=5.0, help="of the game, to play at random (default 5)")
+    p.add_argument("--seconds", type=above_zero, default=180.0, help="the most time in which the game plays itself to the end (default 180)")
+    p.add_argument("--sizes", default="1280x720,390x844,2560x1080", help="of the window, for the pictures (default 1280x720,390x844,2560x1080)")
     p = add("export", "Make a finished game that runs on its own, for Windows, Linux, macOS or a web page.", True)
     p.add_argument("--platform", default="", choices=["", *export.PLATFORMS], help="default: this computer")
     p.add_argument("--output", default="", help="a new folder (default <project>/.bouldercat/export/<platform>)")
@@ -176,11 +214,11 @@ def parser() -> Parser:
         p.add_argument("--ping", type=float, default=None, help="with --players: milliseconds to the server and back (default 80)")
         p.add_argument("--jitter", type=float, default=None, help="with --players: milliseconds that something is later at most (default 10)")
         p.add_argument("--loss", type=float, default=None, help="with --players: percent that gets lost (default 1)")
-    for name in ("run", "shot", "bench", "graphics", "play", "debug", "fuzz", "train"):
+    for name in ("run", "shot", "bench", "graphics", "play", "debug", "fuzz", "same", "tune", "ready", "train"):
         commands.choices[name].add_argument("--scene", default="", help="res:// path (default: the main scene)")
-    for name in ("run", "test", "shot", "bench", "graphics", "play", "debug", "fuzz", "train"):
+    for name in ("run", "test", "shot", "bench", "graphics", "play", "debug", "fuzz", "same", "tune", "ready", "train"):
         commands.choices[name].add_argument("--seed", type=int, default=1, help="seed of the random numbers (default 1)")
-    for name, size in (("shot", "1280x720"), ("bench", "1920x1080"), ("graphics", "1280x720"), ("play", ""), ("debug", ""), ("fuzz", "")):
+    for name, size in (("shot", "1280x720"), ("bench", "1920x1080"), ("graphics", "1280x720"), ("play", ""), ("debug", ""), ("fuzz", ""), ("same", ""), ("tune", "")):
         commands.choices[name].add_argument("--size", default="" if name == "shot" else size, help=f"of the window (default {size or 'the size in project.godot'})" + ("; several, such as 1280x720,390x844, are looked at one by one" if name == "shot" else ""))
     p = add("task", "Small jobs of making a game, with a score, to compare agents, models and people.")
     p.add_argument("action", nargs="?", default="list", choices=["list", "start", "score", "run", "results"])
@@ -279,6 +317,10 @@ def execute(a: argparse.Namespace, result: Result) -> None:
         edit.scene(result, engine.find(a.engine)["path"], project.locate(a.project), a.scene, changes(a.edit), dry_run=a.dry_run, timeout=a.timeout)
     elif a.command == "connect":
         connect.connect(result, project.locate(a.project), a.programs, engine=a.engine)
+    elif a.command == "sprite":
+        from .sprite import sprite
+
+        sprite(result, project.locate(a.project), a.file, make=a.make, recipe=a.recipe, read=a.read, clips=words(a.clips), view=a.view, seed=a.seed, count=a.count, size=a.pixels, color=a.color, palette=a.palette, outline=a.outline, frame=a.frame)
     elif a.command == "move":
         from .move import move
 
@@ -293,13 +335,14 @@ def execute(a: argparse.Namespace, result: Result) -> None:
         if a.command == "check":
             project.check(result, path, folder, a.timeout)
         elif a.command == "run":
-            project.run(result, path, folder, seconds=a.seconds, scene=a.scene, seed=a.seed, window=a.window, timeout=a.timeout)
+            project.run(result, path, folder, seconds=a.seconds, scene=a.scene, seed=a.seed, window=a.window, sound=a.sound, timeout=a.timeout)
         elif a.command == "test":
             from .testing import test
 
             test(result, path, folder, filter=a.filter, seed=a.seed, seeds=a.seeds, junit=a.junit, timeout=a.timeout)
         elif a.command == "shot":
-            project.shot(result, path, folder, moments=moments(a.at), strip=a.strip, shapes=a.shapes, touch=a.touch, describe=a.describe, baseline=a.baseline, tolerance=a.tolerance, output=a.output, size=a.size, scene=a.scene, seed=a.seed, renderer=a.renderer, timeout=a.timeout)
+            first = [*steps(a.steps), *([{"until": condition(a.until), "frames": 3600}] if a.until else [])]
+            project.shot(result, path, folder, moments=moments(a.at or ("0" if first else "1")), steps=first, strip=a.strip, shapes=a.shapes, touch=a.touch, describe=a.describe, baseline=a.baseline, tolerance=a.tolerance, output=a.output, size=a.size, scene=a.scene, seed=a.seed, renderer=a.renderer, timeout=a.timeout)
         elif a.command == "bench":
             project.bench(result, path, folder, rounds=a.rounds, compare=a.compare, output=a.output, baseline=a.baseline, tolerance=a.tolerance, most=a.most, seconds=a.seconds, warmup=a.warmup, scene=a.scene, size=a.size, renderer=a.renderer, window=not a.headless, adapt=a.adapt, counts=a.counts, seed=a.seed, timeout=a.timeout)
         elif a.command == "graphics":
@@ -307,7 +350,7 @@ def execute(a: argparse.Namespace, result: Result) -> None:
 
             graphics(result, path, folder, set=a.set, seconds=a.seconds, scene=a.scene, size=a.size, seed=a.seed, timeout=a.timeout)
         elif a.command == "play":
-            project.play(result, path, folder, steps(a.steps), window=a.window, size=a.size, scene=a.scene, seed=a.seed, renderer=a.renderer, image_width=a.image_width, shapes=a.shapes, touch=a.touch, timeout=a.timeout, **of_players(a))
+            project.play(result, path, folder, steps(a.steps), window=a.window, size=a.size, scene=a.scene, seed=a.seed, renderer=a.renderer, image_width=a.image_width, shapes=a.shapes, touch=a.touch, sound=a.sound, timeout=a.timeout, **of_players(a))
         elif a.command == "debug":
             from .debug import debug
 
@@ -316,11 +359,23 @@ def execute(a: argparse.Namespace, result: Result) -> None:
             from .fuzz import fuzz
 
             fuzz(result, path, folder, minutes=a.minutes, seed=a.seed, scene=a.scene, size=a.size, keep=not a.no_keep, timeout=min(a.timeout, 30.0), **of_players(a))
+        elif a.command == "same":
+            from .same import same
+
+            same(result, path, folder, before=a.before, minutes=a.minutes, steps=steps(a.steps), ignore=words(a.ignore), tolerance=a.tolerance, seed=a.seed, scene=a.scene, size=a.size, timeout=min(a.timeout, 60.0))
         elif a.command == "export":
             platform_name = a.platform or engine.host()
             if platform_name not in export.PLATFORMS:
                 raise Stop("usage", f"There is no export for {platform_name} yet.", f"Pass --platform with one of: {', '.join(export.PLATFORMS)}.", EXIT_USAGE)
             export.export(result, path, folder, platform=platform_name, output=a.output, include=a.include, timeout=a.timeout)
+        elif a.command == "tune":
+            from .tune import tune
+
+            tune(result, path, folder, sets=a.set, skills=numbers(a.skill, ordered=False), tries=a.tries, seconds=a.seconds, steps=steps(a.steps), measure=words(a.measure), scene=a.scene, seed=a.seed, size=a.size, timeout=a.timeout)
+        elif a.command == "ready":
+            from .ready import ready
+
+            ready(result, path, folder, only=words(a.only), minutes=a.minutes, sizes=a.sizes, seconds=a.seconds, scene=a.scene, seed=a.seed, timeout=a.timeout)
         elif a.command == "train":
             from .train import train
 
@@ -357,6 +412,13 @@ def changes(text: str) -> Any:
         raise Stop("usage", f"--edit is not valid JSON: {e}", exit_code=EXIT_USAGE) from None
 
 
+def condition(text: str) -> Any:
+    try:
+        return json.loads(text)
+    except ValueError as e:
+        raise Stop("usage", f"--until is not valid JSON: {e}", 'For example --until \'{"score": 3}\'', EXIT_USAGE) from None
+
+
 def steps(text: str) -> list[dict[str, Any]]:
     try:
         found = json.loads(text or "[]")
@@ -370,7 +432,7 @@ def steps(text: str) -> list[dict[str, Any]]:
 def stdio(a: argparse.Namespace) -> int:
     from .network import begin
 
-    session = begin(engine.find(a.engine)["path"], project.locate(a.project), window=a.window, size=a.size, scene=a.scene, seed=a.seed, renderer=a.renderer, image_width=a.image_width, shapes=a.shapes, touch=a.touch, timeout=a.timeout, **of_players(a))
+    session = begin(engine.find(a.engine)["path"], project.locate(a.project), window=a.window, size=a.size, scene=a.scene, seed=a.seed, renderer=a.renderer, image_width=a.image_width, shapes=a.shapes, touch=a.touch, sound=a.sound, timeout=a.timeout, **of_players(a))
     try:
         print(json.dumps(session.first), flush=True)
         for line in sys.stdin:
@@ -386,6 +448,10 @@ def stdio(a: argparse.Namespace) -> int:
                 break
     finally:
         session.close()
+    if a.sound:
+        result = Result("play")
+        session.listen(result)
+        print(json.dumps({"event": "sound", **result.data.get("sound", {}), "problems": result.problems}), flush=True)
     return 0
 
 
@@ -409,6 +475,7 @@ def call(arguments: list[str]) -> tuple[Result, bool]:
 
 
 def _stopped(number: int, _frame: Any) -> None:
+    progress.now().cancel()
     raise SystemExit(128 + number)  # So that every game that still runs is stopped on the way out.
 
 
@@ -428,6 +495,11 @@ def main() -> int:
     except BrokenPipeError:  # Whoever reads has enough, such as `| head`.
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         return 141
+
+
+def _show(done: float, of: float, what: str) -> None:
+    """One line that changes, for a person who waits."""
+    print(f"\r\033[K{f'{min(done / of, 1):4.0%}  ' if of else ''}{what[:100]}", end="", file=sys.stderr, flush=True)
 
 
 def _main(arguments: list[str]) -> int:
@@ -451,6 +523,9 @@ def _main(arguments: list[str]) -> int:
             print(json.dumps({"event": "ended", "problems": [{"severity": "error", "code": stop.code, "message": stop.message, "hint": stop.hint}]}))
             return stop.exit_code
     tasks.count(arguments[0])
-    result, text = call(arguments)
+    with progress.doing(progress.Job(_show if sys.stderr.isatty() else None)):
+        result, text = call(arguments)
+    if sys.stderr.isatty():
+        print("\r\033[K", end="", file=sys.stderr, flush=True)
     print(result.as_text() if text else result.as_json())
     return result.code

@@ -42,10 +42,15 @@ var told_twice := {} # Names in agent_state() that were reported already.
 var eyes: RefCounted # runtime/eyes.gd, once it is needed.
 var strip: Array[Image] = []
 var strip_frames := []
+var _undrawn := 0
 var tester: _Tester # While a test runs. What goes wrong with its input is its failure.
 var players := {} # Every node that can play sound, with the last sound it began.
 var sounds := [] # That began since the step did.
+var ears: RefCounted # runtime/ears.gd, when somebody wants to know how the game sounds.
 var net: RefCounted # runtime/net.gd, when several games play together.
+var hands: RefCounted # runtime/hands.gd, once the game plays itself.
+var first_speed := 1.0 # Engine.time_scale when the game had begun.
+var measured := {} # The least and the most of what "measure" names, since the step began.
 
 ## On a virtual screen the pointer moves along, for games that ask where it is. The events that gives would be double.
 class _OnlyOurMouse:
@@ -55,6 +60,12 @@ class _OnlyOurMouse:
 	func _input(event: InputEvent) -> void:
 		if event is InputEventMouseMotion and not harness.sending:
 			get_viewport().set_input_as_handled()
+
+
+func _init() -> void:
+	if '"sound":' in OS.get_environment("BOULDERCAT_JOB"): # Only for the sound: the smallest pictures there can be.
+		ProjectSettings.set_setting("display/window/size/window_width_override", 16)
+		ProjectSettings.set_setting("display/window/size/window_height_override", 16)
 
 
 func _initialize() -> void:
@@ -67,6 +78,8 @@ func _initialize() -> void:
 	job = parsed
 	mode = str(job.get("mode", ""))
 	seed(int(job.get("seed", 1)))
+	if job.get("sound"):
+		ears = _part("ears")
 	if job.get("touch", false):
 		Input.emulate_touch_from_mouse = true # Now DisplayServer.is_touchscreen_available() says yes.
 	if job.get("net", false):
@@ -85,7 +98,7 @@ func _start() -> void:
 			_send({"event": "problem", "code": "not_loaded", "message": "The engine can't load the scene with these changes (%s)." % path})
 		_finish({} if path else {"facts": _facts()})
 		return
-	if mode in ["play", "test"]:
+	if mode in ["play", "test"] or job.get("steps") or ears:
 		node_added.connect(_meet)
 		_meet_all(root)
 	if debug_collisions_hint and mode in ["play", "shot"]:
@@ -98,6 +111,8 @@ func _start() -> void:
 	if mode == "test":
 		await _test()
 		return
+	if ears:
+		ears.first = Engine.get_process_frames()
 	if not _open_scene():
 		return
 	await process_frame
@@ -133,6 +148,8 @@ func _process(_delta: float) -> bool:
 	if not ready_to_go:
 		return false
 	frame += 1
+	if job.get("unseen", false):
+		_draw_nothing(true)
 	match mode:
 		"run":
 			if frame >= int(job.get("frames", 60)):
@@ -144,6 +161,8 @@ func _process(_delta: float) -> bool:
 				_finish(_graphics())
 		"play":
 			_play_frame()
+			if job.get("virtual_screen", false):
+				_draw_nothing(true)
 	return false
 
 
@@ -171,6 +190,8 @@ func _check_rules() -> void:
 
 # The engine is about to stop. Without a result it was the game that asked for it.
 func _finalize() -> void:
+	if ears:
+		ears.write()
 	if not answered:
 		_send({"event": "quit", "mode": mode, "frames": frame})
 
@@ -521,12 +542,15 @@ class _Tester:
 		var count := int(command.get("frames", 600 if command.has("until") else 1))
 		if command.has("until"):
 			checks += 1
-			var why := await _wait(command.until, count)
+			var why := await _wait(command.until, count, command)
 			if why:
 				fail("not reached in %d frames: %s" % [count, why])
 		else:
 			for i in count:
 				await tree.physics_frame
+				if command.has("bot") and i < count - 1:
+					await tree.process_frame
+					tree.go_on(command)
 			await tree.process_frame
 		if command.has("expect"):
 			checks += command.expect.size()
@@ -534,9 +558,11 @@ class _Tester:
 				fail(problem)
 
 	# Why it didn't happen. Nothing when it did.
-	func _wait(condition: Variant, most: int) -> String:
+	func _wait(condition: Variant, most: int, command := {}) -> String:
 		var why := ""
 		for i in most:
+			if i > 0:
+				tree.go_on(command)
 			await tree.physics_frame
 			await tree.process_frame
 			if condition is Callable:
@@ -701,9 +727,15 @@ func _earlier(path: String, size: Vector2i) -> Image:
 func _shot() -> void:
 	var pictures := []
 	var images: Array[Image] = []
+	for step: Dictionary in job.get("steps", []):
+		await _play_before(step)
+	var began := frame if job.get("steps") else 0
 	for moment: float in job.get("moments", [1.0]):
-		while frame < int(moment * 60.0):
+		var at := began + int(moment * 60.0)
+		while frame < at:
+			_draw_nothing(at - frame > _draws_before())
 			await process_frame
+		_draw_nothing(false)
 		await RenderingServer.frame_post_draw
 		var image := root.get_texture().get_image()
 		_send_layout(image)
@@ -720,7 +752,7 @@ func _shot() -> void:
 			picture.merge(_eyes().describe(image))
 		if before:
 			picture["compared"] = _eyes().compare(before, image, str(picture.path).get_basename() + "_changed.png")
-		picture["seconds"] = moment
+		picture["seconds"] = snappedf(frame / 60.0, 0.01) if job.get("steps") else moment
 		if picture.lightest - picture.darkest < 0.004:
 			_send({"event": "problem", "severity": "warning", "code": "plain_picture", "message": "The picture at %.2f s has one plain color." % moment, "hint": "Is there a current camera, a light, and something in front of it?"})
 		pictures.append(picture)
@@ -735,6 +767,64 @@ func _shot() -> void:
 	if root.size != asked and job.size_was_asked: # The usual size is too large for some screens, and nobody has to know.
 		_send({"event": "problem", "severity": "warning", "code": "other_window_size", "message": "The window became %d x %d, not %d x %d." % [root.size.x, root.size.y, asked.x, asked.y], "hint": "The screen may be smaller than that, or a script or setting of the project changes the size."})
 	_finish({"pictures": pictures, "renderer": RenderingServer.get_current_rendering_method(), "gpu": RenderingServer.get_video_adapter_name()})
+
+# What happens before the first picture: a step as in play.
+func _play_before(step: Dictionary) -> void:
+	begin_step(step)
+	for i in int(step.get("frames", 600 if step.has("until") else 1)):
+		if i > 0:
+			go_on(step)
+		_draw_nothing(true)
+		await process_frame
+		if step.has("until") and unmet(step.until).is_empty():
+			break
+	_tell_unmet(step)
+
+
+# A processor that imitates a graphics card can need a second for each frame. Then only what comes into a picture is drawn.
+func _draw_nothing(wanted: bool, draws := 1) -> void:
+	wanted = wanted and not _is_drawing_needed()
+	if wanted != RenderingServer.render_loop_enabled:
+		return
+	RenderingServer.render_loop_enabled = not wanted
+	# Godot still draws while something new has to go to the card. So the window itself is switched off as well.
+	RenderingServer.viewport_set_update_mode(root.get_viewport_rid(), RenderingServer.VIEWPORT_UPDATE_DISABLED if wanted else RenderingServer.VIEWPORT_UPDATE_WHEN_VISIBLE)
+	var undrawn := Engine.get_process_frames() - Engine.get_frames_drawn()
+	if wanted:
+		_undrawn = undrawn
+		return
+	draws = mini(draws, undrawn - _undrawn)
+	for i in draws:
+		RenderingServer.force_draw(false, (undrawn - _undrawn) / 60.0 / draws) # TIME in shaders goes on as if all was drawn.
+
+
+# For a picture of this very moment.
+func _draw_now() -> void:
+	_draw_nothing(false, _draws_before())
+	RenderingServer.force_draw(false)
+
+
+# So many frames are drawn before a picture, because light that builds up in steps has to look right.
+func _draws_before() -> int:
+	return 5 if RenderingServer.get_current_rendering_method() == "gl_compatibility" else 20
+
+
+func _has_graphics_card() -> bool:
+	return RenderingServer.get_video_adapter_type() != RenderingDevice.DEVICE_TYPE_CPU and not "llvmpipe" in RenderingServer.get_video_adapter_name()
+
+
+# What moves only while it is drawn, or notices that it is, has to be drawn.
+func _is_drawing_needed() -> bool:
+	if _has_graphics_card():
+		return true
+	if RenderingServer.frame_post_draw.has_connections():
+		return true
+	for type: String in ["VisibleOnScreenNotifier2D", "VisibleOnScreenNotifier3D", "GPUParticles2D", "GPUParticles3D"]:
+		for node in root.find_children("*", type, true, false):
+			if node.is_visible_in_tree() and node.get(&"emitting") != false:
+				return true
+	return root.find_children("*", "SubViewport", true, false).any(func(view: SubViewport) -> bool: return view.render_target_update_mode != SubViewport.UPDATE_DISABLED)
+
 
 # With --shapes. What moves, what stands still and what only notices look the same in the engine.
 func _color_shape(node: Node) -> void:
@@ -1060,7 +1150,7 @@ func _project_actions() -> PackedStringArray:
 const PAD_BUTTONS := ["a", "b", "x", "y", "back", "guide", "start", "left_stick", "right_stick", "left_shoulder", "right_shoulder", "dpad_up", "dpad_down", "dpad_left", "dpad_right"] # In the order of JoyButton.
 const PAD_AXES := ["left:0", "left:1", "right:0", "right:1", "left_trigger", "right_trigger"] # In the order of JoyAxis.
 const IN_STEP := {
-	"": ["frames", "until", "expect", "actions", "keys", "mouse", "touch", "gamepad", "type"], "mouse": ["x", "y", "click", "double", "hold", "wheel"],
+	"": ["frames", "until", "expect", "bot", "actions", "keys", "mouse", "touch", "gamepad", "type"], "mouse": ["x", "y", "click", "double", "hold", "wheel"],
 	"gamepad": ["buttons", "left", "right", "left_trigger", "right_trigger"],
 }
 
@@ -1082,7 +1172,24 @@ func unknown_in_step(command: Dictionary) -> PackedStringArray:
 # Everything named here is held during this step, everything else is let go.
 func begin_step(command: Dictionary) -> void:
 	sounds = []
-	_apply_input(command)
+	if hands:
+		hands.recorded.clear()
+	if command.has("bot") and not _hands().are_there():
+		_wrong_input("no_agent_play", "The game can't play itself: no node of the group \"agent\" has agent_play().", "Write a function agent_play() that gives what a player would hold now, such as [\"move_right\", \"jump\"]. See docs/playing.md.")
+	_apply_input(_hands().input(command.bot) if command.has("bot") else command)
+
+
+# Before each later frame of a step. Only a game that plays itself does something else then.
+func go_on(command: Dictionary) -> void:
+	if command.has("bot"):
+		_apply_input(_hands().input(command.bot))
+
+
+func _hands() -> RefCounted:
+	if hands == null:
+		hands = _part("hands")
+		hands.begin(int(job.get("seed", 1)))
+	return hands
 
 
 func _apply_input(command: Dictionary) -> void:
@@ -1320,15 +1427,22 @@ func _finished(player: Node) -> void:
 		_heard(player)
 
 
+# One that a script has made has no path, but it can have a name.
+func _name_of(stream: AudioStream) -> String:
+	return stream.resource_path if stream.resource_path else stream.resource_name if stream.resource_name else stream.get_class()
+
+
 func _heard(player: Node) -> void:
 	var stream: AudioStream = player.stream
 	var bus := AudioServer.get_bus_index(player.bus)
-	var sound := {"node": str(root.get_path_to(player)), "file": stream.resource_path if stream and stream.resource_path else stream.get_class() if stream else "", "volume_db": snappedf(player.volume_db, 0.1), "bus": str(player.bus)}
+	var sound := {"node": str(root.get_path_to(player)), "file": _name_of(stream) if stream else "", "volume_db": snappedf(player.volume_db, 0.1), "bus": str(player.bus)}
 	while bus > 0 and not AudioServer.is_bus_mute(bus):
 		bus = AudioServer.get_bus_index(AudioServer.get_bus_send(bus))
 	if player.volume_db <= -60.0 or bus >= 0 and AudioServer.is_bus_mute(bus):
 		sound["silent"] = true
 	sounds.append(sound)
+	if ears:
+		ears.began(player, player.get_stream_playback() if player.has_stream_playback() else null)
 
 
 func _describe(node: Node, result: Array, texts: Array, limit: int) -> void:
@@ -1416,6 +1530,8 @@ func _observe(command: Dictionary) -> Dictionary:
 			reward += float(node.agent_reward())
 		result["reward"] = reward
 	result["done"] = _is_done()
+	if paused:
+		result["paused"] = true
 	if not sounds.is_empty():
 		result["sounds"] = sounds
 	if net:
@@ -1528,13 +1644,17 @@ func unmet(conditions: Dictionary) -> PackedStringArray:
 
 
 func _step_done(step: Dictionary) -> void:
+	_tell_unmet(step)
+	_answer(step)
+
+
+func _tell_unmet(step: Dictionary) -> void:
 	var missing := unmet(step.until) if step.has("until") else PackedStringArray()
 	if missing:
 		_send({"event": "problem", "code": "not_reached", "message": "Not reached in %d frames: %s." % [int(step.frames), "; ".join(missing)], "hint": "Hold other input, or allow more frames."})
 	if step.has("expect"):
 		for text in unmet(step.expect):
 			_send({"event": "problem", "code": "not_as_expected", "message": text[0].to_upper() + text.substr(1) + "." if text.begins_with("there") else text + "."})
-	_answer(step)
 
 
 func _play_frame() -> void:
@@ -1547,7 +1667,9 @@ func _play_frame() -> void:
 		if reached:
 			frames_left = 0
 		_look(step)
+		_measure(step)
 		if frames_left > 0:
+			go_on(step)
 			return
 		_step_done(step)
 	elif frame == 1:
@@ -1570,13 +1692,29 @@ func _play_frame() -> void:
 		_command(command)
 
 
+func _measure(step: Dictionary) -> void:
+	if not step.has("measure"):
+		return
+	var state := _state()
+	for name: String in step.measure:
+		var found := _look_up(name, state)
+		var value: Variant = _plain(found[1]) if found[0] else null
+		if value is float or value is int:
+			if name in measured:
+				measured[name] = {"least": minf(measured[name].least, value), "most": maxf(measured[name].most, value)}
+			else:
+				measured[name] = {"least": value, "most": value}
+		elif not name in measured and frames_left == 0:
+			_send({"event": "problem", "code": "not_measured", "message": "'%s' was never a number in this step." % name if found[0] else "There is no '%s' to measure (agent_state() has: %s)." % [name, ", ".join(state.keys())], "hint": "Name a number: score, player:y, or a property of a node such as Main/Player:velocity:y."})
+
+
 # Keeps the pictures of a strip, spread evenly over the step. The last one is of its end.
 func _look(step: Dictionary) -> void:
 	var count := int(step.get("strip", 0))
 	if count > 0 and DisplayServer.get_name() != "headless" and strip.size() < count:
 		var gone: int = step.frames - frames_left
 		if frames_left == 0 or gone >= roundi((strip.size() + 1) * step.frames / float(count)):
-			RenderingServer.force_draw(false)
+			_draw_now()
 			strip.append(root.get_texture().get_image())
 			strip_frames.append(frame)
 
@@ -1592,6 +1730,7 @@ func _command(command: Dictionary) -> void:
 			frames_left = command.frames
 			strip.clear()
 			strip_frames.clear()
+			measured = {}
 		"state":
 			_answer(command)
 		"reset":
@@ -1600,6 +1739,9 @@ func _command(command: Dictionary) -> void:
 			rules_broken.clear()
 			seed(int(job.seed))
 			begin_step({})
+			hands = null
+			paused = false # Else a pause of the game before goes on in this one.
+			Engine.time_scale = first_speed
 			if command.get("reload", _agents("agent_reset").is_empty()):
 				_open_scene()
 				frame = 0
@@ -1622,18 +1764,27 @@ func _command(command: Dictionary) -> void:
 func _answer(command: Dictionary) -> void:
 	var observation := _observe(command)
 	if command.get("actions_list", false):
+		first_speed = Engine.time_scale
 		observation["actions"] = _project_actions()
+		observation["bot"] = not _agents("agent_play").is_empty()
+		observation["ends"] = not _agents("agent_done").is_empty()
 		if net:
 			observation["same"] = _same_everywhere()
 		observation["size"] = root.get_visible_rect().size.round()
+		if DisplayServer.get_name() != "headless":
+			observation["graphics_card"] = _has_graphics_card()
+	if command.has("measure"):
+		observation["measured"] = measured
+	if command.get("record", false):
+		observation["recorded"] = hands.recorded if hands else []
 	if command.get("layout", false):
 		if DisplayServer.get_name() == "headless":
 			_send_layout()
 		else:
-			RenderingServer.force_draw(false)
+			_draw_now()
 			_send_layout(root.get_texture().get_image())
 	if command.get("describe", false) and DisplayServer.get_name() != "headless":
-		RenderingServer.force_draw(false)
+		_draw_now()
 		observation.merge(_eyes().describe(root.get_texture().get_image()))
 	if command.get("image", false) or command.get("describe", false) or command.has("strip"):
 		if DisplayServer.get_name() == "headless":
@@ -1642,7 +1793,7 @@ func _answer(command: Dictionary) -> void:
 			observation["image"] = _save(_together(strip), str(job.output).replace("%d", str(frame)))
 			observation.image["frames"] = strip_frames
 		elif command.get("image", false):
-			RenderingServer.force_draw(false)
+			_draw_now()
 			observation["image"] = _picture(str(job.output).replace("%d", str(frame)))
 	_send(observation)
 

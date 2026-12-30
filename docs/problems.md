@@ -58,6 +58,10 @@ About a file of `BcTalk`: `docs/gameplay.md`.
 | `not_reached` | `until` didn't hold within the frames of the step |
 | `not_as_expected` | `expect` doesn't hold after the step |
 | `unknown_action`, `unknown_key`, `unknown_button` | there is no such input action, key, or button of a gamepad |
+| `not_the_same_as_before` | the game does something else than the earlier version: `docs/testing.md` |
+| `no_earlier_version` | there is no such commit or folder for `--before` |
+| `not_repeatable` | the earlier version isn't the same twice with the same input. Those names were left out |
+| `compared_little` | without `agent_state()`, `same` sees only places, texts and errors |
 | `not_the_same` | something in `same` or `agent_same()` differs between the players: `docs/multiplayer.md` |
 | `net_ended` | the game still uses a connection that is over. After `server_disconnected`, `connection_failed` and `close()`: `multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()` |
 | `net_large` | more than 1392 bytes at once that may get lost. In pieces it gets lost more often: send less, or reliably |
@@ -71,6 +75,9 @@ About a file of `BcTalk`: `docs/gameplay.md`.
 | `plain_picture` | the picture has one color. Is there a current camera, a light, and something to see? |
 | `no_picture` | no window: start `play` with `--window` |
 | `no_baseline`, `baseline_unreadable`, `other_size`, `other_renderer` | the earlier picture is missing, can't be read, or was made in another way. Make it again |
+| `sound_nothing`, `sound_unheard`, `sound_silent` | with `--sound`: nothing to hear in the whole run, a sound that is too quiet or on a bus that is off, or a sound with nothing in it |
+| `sound_too_loud`, `sound_drowned`, `sound_stopped`, `sound_double` | everything together is louder than a loudspeaker can play, a sound is lost in the rest, was cut off, or plays twice at once: `docs/playing.md` |
+| `sound_late`, `sound_clipped`, `sound_cut_off`, `sound_seam` | the sound itself begins with silence, is torn, or ticks at its end or where it goes round |
 | `picture_changed` | more is different from the earlier picture than is allowed |
 
 ## Tests
@@ -94,6 +101,10 @@ About a file of `BcTalk`: `docs/gameplay.md`.
 | `scene_not_found`, `scene_not_read`, `outside_project` | `tree` or `scene` can't use that file |
 | `path_broken` | a warning of `scene`: a path to a node still points to its old name or place |
 | `nothing_found`, `old_name` | `api` or `docs` has nothing by that name, or it is one of Godot 3 |
+| `sprite_unknown`, `bad_recipe`, `sprite_unreadable` | `sprite` doesn't know that kind, can't make something of the recipe, or can't read that picture: `docs/sprites.md` |
+| `file_not_found` | that file is not in the project |
+| `sprite_empty`, `sprite_loose_point`, `sprite_stands_still`, `sprite_jumps` | a warning about a drawing: an empty frame, a point that nothing touches, frames that are all the same, or feet that go up and down |
+| `sprite_many_colors` | a warning: more colors than drawings with large points look good with. `--palette` helps |
 | `program_unknown`, `config_unreadable`, `server_silent` | `connect` doesn't know that program, can't read its file, or got no answer from the server: `docs/mcp.md` |
 | `root_not_found`, `outside_root`, `no_session`, `too_many_sessions` | about the MCP server: `docs/mcp.md` |
 | `system_error` | the computer refused something, such as writing a file |
@@ -124,6 +135,14 @@ About a file of `BcTalk`: `docs/gameplay.md`.
 | `not_drawn` | measured without drawing, so it says nothing about the graphics card |
 | `no_measurement` | no frames were measured. `run` tells why |
 | `no_adapt` | `bench --adapt` needs `adapt.gd` in the game: `docs/every-computer.md` |
+| `not_finished` | `ready`: `agent_play()` didn't get to the end of the game every time. `play` with `"bot": true` and pictures shows where it stops |
+| `no_pause`, `no_new_game` | `ready`: Escape does nothing while playing, or nothing begins a new game after the end |
+| `no_gamepad`, `no_key`, `no_icon` | `ready`: actions that can't be done with a gamepad, or not with keys and mouse; no `config/icon` in `project.godot` |
+| `too_slow` | `ready`: one of 100 frames takes longer than there is for 60 in a second: `docs/every-computer.md` |
+| `value_unknown` | `--set` of `tune` names a file, a name or a line that isn't there, or that is there twice: `docs/tuning.md` |
+| `no_difference` | `tune`: every game went exactly the same with each value. It may not be used, or a scene sets another one |
+| `not_measured` | `measure` in a step names something that isn't there, or that is no number |
+| `no_agent_play`, `bad_play` | a step with `bot` needs `agent_play()`, which gives what to hold: `docs/playing.md` |
 | `no_agent`, `state_unknown`, `state_not_numbers` | `train` and `Env` need `agent_state()` with numbers: `docs/neural-networks.md` |
 | `game_ended`, `worker_stopped` | a game stopped while learning. `run` shows why; when memory is short, use fewer `--workers` |
 | `goal_not_reached` | learning ended below `--goal`. `--continue` goes on |

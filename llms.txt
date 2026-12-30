@@ -11,16 +11,22 @@ Start with AGENTS.md. Then search with `./bouldercat docs <words>` instead of re
 - [A finished game](examples/downhill/main.gd): small, with tests and a script that plays it
 - [Testing](docs/testing.md): test_* functions
 - [Playing](docs/playing.md): step by step control, observations, agent functions
-- [Debugging](docs/debugging.md): stop at a line, every variable, what the next lines change
+- [Debugging](docs/debugging.md): why something can't be seen or touched, which line changes a value, a value through time, stop at a line, every variable, what the next lines change
 - [Problem codes](docs/problems.md): what each code in an answer means
-- [Export](docs/export.md): a finished game for Windows, Linux or the web
+- [Export](docs/export.md): a finished game for Windows, Linux, macOS, Android or the web
+- [Materials](docs/materials.md): brick, grass, metal and more with one command, for 3D and as tiles for 2D
+- [Models](docs/models.md): trees, crates, houses, people and animals that walk, with one command, or your own from parts
+- [Sounds and music](docs/sound.md): making them with one command, and hearing in words how they sound
 - [Tasks](docs/tasks.md): small jobs with a score, to compare agents
 - [Neural networks](docs/neural-networks.md): learning, Env, networks inside a game
 - [Measuring](docs/measuring.md): frame times, baselines, comparing switches
 - [Every computer](docs/every-computer.md): adapting to the processor and graphics card of the player
-- [Open worlds](docs/open-worlds.md): endless ground, caves, forests, water, crowds, loading a world in cells
+- [Open worlds](docs/open-worlds.md): endless ground, caves, forests, water, crowds, loading a world in cells, sky and weather, endless 2D worlds with weather
 - [Gameplay](docs/gameplay.md): things that break, health and abilities, behavior of enemies, finding cover or a seat, natural movement, conversations with choices, cameras that follow, saving and loading a game
 - [Coming from Unreal Engine 5](docs/unreal.md): what to use here for each of its functions
+- [A first game](docs/first-game.md): from nothing to a page that a friend can open, in ten commands
+- [Games in C#](docs/csharp.md): setting it up, and what is different from GDScript
+- [Coming from Unity](docs/unity.md): the same for Unity, a script side by side, and mistakes when changing over
 - [MCP](docs/mcp.md): setting it up in the program you use, and the tools
 - [npm](docs/npm.md): the same tools through `npx bouldercat`
 - [Container](docs/container.md): an image with everything in it, for games and agents you don't trust

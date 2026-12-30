@@ -44,11 +44,19 @@ def run(command: list[str], **options: Any) -> subprocess.CompletedProcess[str]:
 USER_FOLDER = {"win32": "APPDATA", "darwin": "HOME"}.get(sys.platform, "XDG_DATA_HOME")
 
 
-def work(command: list[str], timeout: float, cwd: str | Path | None = None) -> subprocess.CompletedProcess[bytes]:
+def work(command: list[str], timeout: float, cwd: str | Path | None = None, settings: str = "", more: dict[str, str] | None = None) -> subprocess.CompletedProcess[bytes]:
     """Runs the editor for a job without a game, such as an import. With a user folder of its own, because the sandbox of an
-    agent can close the real one."""
+    agent can close the real one. `settings` is what the settings file of the editor says."""
     with TemporaryFolder() as own:
-        return subprocess.run(command, cwd=cwd, stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout, env={**os.environ, USER_FOLDER: own})
+        environment = {**os.environ, **(more or {}), USER_FOLDER: own}
+        if settings:
+            place = {"win32": "Godot", "darwin": "Library/Application Support/Godot"}.get(sys.platform, "godot")
+            if place == "godot":
+                environment["XDG_CONFIG_HOME"] = own
+            file = Path(own) / place / f"editor_settings-{'.'.join(UPSTREAM['godot']['tag'].split('-')[0].split('.')[:2])}.tres"
+            file.parent.mkdir(parents=True)
+            file.write_text(settings, encoding="utf-8")
+        return subprocess.run(command, cwd=cwd, stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout, env=environment)
 
 
 def git(*arguments: str, cwd: Path = SOURCE) -> str:
@@ -93,39 +101,47 @@ def unpack(archive: Path, folder: Path) -> None:
                 made.chmod(made.stat().st_mode | 0o111)
 
 
+def fetch(pin: dict[str, str], folder: Path, listed: str) -> Path:
+    """Downloads an archive with an engine once, checks it against the checksum in the file 'listed', and unpacks it."""
+    target = folder / pin["executable"]
+    if target.is_file():
+        return target
+    folder.mkdir(parents=True, exist_ok=True)
+    archive = folder / f"download_{os.getpid()}.zip"
+    log(f"Downloading {pin['url']}")
+    try:
+        with urllib.request.urlopen(pin["url"], timeout=60) as source, archive.open("wb") as file:
+            shutil.copyfileobj(source, file)
+    except (OSError, http.client.HTTPException) as e:
+        archive.unlink(missing_ok=True)
+        raise Stop("download_failed", f"The download of the engine failed: {e}", "Is there a network, and may it reach github.com? Or install Godot 4.8 yourself and set BOULDERCAT_ENGINE to its path.") from None
+    if hashlib.sha512(archive.read_bytes()).hexdigest() != pin["sha512"]:
+        archive.unlink()
+        raise Stop("checksum_wrong", f"The download doesn't match the checksum in {listed}. It was thrown away.")
+    # On a Mac the engine is a folder. Its name there has no version, so it goes into one that has.
+    inside = pin["executable"].rpartition("/Godot.app/")[0]
+    half = folder / f"unpacked_{os.getpid()}"
+    unpack(archive, half)
+    archive.unlink()
+    if inside:
+        shutil.rmtree(folder / inside, ignore_errors=True)
+        half.rename(folder / inside)
+    else:
+        for part in half.iterdir():  # The licenses too, when they are in it.
+            if (folder / part.name).is_dir():
+                shutil.rmtree(folder / part.name)  # Of a download that was stopped halfway.
+            os.replace(part, folder / part.name)
+        half.rmdir()
+    target.chmod(target.stat().st_mode | stat.S_IXUSR)
+    return target
+
+
 def setup(result: Result) -> None:
     """Downloads the official Godot editor, checked against the checksum in engine/upstream.json."""
     pin = UPSTREAM["godot"]["downloads"].get(f"{host()}-{machine()}")
     if pin is None:
         raise Stop("no_download", f"There is no pinned download for {host()} {machine()}.", "Install Godot 4.8 yourself and set BOULDERCAT_ENGINE to its path.")
-    folder = STATE / "godot"
-    target = folder / pin["executable"]
-    if not target.is_file():
-        folder.mkdir(parents=True, exist_ok=True)
-        archive = folder / "download.zip"
-        log(f"Downloading {pin['url']}")
-        try:
-            with urllib.request.urlopen(pin["url"], timeout=60) as source, archive.open("wb") as file:
-                shutil.copyfileobj(source, file)
-        except (OSError, http.client.HTTPException) as e:
-            archive.unlink(missing_ok=True)
-            raise Stop("download_failed", f"The download of Godot failed: {e}", "Is there a network, and may it reach github.com? Or install Godot 4.8 yourself and set BOULDERCAT_ENGINE to its path.") from None
-        checksum = hashlib.sha512(archive.read_bytes()).hexdigest()
-        if checksum != pin["sha512"]:
-            archive.unlink()
-            raise Stop("checksum_wrong", "The download doesn't match the checksum in engine/upstream.json. It was thrown away.")
-        # On a Mac the engine is a folder. Its name there has no version, so it goes into one that has.
-        inside = pin["executable"].rpartition("/Godot.app/")[0]
-        half = folder / f"unpacked_{os.getpid()}"
-        unpack(archive, half)
-        archive.unlink()
-        if inside:
-            shutil.rmtree(folder / inside, ignore_errors=True)
-            half.rename(folder / inside)
-        else:
-            os.replace(half / pin["executable"], target)
-            shutil.rmtree(half)
-        target.chmod(target.stat().st_mode | stat.S_IXUSR)
+    target = fetch(pin, STATE / "godot", "engine/upstream.json")
     result.data["engine"] = {"path": str(target), "kind": "godot", "version": version(target)}
     remember("godot", target)
     result.next.append("./bouldercat new my_game")

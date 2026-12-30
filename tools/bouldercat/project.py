@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import collections
+import copy
 import hashlib
 import itertools
 import json
@@ -16,14 +18,21 @@ import threading
 import time
 import zlib
 from pathlib import Path
-from typing import Any, Iterator
+from typing import TYPE_CHECKING, Any, Iterator
 
 from . import hints
+from .csharp import compile, inside, used
 from .engine import BAD_START, USER_FOLDER, work
+from .members import unknown
 from .result import REPO, Result, Stop, TemporaryFolder, together
 from .scenes import Scenes
 
+if TYPE_CHECKING:
+    from .coverage import Coverage
+
 HARNESS = REPO / "runtime" / "harness.gd"
+_PROMPT = re.compile("^(?:debug> )+")  # Of the debugger, which writes it before whatever comes next.
+_READS = 1024  # The engine reads a command for its debugger in a piece of this many bytes.
 MARK = "@@BC "
 SPLASH = "res://addons/bouldercat/splash.png"
 FPS = 60  # The clock in every mode except bench: each frame is 1/60 s, however long it takes to compute.
@@ -59,14 +68,23 @@ def output_folder(project: Path) -> Path:
 
 _HEAD = re.compile(r"^(USER |SCRIPT |SHADER )?(ERROR|WARNING): ?(.*)$")
 _PLACE = re.compile(r"\((?P<file>(?:res|user)://[^()]*?)?:(?P<line>\d+)\)")
+# A line of the call stack of C#, as .NET writes it and as the engine does.
+_FRAME = re.compile(r"^\s+(?:at|\[\d+\]) (?P<function>.+) (?:in (?P<file>.+):line (?P<line>\d+)|\((?P<file2>[^()]+\.cs):(?P<line2>\d+)\))$")
+_EXCEPTION = re.compile(r"(?:[A-Za-z_]\w*\.)*\w*Exception: ")
 _PLACE_IN_TEXT = re.compile(r"^(?P<file>res://.+?):(?P<line>\d+) - (?P<message>.+)$")
 _CODE = {"SCRIPT ERROR": "script_error", "SHADER ERROR": "shader_error", "USER ERROR": "push_error", "USER WARNING": "push_warning"}
 # Remarks of the engine that say nothing about the project.
-_IGNORE = ("ObjectDB instances leaked at exit", "resources still in use at exit", "RID allocations of type", "Pages in use exist at exit", "were leaked at exit", "was leaked at exit", "Stack underflow! (Engine Bug)", "changing V-Sync mode is not supported", "Failed to read the root certificate store", "Plugin is not attached to debugger", "The ENetConnection instance isn't currently active", "Host already destroyed.", "Couldn't get the CPU model.")
+_IGNORE = ("ObjectDB instances leaked at exit", "resources still in use at exit", "RID allocations of type", "Pages in use exist at exit", "were leaked at exit", "was leaked at exit", "Stack underflow! (Engine Bug)", "Index p_level = ", "changing V-Sync mode is not supported", "Failed to read the root certificate store", "Plugin is not attached to debugger", "The ENetConnection instance isn't currently active", "Host already destroyed.", "Couldn't get the CPU model.")
 
 # Godot 4.8 sometimes crashes while quitting after an import, when all work is done: the thread that reads the class
 # reference still asks for the editor.
-_IGNORE_FROM = ("at: is_cmdline_mode (", "drivers/alsa/", "drivers/pulseaudio/", "drivers/wasapi/", "audio_driver.cpp")  # And a computer without sound.
+_IGNORE_FROM = ("at: is_cmdline_mode (", "at: _ScriptErrors._log_error (", "drivers/alsa/", "drivers/pulseaudio/", "drivers/wasapi/", "audio_driver.cpp")  # And a computer without sound.
+
+
+# Warnings of the compiler that are seldom a mistake: a parameter that every _process() has or with the name of a property,
+# "as", which is there to give null, a signal for others to emit, and a name that a function or a later line has as well.
+_NO_MISTAKE = re.compile(r'^The parameter ".*" is never used|^"as" will silently return|^The local function parameter ".*" is shadowing|^The signal ".*" is declared but never'
+                         r'|^The .* has the same name as a|^The .* is declared below in the parent block|^The identifier ".*" will be shadowed below')
 
 
 class Log:
@@ -78,7 +96,9 @@ class Log:
         self.seen: dict[tuple[Any, ...], dict[str, Any]] = {}
         self.current_file = self.current_test = ""
         self.tail: list[str] = []
+        self.printed: list[str] | None = None  # Everything, from the moment that this is a list.
         self.script_errors = 0
+        self.advice = False
 
     def feed(self, line: str) -> dict[str, Any] | None:
         """Returns the message if this line comes from the harness."""
@@ -96,18 +116,41 @@ class Log:
                 self.current_file = message["path"]
                 return None
             if message.get("event") == "problem":
-                self.add(message.get("severity", "error"), message["code"], message["message"], message.get("file", ""), int(message.get("line", 0) or 0), message.get("hint", ""))
+                self.add(message.get("severity", "error"), message["code"], message["message"], message.get("file", ""), int(message.get("line", 0) or 0), message.get("hint", ""), message.get("moment"))
+                return None
+            if message.get("event") == "values":  # They come right after the error itself.
+                for p in reversed(self.result.problems):
+                    if (p["code"], p.get("file"), p.get("line")) == ("script_error", message["file"], message["line"]):
+                        p.update({k: v for k, v in message["moment"].items() if v})
+                        break
+                return None
+            if message.get("event") == "measuring":
+                self.printed = []
                 return None
             return message
+        if self.printed is not None:
+            self.printed.append(line)
         self.tail = (self.tail + [line])[-60:]
         head = _HEAD.match(line)
         if head:
             self.close()
             kind = f"{head[1] or ''}{head[2]}".strip()
             self.open = {"severity": "error" if head[2] == "ERROR" else "warning", "code": _CODE.get(kind, "engine_error" if head[2] == "ERROR" else "engine_warning"), "message": head[3], "file": "", "line": 0}
+            if self.tail[-2:-1] and self.tail[-2].startswith("While attempting to print an error, another"):
+                self.open = None  # Of the editor's own list of errors, which isn't there yet.
+        elif self.open is not None and (frame := _FRAME.match(line)):
+            self._called(frame)
         elif self.open is not None:
             place = _PLACE.search(line)
-            if place and not self.open["line"]:
+            if place and (place["file"] or "").endswith(".cs") and not self.open["line"]:
+                self.open["code"] = "push_error" if self.open["severity"] == "error" else "push_warning"  # The engine's own errors have a place in C++.
+            if "at: GDScript::reload (" in line and self.open["severity"] == "warning":
+                # The compiler says this with --debug. Only 'check' passes it on, and nothing about the harness, which has no place.
+                if place and self.advice and not _NO_MISTAKE.search(self.open["message"]):
+                    self.open.update(code="script_warning", file=place["file"] or "", line=int(place["line"]))
+                else:
+                    self.open = None
+            elif place and not self.open["line"]:
                 self.open["file"], self.open["line"] = place["file"] or "", int(place["line"])
             elif any(text in line for text in _IGNORE_FROM):
                 self.open = None
@@ -115,15 +158,29 @@ class Log:
                 self.close()
         return None
 
+    def _called(self, frame: re.Match[str]) -> None:
+        """Only what is in the game itself: around that are the engine and what the compiler made."""
+        assert self.open is not None
+        file, line = inside(frame["file"] or frame["file2"], self.project), int(frame["line"] or frame["line2"])
+        if not file:
+            return
+        if self.open["line"]:
+            if (file, line) != (self.open["file"], self.open["line"]):
+                self.open.setdefault("called_from", []).append(f"{re.sub(r'^.* (?=[^ ]+[(])', '', frame['function']).partition('(')[0]} ({file}:{line})")
+        else:
+            self.open["file"], self.open["line"] = file, line
+
     def close(self) -> None:
         if self.open is not None:
             p, self.open = self.open, None
+            if _EXCEPTION.match(p["message"]):
+                p["code"] = "script_error"
             if re.search("seem not to support.*switching to|switching to ANGLE", p["message"]):  # The second also in a virtual Mac.
                 self._other_driver(p["message"])
             elif p["message"] == "Shader compilation failed." and any(key[0] == "shader_error" for key in self.seen):
                 pass  # The error itself has been reported.
             elif not any(text in p["message"] for text in _IGNORE):
-                self.add(p["severity"], p["code"], p["message"], p["file"] or "", p["line"], "")
+                self.add(p["severity"], p["code"], p["message"], p["file"] or "", p["line"], "", {"called_from": p.get("called_from")})
 
     def _other_driver(self, message: str) -> None:
         """The engine found no Vulkan and goes on in another way. The errors before it are not of the project."""
@@ -134,7 +191,7 @@ class Log:
         elif "switching to ANGLE" not in message:  # That draws the same, through Direct3D or Metal.
             self.add("warning", "engine_warning", message, "", 0, "")
 
-    def add(self, severity: str, code: str, message: str, file: str, line: int, hint: str) -> None:
+    def add(self, severity: str, code: str, message: str, file: str, line: int, hint: str, moment: dict[str, Any] | None = None) -> None:
         self.script_errors += code in ("script_error", "rule_broken")
         inside = _PLACE_IN_TEXT.match(message)
         if inside:
@@ -144,6 +201,12 @@ class Log:
             file = inside[0].rstrip(".") if inside else (self.current_file if code != "test_failed" else "")
         if code == "shader_error" and not file:
             hint = hint or "'./bouldercat check' tells which file it is."
+        twice = re.search(r'Function "(\w+)\(\)" not found in base', message)
+        if twice and any(f'Cannot find member "{twice[1]}" in base' in key[1] and key[2:] == (file, line) for key in self.seen):
+            return  # The compiler says it in two ways.
+        broken = re.fullmatch(r'Failed to load script "([^"]+)" with error "(?:Parse|Compilation) (?:error|failed)"\.', message)
+        if broken and any(key[0] == "script_error" and key[2] == broken[1] for key in self.seen):
+            return  # The mistake itself was reported.
         hint = hint or hints.hint(message)
         if "Cannot infer the type of" in message and any(seen[2:] == (file, line) for seen in self.seen):
             return  # Only because of the mistake that was reported already.
@@ -154,6 +217,7 @@ class Log:
         if len(self.seen) < 200:
             self.result.problem(code, message, severity=severity, file=file, line=line, hint=hint, test=self.current_test)
             self.seen[key] = self.result.problems[-1]
+            self.seen[key].update({k: v for k, v in (moment or {}).items() if v})
 
 
 # --------------------------------------------------------------------------------------------------------------------------
@@ -200,7 +264,7 @@ class Saves:
 class Game:
     """One run of the engine with the harness."""
 
-    def __init__(self, engine: str, project: Path, job: dict[str, Any], result: Result, *, window: bool = False, size: str = "", fixed: int = FPS, renderer: str = "", arguments: list[str] | None = None, environment: dict[str, str] | None = None):
+    def __init__(self, engine: str, project: Path, job: dict[str, Any], result: Result, *, window: bool = False, size: str = "", fixed: int = FPS, renderer: str = "", arguments: list[str] | None = None, environment: dict[str, str] | None = None, coverage: Coverage | None = None):
         size = size or own_size(project)
         if not re.fullmatch(r"[1-9]\d{0,4}x[1-9]\d{0,4}", size):
             raise Stop("usage", f"Expected a size such as 1280x720, found '{size}'.", exit_code=2)
@@ -219,10 +283,16 @@ class Game:
             command += ["--fixed-fps", str(fixed), "--audio-driver", "Dummy"]
         if renderer:
             command += ["--rendering-method", renderer]
+        # With --debug an exception in C# goes to the debugger, and only the place where .NET threw it is printed.
+        silent = job["mode"] in ("bench", "facts") or job["mode"] != "check" and not coverage and used(project)
+        if not silent and "--debug" not in (arguments or []):
+            command += ["--debug", "--ignore-error-breaks"]  # Without --debug the engine forgets the names of local variables. Nothing waits for a person.
         command += arguments or []
         self.result, self.log = result, Log(result, project)
+        self.log.advice = job["mode"] == "check"
         self.saves = Saves(project, window)
-        self.process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={**os.environ, **(environment or {}), Saves.VARIABLE: self.saves.folder.name, "BOULDERCAT_JOB": json.dumps(job)}, start_new_session=os.name != "nt")
+        self.coverage = copy.copy(coverage)  # What is left to reach is shared by all games.
+        self.process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={**os.environ, **(environment or {}), **(coverage.environment() if coverage else {}), Saves.VARIABLE: self.saves.folder.name, "BOULDERCAT_JOB": json.dumps(job)}, start_new_session=os.name != "nt")
         # With a limit, so that a game that never stops printing waits for us instead of filling the memory.
         self.lines: queue.Queue[str | None] = queue.Queue(maxsize=10000)
         self.reader = threading.Thread(target=self._read, daemon=True)
@@ -251,14 +321,32 @@ class Game:
             if line is None:
                 self.log.close()
                 return
+            line = _PROMPT.sub("", line)
+            if line.startswith("Debugger Break, Reason:"):
+                self.log.close()
+                if not self.coverage:
+                    self.tell("c")  # Go on. With --debug a stack overflow still waits for a person, whatever else was asked.
+                continue
+            if self.coverage and self.coverage.took(line, self.tell):
+                continue
             message = self.log.feed(line)
             if message is not None:
                 yield message
 
+    def tell(self, *commands: str) -> None:
+        """Says something to the debugger, while the game stands still."""
+        for command in commands:
+            # On Windows the engine takes everything that is waiting as one command. When each fills a whole piece, it gets
+            # them one by one. It takes the spaces off itself.
+            self._write(command.encode().ljust(_READS - 1) if os.name == "nt" else command.encode())
+
     def send(self, command: dict[str, Any]) -> None:
+        self._write(json.dumps(command).encode())
+
+    def _write(self, line: bytes) -> None:
         assert self.process.stdin
         try:
-            self.process.stdin.write(json.dumps(command).encode() + b"\n")
+            self.process.stdin.write(line + b"\n")
             self.process.stdin.flush()
         except (OSError, ValueError):
             pass  # It has stopped; messages() finds out.
@@ -279,7 +367,7 @@ class Game:
 
                 try:
                     os.killpg(self.process.pid, signal.SIGKILL)
-                except ProcessLookupError:
+                except (ProcessLookupError, PermissionError):  # A Mac says the second about one that has just ended.
                     pass
         until = time.monotonic() + 2
         while self.reader.is_alive() and time.monotonic() < until:  # It may be waiting for room.
@@ -343,6 +431,7 @@ class Game:
 def import_project(engine: str, project: Path, result: Result, timeout: float) -> None:
     """Imports pictures, sounds and models, and makes the list of class names. Quick when nothing changed."""
     log = Log(result, project)
+    sources = compile(engine, project, result, timeout, whole=result.command == "check") if used(project) else None
     command = [engine, "--headless", "--path", str(project), "--import"]
     try:
         done = work(command, timeout)
@@ -353,6 +442,11 @@ def import_project(engine: str, project: Path, result: Result, timeout: float) -
     for line in (done.stdout + done.stderr).decode("utf-8", "replace").splitlines():
         log.feed(line)
     log.close()
+    if sources and sources[0].read_bytes() != sources[1]:  # The engine brought a .csproj of an older version up to date.
+        compile(engine, project, Result("build"), timeout)
+    # The translations of project.godot are asked for before the import makes them out of a .csv file.
+    made = {p["file"] for p in result.problems if p["message"].startswith("Cannot open file 'res://") and (project / p["file"][6:]).is_file()}
+    result.problems = [p for p in result.problems if p.get("file") not in made or not p["message"].startswith(("Cannot open file", "Failed loading resource"))]
     (output_folder(project) / "imported").write_text(import_state(project), encoding="utf-8")
 
 
@@ -441,6 +535,13 @@ def check(result: Result, engine: str, project: Path, timeout: float) -> None:
     if facts:
         for p in scenes.compare(facts):
             result.problem(**p)
+        # The engine says this one without a file and a line.
+        signals = {m[1] for p in result.problems if p["code"] == "scene_unknown_signal" and (m := re.search(r'has no signal "(.+?)"', p["message"]))}
+        result.problems = [p for p in result.problems if not ((m := re.search(r"connect nonexistent signal '(.+?)'", p["message"])) and m[1] in signals)]
+        wrong = {(p.get("file"), p.get("line")) for p in result.problems}
+        for p in unknown(scenes, scenes.texts or {}, engine):
+            if (p["file"], p["line"]) not in wrong:
+                result.problem(**p)
     result.data.update(second.data)
     result.data.update(answer)
     if any(re.search(r"not found in base|Cannot find member|not declared in|Could not find type|call\. Expected", p["message"]) for p in result.problems):
@@ -489,6 +590,8 @@ def _shot(result: Result, engine: str, project: Path, *, moments: list[float], s
     notes = [read_note(b) if b.is_file() else {} for b in before]  # Now: the new picture may take its place.
     answer = Game(engine, project, job, result, window=True, size=size, renderer=renderer, arguments=_SHAPES if shapes else None).finish(timeout)
     made_with = {k: answer.pop(k, "") for k in ("renderer", "gpu")}
+    if not answer.get("seen_with"):
+        answer.pop("seen_with", None)
     result.data.update(answer)
     for number, picture in enumerate(answer.get("pictures", [])):
         if "compared" in picture:
@@ -567,6 +670,9 @@ def _measure(result: Result, engine: str, project: Path, *, seconds: float, warm
     job = {"mode": "bench", "seconds": seconds, "warmup": warmup, "scene": scene, "seed": seed, "counts": counts, "step": 1 / COUNTS_FPS}
     answer = Game(engine, project, job, result, window=window, size=size, renderer=renderer, fixed=COUNTS_FPS if counts else 0, environment={**environment, "BOULDERCAT_ADAPT": "1" if adapt else "0"}).finish(timeout + seconds + warmup)
     times = answer.pop("frame_ms", [])
+    parts = answer.pop("cpu_parts_ms", {})
+    if window and not counts:
+        answer["cpu_parts_ms"] = {part: round(ms, 3) for part, ms in parts.items()}
     if not times:
         raise Stop("no_measurement", "No frames were measured.", "Try './bouldercat run' first; its problems tell why.", 1)
     answer["measured"] = summarize(times)
@@ -623,12 +729,53 @@ def _find_limit(answer: dict[str, Any], window: bool) -> None:
     answer["limited_by"] = None if not middle["gpu"] or not answer["graphics_card"] or waiting else max(middle, key=lambda name: middle[name])
 
 
-def bench(result: Result, engine: str, project: Path, *, rounds: int, compare: str, output: str, baseline: str, tolerance: float, most: str, **options: Any) -> None:
+def _lines_of(path: Path) -> list[str]:
+    try:
+        return path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return []
+
+
+def _profile(engine: str, project: Path, *, seconds: float, warmup: float, scene: str, size: str, renderer: str, window: bool, seed: int, adapt: bool, timeout: float, **_: Any) -> dict[str, Any]:
+    """What takes the time. In a run of its own, because looking takes time too."""
+    job = {"mode": "bench", "profile": True, "seconds": seconds, "warmup": warmup, "scene": scene, "seed": seed}
+    looking = ["--debug", "--ignore-error-breaks", *(["--gpu-profile"] if window else [])]
+    game = Game(engine, project, job, Result("bench"), window=window, size=size, renderer=renderer, fixed=0, arguments=looking, environment={"BOULDERCAT_ADAPT": "1" if adapt else "0"})
+    times = game.finish(timeout + seconds + warmup).get("frame_ms", [])
+    if not times:
+        raise Stop("no_measurement", "The game ran, but not a second time to find what takes the time.", exit_code=1)
+    lines = game.log.printed or []
+    functions, passes, blocks, total = [], collections.defaultdict(float), 0, False
+    for line, after in itertools.pairwise([*lines, ""]):
+        total = total or line.startswith("ACCUMULATED:")  # Before that come lines about one frame in each second.
+        name = re.match(r"\d+:(.*)::(\d+)::(.+)$", line)
+        spent = re.match(r"\s*total: ([\d.]+)/.*self: ([\d.]+)/.*calls: (\d+)", after)
+        if total and name and spent and name[1].startswith("res://") and float(spent[2]) > 0:
+            functions.append({"function": name[3], "file": name[1], "line": int(name[2]), "ms": round(float(spent[2]) * 1000 / len(times), 4), "ms_with_calls": round(float(spent[1]) * 1000 / len(times), 4), "calls": round(int(spent[3]) / len(times), 2)})
+        blocks += line.startswith("GPU PROFILE")
+        drawn = re.match(r"\s+-(.+): ([\d.]+)ms$", line)
+        if drawn and blocks > 1 and not drawn[1].startswith("vp_"):  # The first one began in the warmup. And those only say where a viewport ends.
+            passes[drawn[1]] += float(drawn[2])
+    functions.sort(key=lambda f: -f["ms"])
+    for function in functions[:10]:  # The engine tells the first line inside it.
+        lines = _lines_of(project / function["file"].removeprefix("res://"))
+        above = [i for i, text in enumerate(lines[:function["line"]], 1) if re.search(r"\bfunc\b", text)]
+        function["line"] = above[-1] if above else function["line"]
+    found: dict[str, Any] = {"scripts_ms": round(sum(f["ms"] for f in functions), 3), "functions": functions[:10]}
+    if window:
+        found["passes"] = [{"pass": name, "gpu_ms": round(ms / (blocks - 1), 3)} for name, ms in sorted(passes.items(), key=lambda item: -item[1])[:12]]
+    found["frame_ms_median"] = summarize(times)["frame_ms_median"]
+    return found
+
+
+def bench(result: Result, engine: str, project: Path, *, rounds: int, compare: str, output: str, baseline: str, tolerance: float, most: str, profile: bool = False, **options: Any) -> None:
     """Measures frame times. With --compare, one switch of the engine is measured on and off in turns."""
     if compare and baseline:
         raise Stop("usage", "--compare and --baseline don't go together.", exit_code=2)
     if options["counts"] and (compare or options["adapt"] or not options["window"]):
         raise Stop("usage", "--counts looks at the same moments on every computer, so it doesn't go together with --compare, --adapt or --headless.", exit_code=2)
+    if profile and (compare or options["counts"]):
+        raise Stop("usage", "--profile doesn't go together with --compare or --counts.", exit_code=2)
     before = read_baseline(baseline) if baseline else None
     limits = read_limits(most)
     if compare:
@@ -660,6 +807,8 @@ def bench(result: Result, engine: str, project: Path, *, rounds: int, compare: s
     result.data.update(best)
     if rounds > 1:
         result.data["runs"] = [r["measured"] for r in runs]
+    if profile:
+        result.data["profile"] = _profile(engine, project, **options)
     path = Path(output).expanduser().resolve() if output else output_folder(project) / ("bench.json" if options["window"] else "bench_headless.json")
     if before:
         compare_with(result, before, tolerance)
@@ -819,7 +968,7 @@ def only_changes(old: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
 class Session:
     """A game that stands still until it gets the next command."""
 
-    def __init__(self, engine: str, project: Path, *, window: bool = False, size: str = "", scene: str = "", seed: int = 1, renderer: str = "", image_width: int = 0, shapes: bool = False, touch: bool = False, timeout: float = 60.0, environment: dict[str, str] | None = None):
+    def __init__(self, engine: str, project: Path, *, window: bool = False, size: str = "", scene: str = "", seed: int = 1, renderer: str = "", image_width: int = 0, shapes: bool = False, touch: bool = False, timeout: float = 60.0, environment: dict[str, str] | None = None, coverage: Coverage | None = None):
         ensure_imported(engine, project, timeout)
         self.result, self.timeout = Result("play"), timeout
         self.engine, self.project = engine, project
@@ -829,7 +978,7 @@ class Session:
         self.went_wrong = ""
         self.told: dict[str, Any] = {}  # The last observation, for "changes".
         job = {"mode": "play", "scene": scene, "seed": seed, "output": str(output_folder(project) / "play_%d.png"), "image_width": image_width, "touch": touch}
-        self.game = Game(engine, project, job, self.result, window=window, size=size, renderer=renderer, arguments=_SHAPES if shapes else None, environment=environment)
+        self.game = Game(engine, project, job, self.result, window=window, size=size, renderer=renderer, arguments=_SHAPES if shapes else None, environment=environment, coverage=coverage)
         try:
             self.first = self.told = self._answer()
             self.frame = int(self.first.get("frame", 0))

@@ -2,7 +2,7 @@
 
 A game engine for AI agents, based on Godot 4.8. You work through one command, `./bouldercat`. It needs Python 3.10 or
 newer and nothing else. On Windows: `py bouldercat <command>`.
-Your games can be anywhere. The commands here are written as from this folder; from elsewhere use the full path.
+Your games can be anywhere; from another folder use the full path of the command.
 
 ## First minutes
 
@@ -15,28 +15,28 @@ Your games can be anywhere. The commands here are written as from this folder; f
 ./bouldercat shot my_game --at 1,3           # makes pictures; look at them
 ```
 
-`setup` is enough to make games. `./bouldercat build` compiles Bouldercat Engine itself (30 to 90 minutes).
+`setup` is enough to make games. `./bouldercat build` compiles the engine itself (30 to 90 minutes).
 
 ## The loop
 
-1. Change files of the game. All of it is plain text. For scenes `tree` and `scene` are safer than writing `.tscn` yourself,
-   `input` writes the keys, and `move` moves a file: `docs/writing-games.md`.
-2. `check`. Fix every error. This catches typing errors in scripts, scenes and shaders.
-3. `run` or `test`. Fix every error. Not clear why? `debug --at player.gd:42` tells every variable: `docs/debugging.md`.
-4. `play` with steps, or `shot`, and look at the result; `--describe` puts it in words. Keep a game that went well as a test: `docs/testing.md`.
-5. Give the game `agent_rules()`, what must hold in every frame, and let `fuzz` play it at random: `docs/testing.md`.
-6. `bench` before and after anything that costs time.
+1. `outline` tells what is in a game, `find` who uses a name. Change its files. For scenes `tree` and `scene` are safer than
+   writing `.tscn` yourself, `input` writes keys, `move` moves a file, `rename` a name: `docs/writing-games.md`.
+2. `check`. Fix every error. `check --fix` does the clear ones.
+3. `run` or `test`. Fix every error. Who changes that: `debug --changes Player:health`. Nothing happens: `why my_game Player`. `docs/debugging.md`.
+4. `play` with steps, or `shot`, and look; `--describe` puts it in words. Keep a good game as a test.
+5. Give the game `agent_rules()`, what must hold in every frame, and let `fuzz` play at random: `docs/testing.md`.
+6. `bench` before and after what costs time. `--profile` says what takes it.
 
 ## Every answer has the same shape
 
 ```json
 {"ok": false, "command": "check", "data": {}, "problems": [{"severity": "error", "code": "script_error",
- "message": "Identifier \"foo\" not declared in the current scope.", "file": "res://main.gd", "line": 12,
- "hint": "A typing error, ..."}], "next": ["what to do now"]}
+ "message": "Identifier \"helth\" not declared in the current scope.", "file": "res://main.gd", "line": 12,
+ "hint": "Did you mean health?"}], "next": ["what to do now"]}
 ```
 
-Exit codes: 0 fine, 1 problems found, 2 called wrongly, 3 something is missing. The schemas are in `schemas/`.
-For people there is `--text`.
+Exit codes: 0 fine, 1 problems found, 2 called wrongly, 3 something is missing. Schemas: `schemas/`.
+For people: `--text`.
 
 ## Read only what you need
 
@@ -45,28 +45,30 @@ For people there is `--text`.
 
 | Question | File |
 |---|---|
-| Writing scenes and scripts, common mistakes | `docs/writing-games.md` |
-| A finished game to look at | `examples/downhill/` |
+| Scenes, scripts, common mistakes | `docs/writing-games.md` |
+| A first game; a finished one | `docs/first-game.md`, `examples/downhill/` |
 | Tests | `docs/testing.md` |
-| What a problem code means | `docs/problems.md` |
+| Problem codes | `docs/problems.md` |
 | Seeing and controlling a game | `docs/playing.md` |
-| Games for Windows, Linux, macOS, the web | `docs/export.md` |
-| A game from the side with jumping | `docs/platform-games.md` |
-| A race with cars and rivals | `docs/racing-games.md` |
-| A shooter | `docs/shooters.md` |
-| Menus, settings, keys, pause, saving, languages | `docs/complete-games.md` |
-| Large open worlds: ground, roads, forests, water, crowds | `docs/open-worlds.md` |
-| A style for the whole game: film, cartoon, ink | `docs/looks.md` |
-| A game for several players | `docs/multiplayer.md` |
-| Things that break, abilities, enemies, movement, conversations, cameras, saving | `docs/gameplay.md` |
-| You know Unreal Engine 5: what to use here | `docs/unreal.md` |
-| Neural networks in a game, learning | `docs/neural-networks.md` |
-| Running well on every computer | `docs/every-computer.md` |
-| Tasks with a score, to compare agents | `docs/tasks.md` |
+| Games for computers, Android, the web | `docs/export.md` |
+| Sounds and music | `docs/sound.md` |
+| Brick, grass; trees, people | `docs/materials.md`, `docs/models.md` |
+| Jumping, from the side | `docs/platform-games.md` |
+| A race with rivals | `docs/racing-games.md` |
+| Shooters | `docs/shooters.md` |
+| Menus, settings, keys, pause, languages | `docs/complete-games.md` |
+| Large open worlds: ground, roads, caves, forests, paths, water, sky | `docs/open-worlds.md` |
+| A style for the whole game: film, cartoon, ink, pixels | `docs/looks.md` |
+| Several players | `docs/multiplayer.md` |
+| Abilities, inventory, quests, enemies, movement, conversations, cameras, saving | `docs/gameplay.md` |
+| From Unreal or Unity, or C# | `docs/unreal.md`, `docs/unity.md`, `docs/csharp.md` |
+| Neural networks, learning | `docs/neural-networks.md` |
+| Computers | `docs/every-computer.md` |
+| Tasks with a score | `docs/tasks.md` |
 | Measuring speed | `docs/measuring.md` |
 | MCP | `docs/mcp.md` |
 | The npm package | `docs/npm.md` |
-| In a container, without a network | `docs/container.md` |
+| In a container | `docs/container.md` |
 | What the engine adds to Godot | `docs/engine/overview.md` |
 | Changing the engine | `docs/engine/changing.md` |
 

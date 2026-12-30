@@ -52,6 +52,7 @@ jobs:
         with:
           path: |
             .bouldercat/godot
+            .bouldercat/godot_dotnet
             .bouldercat/templates
           key: godot-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('engine/upstream.json', 'engine/templates.json') }}
       - name: Virtual screen
@@ -63,6 +64,7 @@ jobs:
           done
           exit 1
       - run: ${{ runner.os == 'macOS' && 'python3' || 'python' }} bouldercat setup --text
+      - run: ${{ runner.os == 'macOS' && 'python3' || 'python' }} bouldercat setup --dotnet --text # Also says it when the machine has no .NET SDK 10.
       - run: ${{ runner.os == 'macOS' && 'python3' || 'python' }} tests
 
   container:

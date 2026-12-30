@@ -124,60 +124,9 @@ func test_a_saved_game_goes_on(t) -> void:
 	t.eq([main.coins, main.things.get_child_count()], [2, left], "a coin can't be taken twice")
 
 
-## Finishes the level with only what agent_state() tells. When you change MAP, this shows whether it can still be done.
+## The game plays itself, with only what agent_state() tells. When you change MAP, this shows whether it can still be done.
 func test_the_level_can_be_finished(t) -> void:
 	var main: Node = await t.scene("res://main.tscn")
-	var target := 0.0 # Where to land, as x.
-	var state: Dictionary = main.agent_state()
-	for i in 3600:
-		var x: float = state.player.x
-		var actions := ["move_right"]
-		if state.on_floor:
-			var column := _where_to_land(state.view)
-			if column > HERE.x:
-				target = (floorf(x / 16.0) + column - HERE.x + 0.5) * 16.0
-				actions.append("jump")
-		else:
-			if state.velocity.y < 0.0:
-				actions.append("jump")
-			if x > target + 8.0:
-				actions[0] = "move_left"
-			elif x > target - 10.0:
-				actions.remove_at(0)
-		await t.frames(1, actions)
-		state = main.agent_state()
-		if main.agent_done():
-			break
-	t.ok(main.agent_done(), "finished; it got to %s" % main.level.cell_of(state.player))
-	t.eq(state.falls, 0, "without a fall")
-
-
-const HERE := Vector2i(5, 6) # The place of the player in `view`.
-
-
-# The column in `view` to jump to, or 0 to walk on.
-func _where_to_land(view: PackedStringArray) -> int:
-	if _is_safe(view, 6) and _is_safe(view, 7) and _floor_at(view, 6) >= HERE.y + 1:
-		return 0
-	for column in range(HERE.x + 2, view[0].length() - 1):
-		if _is_safe(view, column) and _is_safe(view, column + 1):
-			return column
-	return 0
-
-
-# The row of the ground in a column that can be reached with a jump, or 0.
-func _floor_at(view: PackedStringArray, column: int) -> int:
-	for row in range(4, view.size()):
-		if view[row][column] in ["#", "="] and view[row - 1][column] not in ["#", "="]:
-			return row
-	return 0
-
-
-func _is_safe(view: PackedStringArray, column: int) -> bool:
-	var row := _floor_at(view, column)
-	if row == 0 or view[row - 1][column] == "^":
-		return false
-	for near in range(maxi(0, column - 2), mini(view[0].length(), column + 3)):
-		if view[row - 1][near] == "e":
-			return false
-	return true
+	await t.step({"bot": true, "frames": 3600, "until": {"done": true}})
+	t.ok(main.agent_done(), "finished; it got to %s" % main.level.cell_of(main.player.position))
+	t.eq(main.falls, 0, "without a fall")

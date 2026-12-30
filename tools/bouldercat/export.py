@@ -13,7 +13,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-from . import browser, engine, project
+from . import browser, engine, progress, project
 from .result import Result, Stop, TemporaryFolder
 
 PIN = json.loads((engine.ENGINE / "templates.json").read_text(encoding="utf-8"))
@@ -107,7 +107,9 @@ def export(result: Result, path: str, folder: Path, *, platform: str, output: st
     if not result.ok:
         result.next.append(f'./bouldercat check "{folder}"')
         return
+    progress.tell(1, 4, "checked")
     custom = template(platform)
+    progress.tell(2, 4, "making the game")
     file = target / ("index.html" if platform == "web" else title + PLATFORMS[platform][1])
     with TemporaryFolder() as place:
         # In a copy, so that nothing in the project changes, such as an export_presets.cfg of its own.
@@ -134,6 +136,7 @@ def export(result: Result, path: str, folder: Path, *, platform: str, output: st
     files = sorted(p for p in target.rglob("*") if p.is_file())
     result.data.update({"platform": platform, "game": str(file), "files": [p.relative_to(target).as_posix() for p in files], "megabytes": round(sum(p.stat().st_size for p in files) / 1e6, 1)})
     if platform == engine.host() and (platform != "linux" or engine.machine() == "x86_64"):
+        progress.tell(3, 4, "trying the finished game")
         with TemporaryFolder() as place:
             if platform == "macos":
                 engine.unpack(file, Path(place))
@@ -151,7 +154,7 @@ def _try(result: Result, file: Path, folder: Path) -> None:
     """Starts the finished game for two seconds, without a window."""
     saves, log = project.Saves(folder, False), project.Log(result, folder)
     try:
-        done = subprocess.run([str(file), "--headless", "--fixed-fps", "60", "--quit-after", "120", "--audio-driver", "Dummy"], cwd=file.parent, stdin=subprocess.DEVNULL, capture_output=True, timeout=60, env={**os.environ, project.Saves.VARIABLE: saves.folder.name})
+        done = progress.run([str(file), "--headless", "--fixed-fps", "60", "--quit-after", "120", "--audio-driver", "Dummy"], cwd=file.parent, timeout=60, env={**os.environ, project.Saves.VARIABLE: saves.folder.name})
         for line in (done.stdout + done.stderr).decode("utf-8", "replace").splitlines():
             log.feed(line)
         log.close()

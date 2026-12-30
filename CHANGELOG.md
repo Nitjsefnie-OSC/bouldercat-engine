@@ -12,6 +12,7 @@
   and gives a picture: `docs/export.md`.
 - Repaired: `bench --baseline` could call a small game `heavier` because the graphics card was behind for a moment.
 - On Windows Godot now and then ends before it has begun, on a busy computer. The tools try again, or say so.
+- Repaired: on a Mac a command that was stopped halfway could end with `system_error`, because its game had just ended.
 
 Engine:
 
@@ -45,6 +46,40 @@ Added for games with several players:
 - `BcNet` hosts and joins, also with browsers, and gives all players the same time. `BcSync` keeps things the same: your own game
   moves you at once, the server corrects without a jolt, others move evenly on a bad line, a shot that hit on the screen hits,
   and a changed game can't run faster: `docs/multiplayer.md`.
+
+Added for every agent:
+
+- The MCP server tells how far a long tool is, when the program asks for it, runs several tools at the same time, and can cancel
+  one: `docs/mcp.md`. In a terminal, long commands show how far they are.
+
+Added for agents that have nobody who draws:
+
+- `sprite` makes pixel art that moves: 31 kinds of people, animals and monsters and 33 things, from the side, from above or from a
+  corner, as a scene to put in a game. Change one with a recipe, build your own from parts, or draw it in text. `--read` gives a
+  picture back as text: `docs/sprites.md`.
+
+Added for agents, to know whether a game is good:
+
+- `ready`: one command that tells whether a game is finished. It checks, tests, plays to the end and at random, looks at three
+  sizes of the window, listens, measures, tries what a player expects, and gives one list with the worst first:
+  `docs/finished.md`.
+- `agent_play()`: what a player would hold now. With it a game plays itself, in `play`, `test` and `fuzz`, as well as you like:
+  `{"bot": 0.7}` reacts too late now and then. All templates have it: `docs/playing.md`.
+- `tune` tries other numbers in a game: it plays itself many times with each, as a good and as a less good player, and tells how
+  often it was won, how long it took, and what else came out: `docs/tuning.md`. `measure` in a step of `play` tells the least and
+  the most of a number, such as how high a jump goes.
+- `same` plays an earlier commit and the game as it is now with the same input, and tells the first difference: for cleaning up
+  code, where nothing may change for the player. See `docs/testing.md`.
+- `run --sound` and `play --sound` tell in words how a game sounds: how loud, which sounds began and when, and what is too
+  loud, silent, drowned by the rest, cut off or played twice. No sound card is needed: `docs/playing.md`.
+- `shot --until '{"score": 3}'` makes the picture when that happens, and `shot --steps` plays first. Without a graphics card
+  `shot` and `play` only draw the frames that a picture needs: `docs/playing.md`.
+- `fuzz` goes on from the furthest places it knows, in four games next to each other, so it also finds what is wrong further on.
+
+Repaired:
+
+- `fuzz` plays four games next to each other, and no longer tells that they want the same network port.
+- `play`, `fuzz` and learning: a reset also ends a pause. Before, everything after it was played in a game that stood still.
 
 Repaired in the engine:
 

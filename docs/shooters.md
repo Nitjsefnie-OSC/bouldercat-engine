@@ -51,8 +51,8 @@ L, or up on the cross of a gamepad, draws the game in another style: `docs/looks
 
 `agent_state()` gives for each robot how far to `turn` and to look `up` to aim at it, its distance, and whether you can see it; the same for
 the shots that come at you and for what lies there to take; and `way`, how far to turn to walk to the nearest robot.
-`tests/bot.gd` wins the game with these numbers alone. Its `quick` and `sloppy` make it a worse player, so it can also tell you how
-hard a wave is. A stick can be pushed a little:
+`bot.gd` wins the game with these numbers alone, and is what `agent_play()` asks. Its `quick` and `sloppy` make it a worse
+player, so it can also tell you how hard a wave is. A stick can be pushed a little:
 
 ```sh
 ./bouldercat play my_game --steps '[{"frames": 60, "actions": {"look_right": 0.5, "move_forward": 1}}, {"frames": 30, "actions": ["fire"]}]'

@@ -12,6 +12,7 @@ var hits := 0
 var seconds := 0.0
 var finished := false
 
+var _bot: Bot
 var _safe := 0.0
 var _reward := 0.0
 
@@ -191,3 +192,16 @@ func agent_rules() -> Dictionary:
 		"the player stays in the field": AREA.has_point(player.position),
 		"no more stars than there are": stars <= STARS,
 	}
+
+
+## What a player would hold now. With this the game can play itself: docs/playing.md.
+func agent_play() -> Dictionary:
+	if _bot == null:
+		var boxes: Array[Rect2] = []
+		for shape: CollisionShape2D in walls.get_children():
+			boxes.append(Rect2(shape.position - shape.shape.size / 2.0, shape.shape.size))
+		_bot = Bot.new(AREA, boxes, 14.0)
+	var places: Array[Vector2] = []
+	for saw: Node2D in saws.get_children():
+		places.append(saw.position)
+	return _bot.play(player.position, player.position + agent_state().nearest_star, places)

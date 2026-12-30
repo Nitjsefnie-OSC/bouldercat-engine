@@ -328,6 +328,23 @@ func agent_reset(_seed: int) -> void:
 	start()
 
 
+## What a player would hold now, by the numbers of agent_state() alone. With this the game can play itself: docs/playing.md.
+func agent_play() -> Array:
+	var state := agent_state()
+	var bends: Array = state.bends
+	var held := []
+	var steer: float = -state.angle * 3.0 - state.side * 0.7 + bends[0] * state.speed * 0.012
+	if absf(steer) > 0.12:
+		held.append("steer_right" if steer > 0.0 else "steer_left")
+	var allowed := INF
+	for i in bends.size():
+		if absf(bends[i]) > 0.3:
+			var distance: float = SEEN[i]
+			allowed = minf(allowed, sqrt(pow(Car.speed_for(100.0 / absf(bends[i])) * 0.92, 2.0) + 36.0 * distance))
+	held.append("gas" if state.speed < allowed else "brake")
+	return held
+
+
 ## Asked in every frame while testing; see docs/testing.md.
 func agent_rules() -> Dictionary:
 	return {

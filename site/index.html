@@ -215,6 +215,7 @@ footer p { max-width: 60rem; margin: 0 0 0.75rem; }
 <div><dt>NVIDIA RTX</dt><dd>DLSS, DLAA, Frame Generation and Reflex, on Windows. <a href="https://github.com/laaielichter/bouldercat-engine/blob/main/docs/engine/nvidia.md">How to turn it on</a></dd></div>
 <div><dt>AMD and Intel</dt><dd>FSR 4.1 and XeSS 3, on Windows. The engine picks the one that belongs to the card of the player. <a href="https://github.com/laaielichter/bouldercat-engine/blob/main/docs/engine/upscalers.md">How it chooses</a></dd></div>
 <div><dt>Every graphics card with Vulkan</dt><dd>What is completely hidden behind something else is skipped, and of large groups only what is on screen is drawn.</dd></div>
+<div><dt>Off until you turn it on</dt><dd><a href="https://github.com/laaielichter/bouldercat-engine/blob/main/docs/engine/rays.md">Ray tracing</a>, DLSS Ray Reconstruction, frame generation of AMD, <a href="https://github.com/laaielichter/bouldercat-engine/blob/main/docs/engine/clusters.md">groups of triangles</a> as in Nanite, and Anti-Lag 2 of AMD. None has been tried on a real card yet.</dd></div>
 <div><dt>Every computer</dt><dd>Cheaper shadows of the sun, shaders that are built beside the game and remembered, and shorter calls between scripts.</dd></div>
 </dl>
 <p class="small" style="margin-top:1.75rem">The files of NVIDIA, AMD and Intel have their own licenses, so you download them yourself. DLSS, FSR and XeSS have not been tried on a real card in this version yet.</p>
@@ -229,7 +230,7 @@ footer p { max-width: 60rem; margin: 0 0 0.75rem; }
 </div>
 <div>
 <h3>An agent can control all of it</h3>
-<p><code>features</code> lists every switch, with what it does to the picture. <code>bench --compare hidden</code> measures one switch on and off. A script can choose the mode of DLSS, FSR or XeSS.</p>
+<p><code>features</code> lists every switch, with what it does to the picture. <code>bench --compare hidden</code> measures one switch on and off. <code>graphics</code> turns on DLSS, FSR, XeSS or ray tracing in a game and tells <a href="https://github.com/laaielichter/bouldercat-engine/blob/main/docs/graphics.md">what really runs</a>.</p>
 <p>You build this engine from source for now. Every command on this page also works with the official Godot 4.8, which <code>setup</code> downloads.</p>
 <p><a href="https://github.com/laaielichter/bouldercat-engine/blob/main/docs/engine/overview.md">Everything that is different</a></p>
 </div>

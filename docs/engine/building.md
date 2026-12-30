@@ -6,6 +6,8 @@
 ./bouldercat build --prepare-only                   # only the source, in .bouldercat/source
 ```
 
+`--platform windows` builds for Windows on Linux, with a compiler for it: `docs/engine/releasing.md`.
+
 `build` downloads Godot 4.8, mimalloc and the headers of Streamline at a fixed commit, adds the changes in `engine/`, and
 runs SCons. Errors come back as problems; the whole log is `.bouldercat/build.log`.
 

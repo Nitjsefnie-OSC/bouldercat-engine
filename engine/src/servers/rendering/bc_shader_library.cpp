@@ -735,7 +735,9 @@ void set_ready(bool p_later) {
 	deferred[p_later].clear();
 	walkers_start = true;
 	before_render_thread = true;
-	print_line(vformat("BCSHADERLIB %s: %d shaders of %d materials", p_later ? "during play, in the background" : "behind the loading screen", count, new_.size()));
+	if (BcShaderLibrary::logbook()) {
+		print_line(vformat("BCSHADERLIB %s: %d shaders of %d materials", p_later ? "during play, in the background" : "behind the loading screen", count, new_.size()));
+	}
 }
 
 class PrepareJob : public BcShaderCrew::Job {
@@ -866,7 +868,9 @@ void BcShaderLibrary::record(Kind p_kind, uint32_t &r_serial, const String &p_co
 		}
 	}
 	if (reset) {
-		print_line(vformat("BCSHADERLIB the driver lost its storage: %d of %d shaders slow", missed, checked));
+		if (BcShaderLibrary::logbook()) {
+			print_line(vformat("BCSHADERLIB the driver lost its storage: %d of %d shaders slow", missed, checked));
+		}
 		BcShaderCrew::set(memnew(PrepareJob(false)), BcShaderCrew::URGENT);
 	}
 }
@@ -986,7 +990,9 @@ void BcShaderLibrary::stop() {
 		print_line(vformat("BCSHADERLIB from the storage of the driver: %d shaders behind the loading screen, %d of them slow at %d moments", checked, missed, waves));
 	}
 	if (from_library > 0) {
-		print_line(vformat("BCSHADERLIB end: %d shaders built from the library. The game asked for %d of them later, average %.1f ms", from_library, later_requested, later_requested ? later_requested_us / 1000.0 / later_requested : 0.0));
+		if (BcShaderLibrary::logbook()) {
+			print_line(vformat("BCSHADERLIB end: %d shaders built from the library. The game asked for %d of them later, average %.1f ms", from_library, later_requested, later_requested ? later_requested_us / 1000.0 / later_requested : 0.0));
+		}
 	}
 	MutexLock lock(mutex);
 	shaders.reset();

@@ -57,9 +57,11 @@ def parser() -> Parser:
 
     p = add("doctor", "What is there and what is missing on this computer.")
     p.add_argument("--engine", help="path of the engine")
-    add("setup", "Download the official Godot 4.8 editor, checked by checksum. Enough for every command except build and bench --compare.")
+    p = add("setup", "Download the engine, checked by checksum: Bouldercat Engine where it is ready-made, otherwise the official Godot 4.8.")
+    p.add_argument("--official", action="store_true", help="the official Godot 4.8, without our changes")
     p = add("build", "Build Bouldercat Engine from source. 30 to 90 minutes the first time.")
     p.add_argument("--target", choices=["editor", "template_debug", "template_release"], default="editor")
+    p.add_argument("--platform", choices=["windows", "linux", "macos"], default="", help="default: this computer; another one needs a compiler for it")
     p.add_argument("--jobs", type=int, default=usable_cores())
     p.add_argument("--march", default="", help="build for one kind of processor, for example native or x86-64-v3; the result may not start on others")
     p.add_argument("--reset", action="store_true", help="throw away changes in .bouldercat/source")
@@ -282,12 +284,12 @@ def execute(a: argparse.Namespace, result: Result) -> None:
     if a.command == "doctor":
         doctor(result, a.engine)
     elif a.command == "setup":
-        engine.setup(result)
+        engine.setup(result, a.official)
     elif a.command == "build":
         if a.prepare_only:
             engine.prepare(result, reset=a.reset)
         else:
-            engine.build(result, target=a.target, jobs=a.jobs, reset=a.reset, optimize_for=a.march, extra=a.scons)
+            engine.build(result, target=a.target, system=a.platform, jobs=a.jobs, reset=a.reset, optimize_for=a.march, extra=a.scons)
     elif a.command == "engine-save":
         engine.save(result)
     elif a.command == "new":

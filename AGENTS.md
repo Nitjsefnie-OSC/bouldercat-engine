@@ -7,7 +7,7 @@ newer, nothing else. On Windows: `py bouldercat <command>`.
 
 ```sh
 ./bouldercat doctor                          # what is there, what is missing
-./bouldercat setup                           # downloads the official Godot 4.8 (checked by checksum)
+./bouldercat setup                           # downloads the engine (checked by checksum)
 ./bouldercat new my_game --template 2d       # or platformer, racing, shooter, multiplayer, complete, 3d, world, balance
 ./bouldercat check my_game                   # loads every script, scene and resource
 ./bouldercat test my_game                    # runs test_* functions

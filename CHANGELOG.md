@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+Added for finished games:
+
+- `setup` and `export` can use Bouldercat Engine ready-made, for Windows and Linux. `setup --official` takes the official Godot.
+  `export` tells which engine is in the game: `docs/engine/releasing.md`.
+
+Added:
+
 - Template `complete`: a start menu, settings that are kept, other keys and buttons, a pause, saving, an end and credits, in
   English and Dutch, around a small example: `docs/complete-games.md`.
 - `touch` in a step of `play`, and in MCP: fingers that tap, swipe and pinch. `--touch` tells the game that there is a touch screen.
@@ -19,6 +26,8 @@ Engine:
 - Repaired: with SSAO or SSIL the last row or column of the picture stayed dark at some sizes, such as 1920 wide or 960 high.
   Godot has this too. It showed most with DLSS or FSR in the Quality mode.
 - `view_test` and `free_lamps`: less work for the processor in worlds with many objects and moving lamps, with the same picture.
+- The lines about shaders in the log only come with `BOULDERCAT_SHADER_LOG=1`. Some of them always came.
+- `build` can make the engine for Windows on Linux, and with link-time optimization.
 - Frame generation of AMD: an extra frame between every two real ones, for cards that use FSR. Off until a script turns it on, and
   not yet tried on a real graphics card: `docs/engine/upscalers.md`.
 - Ray tracing for reflections, bounced light and dark corners, with the hardware of the graphics card. Off by default, and not yet

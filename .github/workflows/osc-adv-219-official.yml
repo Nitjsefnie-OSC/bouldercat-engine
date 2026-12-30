@@ -1,0 +1,40 @@
+name: OSC official Godot test of one commit
+on:
+  workflow_dispatch:
+    inputs:
+      target_ref:
+        required: true
+permissions:
+  contents: read
+jobs:
+  official:
+    name: The test in the official Godot, ${{ matrix.formats }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        formats: [without QOA, only QOA]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.target_ref }}
+          persist-credentials: false
+      - run: |
+          echo "tested_target_ref=${{ inputs.target_ref }}"; echo "checked-out SHA: $(git rev-parse HEAD)"
+      - run: python3 bouldercat setup --official --text
+      - env:
+          FORMATS: ${{ matrix.formats }}
+        run: |
+          python3 - <<'P'
+          import os, re
+          s = open("tests/test_tools.py", encoding="utf-8").read()
+          s, n = re.subn(r"    @unittest\.skipUnless\([^\n]*\n(    def test_a_sound_that_goes_round)", r"\1", s)
+          assert n == 1
+          every = "[AudioStreamWAV.FORMAT_8_BITS, AudioStreamWAV.FORMAT_16_BITS, AudioStreamWAV.FORMAT_IMA_ADPCM, AudioStreamWAV.FORMAT_QOA]"
+          assert s.count(every) == 1
+          s = s.replace(every, "[AudioStreamWAV.FORMAT_QOA]" if os.environ["FORMATS"] == "only QOA" else every.replace(", AudioStreamWAV.FORMAT_QOA", ""))
+          s = s.replace('self.assertEqual((answer["problems"], answer["data"].get("passed")), ([], 1))', 'print(answer["problems"], answer["data"].get("log_tail"), flush=True); self.assertEqual((answer["problems"], answer["data"].get("passed")), ([], 1))')
+          open("tests/test_tools.py", "w", encoding="utf-8").write(s)
+          P
+          python3 tests sound_that_goes_round

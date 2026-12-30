@@ -19,7 +19,7 @@ from .unused import Leads
 _MOST = 60  # Places in one answer.
 _KIND = {"func": "function", "var": "variable", "signal": "signal", "const": "constant", "enum": "enum"}
 _INNER = re.compile(r"^class[ \t]+(\w+)(?:[ \t]+extends[ \t]+([\w.\"'/:]+))?", re.M)
-_INSIDE = re.compile(r"^([ \t]+)(?:@\w+(?:\([^\n]*?\))?[ \t]+)*(?:static[ \t]+)?(func|var|signal|const|enum)[ \t]+(\w+)", re.M)
+_INSIDE = re.compile(r"^([ \t]+)(?:@\w+(?:\((?:[^()\n\"']|\"(?:[^\"\\\n]|\\.)*\"|'(?:[^'\\\n]|\\.)*'|\([^()\n]*\))*\))?[ \t]+)*(?:static[ \t]+)?(func|var|signal|const|enum)[ \t]+(\w+)", re.M)
 
 
 def _until(text: str, start: int, ends: str) -> str:

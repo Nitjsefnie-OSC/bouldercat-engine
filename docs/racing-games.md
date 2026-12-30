@@ -10,7 +10,7 @@ and fingers, and on the web.
 | `island.gd` | the ground, as a formula |
 | `car.gd` | how a car drives. `car_look.gd` is only its looks |
 | `driver.gd` | the rivals. They steer, brake and slide through the same four numbers as the player |
-| `main.gd` | countdown, laps, places, time of day, and `agent_state()` |
+| `main.gd` | countdown, laps, places, time of day, and `agent_state()`. `agent_play()` drives with those numbers |
 
 ## The track is a list of places
 
@@ -18,7 +18,7 @@ and fingers, and on the web.
 bends, and `BcRoad` lays it over the hills: see "Roads" in `docs/open-worlds.md`. After a change run `test`:
 
 - `test_the_track_can_be_driven` finds bends sharper than 25 m, and road that comes nearer than 60 m to another part of itself.
-- `test_a_lap_from_numbers_alone` drives a lap with what `agent_state()` gives, and says where it stopped.
+- `test_a_lap_from_numbers_alone` lets the game drive a lap itself, and says where it stopped.
 - `test_rivals_drive_well` lets the rivals drive a lap, and counts their hits against the rails.
 
 ## Why there is no physics engine in it

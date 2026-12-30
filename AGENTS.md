@@ -19,13 +19,15 @@ Your games can be anywhere; from another folder use the full path of the command
 
 ## The loop
 
-1. `outline` tells what is in a game, `find` who uses a name. Change its files. For scenes `tree` and `scene` are safer than
+1. `outline` tells what is in a game, `find` who uses a name. For scenes `tree` and `scene` are safer than
    writing `.tscn` yourself, `input` writes keys, `move` moves a file, `rename` a name: `docs/writing-games.md`.
 2. `check`. Fix every error. `check --fix` does the clear ones.
 3. `run` or `test`. Fix every error. Who changes that: `debug --changes Player:health`. Nothing happens: `why my_game Player`. `docs/debugging.md`.
 4. `play` with steps, or `shot`, and look; `--describe` puts it in words. Keep a good game as a test.
-5. Give the game `agent_rules()`, what must hold in every frame, and let `fuzz` play at random: `docs/testing.md`.
-6. `bench` before and after what costs time. `--profile` says what takes it.
+5. Give the game `agent_rules()`, what must always hold, and `agent_play()`, what a player would hold now. Then `fuzz` finds
+   mistakes. After cleaning up, `same` finds what changed: `docs/testing.md`.
+6. `bench` before and after what costs time.
+7. Is it finished? `ready` tells: `docs/finished.md`.
 
 ## Every answer has the same shape
 
@@ -35,7 +37,7 @@ Your games can be anywhere; from another folder use the full path of the command
  "hint": "Did you mean health?"}], "next": ["what to do now"]}
 ```
 
-Exit codes: 0 fine, 1 problems found, 2 called wrongly, 3 something is missing. Schemas: `schemas/`.
+Exit codes: 0 fine, 1 problems, 2 called wrongly, 3 something is missing. Schemas: `schemas/`.
 For people: `--text`.
 
 ## Read only what you need
@@ -45,31 +47,31 @@ For people: `--text`.
 
 | Question | File |
 |---|---|
-| Scenes, scripts, common mistakes | `docs/writing-games.md` |
+| Scenes, scripts, mistakes | `docs/writing-games.md` |
 | A first game; a finished one | `docs/first-game.md`, `examples/downhill/` |
 | Tests | `docs/testing.md` |
 | Problem codes | `docs/problems.md` |
-| Seeing and controlling a game | `docs/playing.md` |
-| Games for computers, Android, the web | `docs/export.md` |
-| Sounds and music | `docs/sound.md` |
-| Brick, grass; trees, people | `docs/materials.md`, `docs/models.md` |
-| Jumping, from the side | `docs/platform-games.md` |
-| A race with rivals | `docs/racing-games.md` |
-| Shooters | `docs/shooters.md` |
-| Menus, settings, keys, pause, languages | `docs/complete-games.md` |
-| Large open worlds: ground, roads, caves, forests, paths, water, sky | `docs/open-worlds.md` |
-| A style for the whole game: film, cartoon, ink, pixels | `docs/looks.md` |
+| Seeing, hearing, controlling | `docs/playing.md` |
+| A finished game: computers, Android, web | `docs/export.md` |
+| Sounds, music | `docs/sound.md` |
+| Brick, grass; trees, people; pixel art | `docs/materials.md`, `docs/models.md`, `docs/sprites.md` |
+| Platform games | `docs/platform-games.md` |
+| Races; shooters | `docs/racing-games.md`, `docs/shooters.md` |
+| Menus, settings, keys, languages | `docs/complete-games.md` |
+| Open worlds: ground, roads, caves, forests, water, sky | `docs/open-worlds.md` |
+| A style for a game | `docs/looks.md` |
 | Several players | `docs/multiplayer.md` |
-| Abilities, inventory, quests, enemies, movement, conversations, cameras, saving | `docs/gameplay.md` |
-| From Unreal or Unity, or C# | `docs/unreal.md`, `docs/unity.md`, `docs/csharp.md` |
-| Neural networks, learning | `docs/neural-networks.md` |
-| Computers | `docs/every-computer.md` |
+| Abilities, inventory, quests, enemies, talking, cameras, saving | `docs/gameplay.md` |
+| The right numbers | `docs/tuning.md` |
+| From Unreal, Unity or C# | `docs/unreal.md`, `docs/unity.md`, `docs/csharp.md` |
+| Learning | `docs/neural-networks.md` |
+| Every computer | `docs/every-computer.md` |
 | Tasks with a score | `docs/tasks.md` |
 | Measuring speed | `docs/measuring.md` |
 | MCP | `docs/mcp.md` |
-| The npm package | `docs/npm.md` |
-| In a container | `docs/container.md` |
-| What the engine adds to Godot | `docs/engine/overview.md` |
+| npm | `docs/npm.md` |
+| Container | `docs/container.md` |
+| What the engine adds | `docs/engine/overview.md` |
 | Changing the engine | `docs/engine/changing.md` |
 
 ## Rules

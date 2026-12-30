@@ -1,7 +1,7 @@
 class_name Bot
 extends RefCounted
 ## Plays by the numbers of agent_state() alone, as an agent would: which actions to hold now, and how strongly.
-## The tests use it to see whether a wave can be won. Give it less skill, and you see how hard the game is for others.
+## The tests use it to see whether a wave can be won.
 
 ## Radians per physics frame that it can turn at most. A hand on a mouse does about 0.1.
 var quick := 0.08

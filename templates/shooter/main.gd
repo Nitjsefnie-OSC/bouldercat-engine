@@ -44,6 +44,7 @@ var _safe := Vector3.ZERO
 var _steps := 0.0
 var _lights: Array[OmniLight3D] = []
 var _random := RandomNumberGenerator.new()
+var _bot: Bot
 
 @onready var sky: BcSky = $Sky
 @onready var arena: Arena = $Arena
@@ -77,6 +78,7 @@ func start() -> void:
 	effects.clear()
 	arena.stand()
 	_random.seed = 1
+	_bot = Bot.new()
 	wave = 0
 	score = 0
 	streak = 0
@@ -554,7 +556,13 @@ func agent_done() -> bool:
 
 
 func agent_reset(_seed: int) -> void:
+	hud.pause(false)
 	start()
+
+
+## What a player would hold now. With this the game can play itself: docs/playing.md.
+func agent_play() -> Dictionary:
+	return _bot.play(agent_state())
 
 
 ## Asked in every frame while testing; see docs/testing.md.

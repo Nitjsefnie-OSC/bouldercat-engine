@@ -38,6 +38,8 @@ func start() -> void:
 func _on_coin_touched(body: Node2D, coin: Area2D) -> void:
 	if body != player or coin.is_queued_for_deletion():
 		return
+	if coin.position.distance_to(player.position) > 60.0:
+		return # Just after start(): for one more frame physics has the player where the last game ended.
 	coin.queue_free()
 	score += 1
 	_reward += 1.0
@@ -72,3 +74,14 @@ func agent_done() -> bool:
 
 func agent_reset(_seed: int) -> void:
 	start()
+
+
+## What a player would hold now. With this the game can play itself: docs/playing.md.
+func agent_play() -> Array:
+	var to: Vector2 = agent_state().nearest_coin
+	var held := []
+	if absf(to.x) > 4.0:
+		held.append("move_right" if to.x > 0.0 else "move_left")
+	if absf(to.y) > 4.0:
+		held.append("move_down" if to.y > 0.0 else "move_up")
+	return held

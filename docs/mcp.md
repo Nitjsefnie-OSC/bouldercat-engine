@@ -40,16 +40,25 @@ If a test or an export is cut off after a minute, the program doesn't wait long 
 
 ## Tools
 
-`doctor`, `docs`, `api`, `features`, `new`, `outline`, `find`, `tree`, `scene`, `input`, `move`, `check`, `run`, `test`, `shot`, `debug`, `why`, `fuzz`, `export`, `bench`, `train`, `task`, `more`, `play_start`, `play_step`, `play_stop`. Pictures
+`doctor`, `docs`, `api`, `features`, `new`, `outline`, `find`, `tree`, `scene`, `input`, `move`, `check`, `run`, `test`, `shot`, `debug`, `why`, `fuzz`, `same`, `ready`, `tune`, `export`, `bench`, `train`, `task`, `more`, `play_start`, `play_step`, `play_stop`. Pictures
 come back as images. The fields of `play_step` are in `docs/playing.md`; `"reset": 3` starts again with seed 3, and `"save": "name"` keeps the game as a test. A value of the wrong kind gives the problem `usage`, which says what it
 should be. `train` stops after `limit` seconds, 40 unless you say otherwise, because many programs give up on a tool
 after a minute; call it again with `"continue": true` to go on. `task` lists, starts and scores: `docs/tasks.md`. `more` has the
-commands that are needed less often, `sound`, `texture`, `model`, `rename`, `format` and `unused`, each with its `arguments` as on
-the command line. The list of tools takes about 15,000 characters of context. It leaves out the limits of numbers: whoever crosses
+commands that are needed less often, `sound`, `texture`, `model`, `sprite`, `rename`, `format` and `unused`, each with its `arguments` as on
+the command line. The list of tools takes about 18,000 characters of context. It leaves out the limits of numbers: whoever crosses
 one is told so.
 
 The pages of the documentation are resources too, `AGENTS.md` first, for programs that show those. Tried with the official Python
 client 2.4.1.
+
+## Long tools, and several at the same time
+
+- A program that sends a `progressToken` with a call is told how far it is, in percent and in a few words, such as
+  `12 attempts, 1 mistakes`. After five seconds without news it hears that the work goes on. A program that doesn't ask, gets nothing.
+- Calls run next to each other: search the documentation while `train` learns, or check one game while another is played. Answers
+  come in the order in which they are ready.
+- Two calls for the same project wait for each other, in the order in which they came. So do two steps of the same game.
+- `notifications/cancelled` ends the call and the games it started. A game of `play_start` whose step is cancelled is gone too.
 
 ## What it can't do
 

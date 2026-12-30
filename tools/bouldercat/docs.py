@@ -53,7 +53,7 @@ animation skeleton mocap motion movement recorded bone clip animate
 texture material pattern
 model mesh blender gltf glb obj
 look style toon cartoon comic postprocess filter cel shading
-docker container sandbox offline
+docker container sandbox offline server headless xvfb
 raytracing ray lumen reflection
 upscale upscaler dlss fsr xess
 break destroy shatter destructible explode destruction smash
@@ -152,6 +152,8 @@ def _search(everything: list[dict[str, Any]], words: str) -> list[dict[str, Any]
         page = one["id"].partition("#")[0].rpartition("/")[2][:-3].lower()
         if page not in words.lower():
             scores[n] *= {"roadmap": 0.4, "unity": 0.6, "unreal": 0.6, "problems": 0.8, "agents": 0.8, "changing": 0.7, "building": 0.7, "releasing": 0.6}.get(page, 1.0)
+        if page == "debugging" and re.search(r"\b(why|not|never)\b|n't\b", words.lower()):  # Something that doesn't happen.
+            scores[n] *= 1.8
     order = sorted(range(len(everything)), key=lambda n: -scores[n])
     return [everything[n] for n in order if scores[n] > 0]
 

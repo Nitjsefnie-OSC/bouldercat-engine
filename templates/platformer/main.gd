@@ -18,6 +18,7 @@ var _wait := 0.0
 var _furthest := 0.0
 var _reward := 0.0
 var _finish := Vector2.ZERO
+var _bot := Bot.new()
 
 @onready var level: Level = $Level
 @onready var player: CharacterBody2D = $Player
@@ -277,6 +278,11 @@ func agent_done() -> bool:
 
 func agent_reset(_seed: int) -> void:
 	start()
+
+
+## What a player would hold now. With this the game can play itself: docs/playing.md.
+func agent_play() -> Array:
+	return _bot.play(agent_state())
 
 
 ## Asked in every frame while testing; see docs/testing.md.

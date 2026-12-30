@@ -64,6 +64,14 @@ npx bouldercat connect my_game claude codex # writes the file that each of them 
   called it. `debug` also stops at any line, tells what every variable is there, and shows what each next line changes. [See it below](#why-does-this-enemy-never-die).
 - **Nothing happens, and there is no error.** `why my_game Coin touches Player` asks the running game and answers with the reason and the
   repair: hidden, behind something, another collision layer, a signal that nobody listens to. [How](docs/debugging.md)
+- **A game that plays itself is tested to its last level.** One function, `agent_play()`, says what a player would do now. `fuzz`,
+  `test` and `play` use it, also as a player who reacts too late. All templates have it.
+- **An agent can't feel whether a jump is right.** `tune` plays the game with other numbers in it, well and less well, and tells
+  what came out: how often it was won, how long it took, how often somebody fell.
+- **An agent has nobody who draws.** `sprite` makes a hero, a cat or a chest in pixels that walks, fights or opens, ready to put
+  in a scene. And it gives a picture back as text, for a model that can't see. [See them below](#characters-without-an-artist).
+- **Cleaning up code breaks things nobody sees.** `same` plays the last commit and your version with the same input, and tells
+  what differs first, such as a jump that no longer counts just after an edge.
 - **An agent can't be two players at once.** `play --players 3` runs three games that play together over a network with delay
   and loss, and tells what each player sees and where they differ.
 - **You are not tied to anyone.** A plain command line, plain text files and open standards. No account, and nothing is sent
@@ -114,7 +122,7 @@ switch on and off, and a script can choose the mode of DLSS, FSR or XeSS.
 | Agent | How |
 |---|---|
 | Writes code | `check`, `run` and `test` report errors with file, line and a hint. [AGENTS.md](AGENTS.md) is one page. |
-| Sees and controls a game | `play`: the game stands still until the next step. Input in; state, reward and picture out. A game that went well can be kept as a test. [More](docs/playing.md) |
+| Sees, hears and controls a game | `play`: the game stands still until the next step. Input in; state, reward and picture out, and how it sounds in words. A game that went well can be kept as a test. [More](docs/playing.md) |
 | Learns | `Env` with `reset` and `step`, and `train`, which needs no packages. [More](docs/neural-networks.md) |
 | Has a small context window | `outline` tells a whole game in few words, `find` where something is made and used, and `docs <words>` gives only the sections that fit. |
 | Speaks MCP | `connect` sets it up; `mcp`: the same commands as tools. [More](docs/mcp.md) |
@@ -136,14 +144,18 @@ switch on and off, and a script can choose the mode of DLSS, FSR or XeSS.
 | `model` | make 3D things such as trees, crates and houses, and people and animals that walk, or build your own from parts |
 | `sound` | make sounds and music, and tell in words how a sound sounds, for agents that can't hear |
 | `move` | move or rename a file or folder, and repair every path that leads to it |
+| `sprite` | draw characters, animals, monsters and things that move, as pixel art for a 2D game; from a kind, from parts, or from a drawing in text |
 | `rename` | give a function, variable or signal another name, everywhere: in scripts, scenes and animations. The compiler says what belongs to it |
-| `run` | run the game and report every error, and in a longer run what is never freed |
+| `run` | run the game and report every error, and in a longer run what is never freed; with `--sound` tell in words how it sounds, and what is too loud, silent or cut off |
 | `test` | run `test_*` functions and games that were kept as a test, with one seed or many, with what no test ever runs, and with a report for CI |
-| `shot` | make pictures, in one size of the window or several; tell in words what is in them, find what changed since an earlier one, and find texts and buttons that are off screen, cut off, covered or hard to read |
+| `shot` | make pictures, at a time or when something happens, in one size of the window or several; tell in words what is in them, find what changed since an earlier one, and find texts and buttons that are off screen, cut off, covered or hard to read |
 | `play` | control the game step by step, with keys, mouse, gamepad or fingers |
 | `debug` | which line changes a value, how a value goes in time, and at any line or script error: every variable, who called it, and what the next lines change |
 | `why` | why can't I see this node, click it or hear it, why does its script not run, or why do two things never touch. With the repair |
 | `fuzz` | play at random to find mistakes, and keep the shortest way to each one as a test |
+| `ready` | is this game finished? Everything in one go: check, tests, playing to the end, pictures, sound, speed, and what a player expects |
+| `tune` | try other numbers in a game: it plays itself with each of them, and tells how hard and how long it gets |
+| `same` | play an earlier version and this one with the same input, and tell the first difference |
 | `export` | make a finished game for Windows, Linux, macOS, Android or a web page, and try it |
 | `train` | let a small neural network learn to play |
 | `bench` | measure frame times, tell whether the processor or the graphics card is the slow one, what made a frame stutter, which function of a script takes the time, and what got worse since an earlier measurement |
@@ -176,6 +188,14 @@ An agent can't draw, and free files from ten places rarely fit together. Here co
 the people and the horse, `texture` the ground, the walls and the roofs. `sound` makes what you would hear. People and animals have
 bones and clips, and walk as fast as they go. It works without the internet, and what comes out is yours.
 [Models](docs/models.md), [materials](docs/materials.md), [sounds and music](docs/sound.md)
+
+## Characters without an artist
+
+<img src="site/img/sprites.webp" alt="A knight, a wizard, a king, a cat, a goblin, a dragon, a chest full of gold and more move in a small world at sunset" width="720">
+
+`sprite` draws 31 kinds of people, animals and monsters and 33 things, seen from the side, from above or from a corner. An agent can
+change them, build its own from parts, or draw them in text, one sign for each point. It runs on your computer, without a service
+or a model. [More](docs/sprites.md)
 
 ## A look of its own
 

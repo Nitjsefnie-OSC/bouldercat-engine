@@ -27,6 +27,7 @@ var _pushed := {} # On the server, of each cat: who pushed it, and in which tick
 var _was_wet: Array[bool] = []
 var _cheered := -1
 var _reward := 0.0
+var _menu_frames := 0
 var _random := RandomNumberGenerator.new()
 
 @onready var island: Island = $Island
@@ -340,5 +341,17 @@ func agent_reward() -> float:
 	var reward := _reward
 	_reward = 0.0
 	return reward
+
+
+## What a player would hold now. With this the game can play itself: docs/playing.md.
+func agent_play() -> Dictionary:
+	if hud.is_menu():
+		_menu_frames += 1
+		return {"ui_accept": float(_menu_frames % 10 == 0)}
+	var cat := my_cat()
+	if cat == null:
+		return {}
+	var wants := cat.bot.think(cat, get_physics_process_delta_time())
+	return {"move_right": maxf(wants.way.x, 0.0), "move_left": maxf(-wants.way.x, 0.0), "move_back": maxf(wants.way.y, 0.0), "move_forward": maxf(-wants.way.y, 0.0), "jump": float(wants.jump), "pounce": float(wants.pounce)}
 
 #endregion

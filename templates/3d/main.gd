@@ -52,3 +52,10 @@ func agent_done() -> bool:
 
 func agent_reset(_seed: int) -> void:
 	start()
+
+
+## What a player would hold now. With this the game can play itself: docs/playing.md.
+func agent_play() -> Dictionary:
+	var way := goal.position - player.position
+	way = way / maxf(absf(way.x), absf(way.z)) # As far as a stick goes.
+	return {"move_right": maxf(way.x, 0.0), "move_left": maxf(-way.x, 0.0), "move_back": maxf(way.z, 0.0), "move_forward": maxf(-way.z, 0.0)}

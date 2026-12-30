@@ -11,7 +11,9 @@ func _ready() -> void:
 	for sound: String in NOTES:
 		var player := AudioStreamPlayer.new()
 		player.stream = _make(NOTES[sound], 0.05 if sound == "fish" else 0.09)
+		player.stream.resource_name = sound
 		player.volume_db = -12.0
+		player.max_polyphony = 3
 		add_child(player)
 		_players[sound] = player
 

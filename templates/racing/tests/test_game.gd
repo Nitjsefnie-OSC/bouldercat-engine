@@ -12,28 +12,12 @@ func alone(t, along := 40.0, side := 0.0) -> Node:
 	return main
 
 
-## Drives by the numbers of agent_state() alone, as an agent would.
-func inputs(state: Dictionary) -> Array:
-	var bends: Array = state.bends
-	var held := []
-	var steer: float = -state.angle * 3.0 - state.side * 0.7 + bends[0] * state.speed * 0.012
-	if absf(steer) > 0.12:
-		held.append("steer_right" if steer > 0.0 else "steer_left")
-	var allowed := INF
-	for i in bends.size():
-		if absf(bends[i]) > 0.3:
-			var distance: float = [12.0, 30.0, 50.0, 75.0, 100.0, 140.0][i]
-			allowed = minf(allowed, sqrt(pow(Car.speed_for(100.0 / absf(bends[i])) * 0.92, 2.0) + 36.0 * distance))
-	held.append("gas" if state.speed < allowed else "brake")
-	return held
-
-
 func test_a_lap_from_numbers_alone(t) -> void:
 	var main: Node = await alone(t, 0.0)
 	var frames := 0
 	while main.laps.is_empty() and frames < 80 * 60:
-		await t.frames(2, inputs(main.agent_state()))
-		frames += 2
+		await t.step({"bot": true, "frames": 30})
+		frames += 30
 	t.ok(not main.laps.is_empty(), "no lap in 80 seconds; stopped at %.0f m" % main.cars[0].travelled)
 	t.ok(main.bumps <= 3, "%d times against something" % main.bumps)
 

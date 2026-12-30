@@ -1,7 +1,7 @@
 extends Node2D
 ## A cat on a boulder, chased downhill by an avalanche. One button: hold it to be heavy, let go to jump.
 
-enum { WAITING, ROLLING, CAUGHT }
+enum { WAITING, ROLLING, CAUGHT, PAUSED }
 
 const SIZE := 26.0
 const LIGHT := 620.0
@@ -97,7 +97,17 @@ func _physics_process(delta: float) -> void:
 				title.text = ""
 				hint.text = ""
 		ROLLING:
+			if Input.is_action_just_pressed("ui_cancel"):
+				state = PAUSED
+				title.text = "Paused"
+				hint.text = "Hold to go on"
+				return
 			_roll(delta, Input.is_action_pressed("dive"))
+		PAUSED:
+			if Input.is_action_just_pressed("dive"):
+				state = ROLLING
+				title.text = ""
+				hint.text = ""
 		CAUGHT:
 			if time > 0.7 and Input.is_action_just_pressed("dive"):
 				start(_course + 1)
@@ -223,3 +233,8 @@ func agent_done() -> bool:
 
 func agent_reset(number: int) -> void:
 	start(number)
+
+
+## Heavy where it goes down, light where it goes up.
+func agent_play() -> Dictionary:
+	return {"actions": ["dive"] if state == WAITING or hills.slope(at.x + speed.x * 0.3) > 0.05 else []}

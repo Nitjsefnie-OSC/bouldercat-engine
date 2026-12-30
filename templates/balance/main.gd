@@ -81,3 +81,9 @@ func agent_done() -> bool:
 
 func agent_reset(_seed: int) -> void:
 	start()
+
+
+## What a player would hold now. With this the game can play itself: docs/playing.md.
+func agent_play() -> Dictionary:
+	var push := clampf(angle * 12.0 + spin * 3.0 + x * 0.3 + speed * 0.6, -1.0, 1.0)
+	return {"move_right": maxf(push, 0.0), "move_left": maxf(-push, 0.0)}

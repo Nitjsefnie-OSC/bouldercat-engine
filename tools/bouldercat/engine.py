@@ -16,6 +16,7 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
+from . import progress
 from .result import REPO, Result, Stop, TemporaryFolder
 
 STATE = Path(os.environ.get("BOULDERCAT_HOME") or REPO / ".bouldercat").absolute()  # Everything that is downloaded or built. Not in git.
@@ -57,7 +58,7 @@ def work(command: list[str], timeout: float, cwd: str | Path | None = None, sett
             file = Path(own) / place / f"editor_settings-{'.'.join(UPSTREAM['godot']['tag'].split('-')[0].split('.')[:2])}.tres"
             file.parent.mkdir(parents=True)
             file.write_text(settings, encoding="utf-8")
-        return subprocess.run(command, cwd=cwd, stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout, env=environment)
+        return progress.run(command, cwd=cwd, timeout=timeout, env=environment)
 
 
 def git(*arguments: str, cwd: Path = SOURCE) -> str:

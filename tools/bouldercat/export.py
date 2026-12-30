@@ -16,7 +16,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from . import android, browser, csharp, engine, project, sizes
+from . import android, browser, csharp, engine, progress, project, sizes
 from .result import Result, Stop, TemporaryFolder
 
 PIN = json.loads((engine.ENGINE / "templates.json").read_text(encoding="utf-8"))
@@ -142,7 +142,9 @@ def export(result: Result, path: str, folder: Path, *, platform: str, output: st
     if not result.ok:
         result.next.append(f'./bouldercat check "{folder}"')
         return
+    progress.tell(1, 4, "checked")
     custom = template(platform, "dotnet" if in_csharp else engine.kind_of(Path(path)))
+    progress.tell(2, 4, "making the game")
     file = target / ("index.html" if platform == "web" else about["title"] + PLATFORMS[platform][1])
     with TemporaryFolder() as place:
         # In a copy, so that nothing in the project changes, such as an export_presets.cfg of its own.
@@ -184,6 +186,7 @@ def export(result: Result, path: str, folder: Path, *, platform: str, output: st
     result.data.update({"platform": platform, "engine": "godot" if PIN["tag"] in custom.parts else "bouldercat", "game": str(file), "files": _listed(target, files), "megabytes": round(sum(p.stat().st_size for p in files) / 1e6, 1)})
     sizes.tell(result, folder, file, sum(p.stat().st_size for p in files))
     if platform == engine.host() and (platform != "linux" or engine.machine() == "x86_64"):
+        progress.tell(3, 4, "trying the finished game")
         with TemporaryFolder() as place:
             if platform == "macos":
                 engine.unpack(file, Path(place))
@@ -212,7 +215,7 @@ def _try(result: Result, file: Path, folder: Path) -> None:
     """Starts the finished game for two seconds, without a window."""
     saves, log = project.Saves(folder, False), project.Log(result, folder)
     try:
-        done = subprocess.run([str(file), "--headless", "--fixed-fps", "60", "--quit-after", "120", "--audio-driver", "Dummy"], cwd=file.parent, stdin=subprocess.DEVNULL, capture_output=True, timeout=60, env={**os.environ, project.Saves.VARIABLE: saves.folder.name})
+        done = progress.run([str(file), "--headless", "--fixed-fps", "60", "--quit-after", "120", "--audio-driver", "Dummy"], cwd=file.parent, timeout=60, env={**os.environ, project.Saves.VARIABLE: saves.folder.name})
         for line in (done.stdout + done.stderr).decode("utf-8", "replace").splitlines():
             log.feed(line)
         log.close()

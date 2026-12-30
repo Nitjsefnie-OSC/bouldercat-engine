@@ -35,7 +35,7 @@ from bouldercat.cli import call, parser  # noqa: E402
 from bouldercat.debug import Place, only_looks  # noqa: E402
 from bouldercat.env import Env  # noqa: E402
 from bouldercat.mcp import Server  # noqa: E402
-from bouldercat.project import MARK, Game, Log, Saves, compare_with, has_screen, import_project, wrong_step  # noqa: E402
+from bouldercat.project import MARK, Game, Log, Saves, compare_with, has_screen, import_project, with_real_names, wrong_step  # noqa: E402
 from bouldercat.result import Result, Stop  # noqa: E402
 from bouldercat.scenes import parse  # noqa: E402
 from bouldercat.train import compute  # noqa: E402
@@ -550,7 +550,9 @@ interface IHurt { void Hurt(); }
                 (Path(folder) / name).write_text(text, encoding="utf-8")
             with unittest.mock.patch.object(Path, "is_file", return_value=True):  # As on Windows and a Mac.
                 problems = [p for p in scenes.Scenes(Path(folder)).compare({}) if p["code"] != "scene_unknown_type"]  # Without the engine no type is known.
+                told = with_real_names([{"code": "a", "message": "a", "file": file} for file in ("res://Main.gd", "res://main.gd", "res://other.gd", "")], Path(folder), ["res://main.gd", "res://other.gd"])
             self.assertEqual([(p["code"], p["line"], p["hint"]) for p in problems], [("scene_file_capitals", 3, 'Did you mean "res://main.gd"?')])
+            self.assertEqual([p["file"] for p in told], ["res://main.gd", "res://other.gd", ""])
             changes = fix._Repairs("godot", Path(folder)).of("res://main.tscn", problems)
             self.assertEqual([(c.line, c.new) for c in changes], [(3, ['[ext_resource type="Script" path="res://main.gd" id="1"]'])])
 

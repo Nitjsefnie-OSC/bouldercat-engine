@@ -548,6 +548,17 @@ def new(result: Result, folder: str, template: str) -> None:
     result.next += [f"./bouldercat check {folder}", f"./bouldercat test {folder}", f"./bouldercat play {folder} --steps '[{{\"frames\":30,\"actions\":[\"{action[1] if action else 'move_right'}\"]}}]'"]
 
 
+def with_real_names(problems: list[dict[str, Any]], project: Path, files: list[str]) -> list[dict[str, Any]]:
+    """Windows and a Mac open main.gd for Main.gd too, and then the engine tells its mistakes under both names."""
+    stored = {path.lower(): path for path in files}
+    other = {file: stored[file.lower()] for file in {p.get("file", "") for p in problems} - set(files) if file.lower() in stored and (project / file[6:]).is_file()}
+    found: dict[Any, dict[str, Any]] = {}
+    for number, p in enumerate(problems):
+        file = other.get(p.get("file", ""), p.get("file", ""))
+        found.setdefault((p["code"], p["message"], file, p.get("line")) if file in other.values() else number, {**p, "file": file} if file else p)
+    return list(found.values())
+
+
 def check(result: Result, engine: str, project: Path, timeout: float) -> None:
     import_project(engine, project, result, timeout)
     before = {(p["code"], p["message"], p.get("file"), p.get("line")) for p in result.problems}
@@ -581,6 +592,7 @@ def check(result: Result, engine: str, project: Path, timeout: float) -> None:
         for p in unknown(scenes, scenes.texts or {}, engine):
             if (p["file"], p["line"]) not in wrong:
                 result.problem(**p)
+    result.problems = with_real_names(result.problems, project, scenes.all_files())
     result.data.update(second.data)
     result.data.update(answer)
     if any(re.search(r"not found in base|Cannot find member|not declared in|Could not find type|call\. Expected", p["message"]) for p in result.problems):

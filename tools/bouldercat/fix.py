@@ -369,7 +369,7 @@ class _Repairs:
                 return None, ""
             given = _split(line[slice(*found.span(3))])[0]
             return ([f"{found[1]}velocity = {given}"] if given != "velocity" else []) + [f"{found[1]}move_and_slide()"], ""
-        if "Member \"velocity\" redefined" in message and re.match(r"^var\s+velocity\s*(:\s*Vector[23])?\s*(:?=\s*Vector[23](\(\s*\)|\.ZERO|\(\s*0?\.?0*\s*(,\s*0?\.?0*\s*)*\)))?\s*;?\s*$", bare):
+        if "Member \"velocity\" redefined" in message and re.match(r"^var\s+velocity\s*(:\s*Vector[23])?\s*(:?=\s*Vector[23](\.ZERO|\([\s0.,]*\)))?\s*;?\s*$", bare):
             return [], ""
         if "Unexpected \"Indent\"" in message:  # The line above it lacks its colon.
             above = next((n for n in range(p["line"] - 2, -1, -1) if lines[n].strip()[:1] not in ("", "#")), -1)

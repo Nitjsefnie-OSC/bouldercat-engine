@@ -60,7 +60,10 @@ class Remote(io.RawIOBase):
 
 
 def template(platform: str, kind: str = "godot") -> Path:
-    """The engine that goes into the game. Downloaded once, checked by checksum."""
+    """The engine that goes into the game: of the kind the game was made with, if there is one for that platform. Downloaded
+    once, checked by checksum."""
+    if kind == "bouldercat" and (own := engine.ours("template", f"{platform}-x86_64")):
+        return own
     where = PIN["dotnet"] if kind == "dotnet" else PIN
     pin = where["files"][platform]
     target = engine.STATE.joinpath("templates", PIN["tag"], *(["dotnet"] if kind == "dotnet" else []), pin["name"])
@@ -139,7 +142,7 @@ def export(result: Result, path: str, folder: Path, *, platform: str, output: st
     if not result.ok:
         result.next.append(f'./bouldercat check "{folder}"')
         return
-    custom = template(platform, "dotnet" if in_csharp else "godot")
+    custom = template(platform, "dotnet" if in_csharp else engine.kind_of(Path(path)))
     file = target / ("index.html" if platform == "web" else about["title"] + PLATFORMS[platform][1])
     with TemporaryFolder() as place:
         # In a copy, so that nothing in the project changes, such as an export_presets.cfg of its own.
@@ -178,7 +181,7 @@ def export(result: Result, path: str, folder: Path, *, platform: str, output: st
             shutil.rmtree(target)  # Of the export before this one, in .bouldercat.
         shutil.copytree(made, target, dirs_exist_ok=True)
     files = sorted(p for p in target.rglob("*") if p.is_file())
-    result.data.update({"platform": platform, "game": str(file), "files": _listed(target, files), "megabytes": round(sum(p.stat().st_size for p in files) / 1e6, 1)})
+    result.data.update({"platform": platform, "engine": "godot" if PIN["tag"] in custom.parts else "bouldercat", "game": str(file), "files": _listed(target, files), "megabytes": round(sum(p.stat().st_size for p in files) / 1e6, 1)})
     sizes.tell(result, folder, file, sum(p.stat().st_size for p in files))
     if platform == engine.host() and (platform != "linux" or engine.machine() == "x86_64"):
         with TemporaryFolder() as place:

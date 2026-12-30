@@ -139,7 +139,9 @@ void helper_add() {
 		for (int i = 0; i < count; i++) {
 			start_thread(true);
 		}
-		print_line(vformat("BCSHADERS first start: %d helper threads added behind the loading screen", count));
+		if (BcShaderLibrary::logbook()) {
+			print_line(vformat("BCSHADERS first start: %d helper threads added behind the loading screen", count));
+		}
 	}
 	there_is_helper_work.notify_all();
 }
@@ -245,7 +247,9 @@ uint64_t BcShaderCrew::set(Job *p_job, Queue p_queue, bool p_foreground) {
 			start_thread(false);
 		}
 		fixed_threads = count;
-		print_line(vformat("BCSHADERS own threads: %d, other cores: %d", count, other_cores));
+		if (BcShaderLibrary::logbook()) {
+			print_line(vformat("BCSHADERS own threads: %d, other cores: %d", count, other_cores));
+		}
 	}
 	work->serial = next++;
 	open_work.insert(work->serial, work);

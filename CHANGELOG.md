@@ -68,6 +68,8 @@ A finished game:
 - `export` tells what takes the room: the engine, each kind of file and the ten largest ones, and warns about a picture or sound that could be much
   smaller: `docs/export.md`.
 - A finished game shows its own name, version, icon and description, taken from `project.godot`.
+- `setup` and `export` can use Bouldercat Engine ready-made, for Windows and Linux. `setup --official` takes the official Godot.
+  `export` tells which engine is in the game: `docs/engine/releasing.md`.
 
 Building blocks:
 
@@ -100,6 +102,8 @@ Engine:
 - Repaired: with SSAO or SSIL the last row or column of the picture stayed dark at some sizes, such as 1920 wide or 960 high.
   Godot has this too. It showed most with DLSS or FSR in the Quality mode.
 - `view_test` and `free_lamps`: less work for the processor in worlds with many objects and moving lamps, with the same picture.
+- The lines about shaders in the log only come with `BOULDERCAT_SHADER_LOG=1`. Some of them always came.
+- `build` can make the engine for Windows on Linux, and with link-time optimization.
 - `BouldercatDLSS.get_framegen_reason()` tells why no extra frames are made.
 - `tests/measure/measure.py` measures the engine on a real graphics card: `docs/measuring.md`.
 

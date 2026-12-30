@@ -23,7 +23,7 @@
 You need Python 3.10 or newer. With Node.js:
 
 ```sh
-npx bouldercat setup                        # the official Godot 4.8, checked by checksum
+npx bouldercat setup                        # the engine, checked by checksum
 npx bouldercat new my_game --template 3d    # or 2d, platformer, racing, shooter, multiplayer, complete, world, balance
 npx bouldercat test my_game
 ```
@@ -88,7 +88,8 @@ Line 13 never lets the health drop below 1. The answer also has every variable a
 ## The engine
 
 Bouldercat Engine is Godot 4.8 with changes that official Godot doesn't have. Projects of Godot 4.8 open unchanged. `build` makes it from
-source; the commands on this page also work with the official Godot, which `setup` downloads.
+source; the commands on this page also work with the official Godot, which `setup` downloads where ours
+isn't [ready-made](docs/engine/releasing.md) yet.
 
 | | What is built in |
 |---|---|
@@ -123,7 +124,7 @@ switch on and off, and a script can choose the mode of DLSS, FSR or XeSS.
 | | |
 |---|---|
 | `doctor` | what is there and what is missing |
-| `setup` | download the official Godot 4.8, for Windows, Linux or a Mac; with `--dotnet` the version for [games in C#](docs/csharp.md) |
+| `setup` | download the engine for Windows, Linux or a Mac: Bouldercat Engine where it is [ready-made](docs/engine/releasing.md), otherwise the official Godot 4.8; with `--dotnet` the version for [games in C#](docs/csharp.md) |
 | `new` | make a project from one of nine templates: [games to start from](#games-to-start-from) |
 | `check` | load every script, scene, shader and resource, and find what Godot leaves out of a scene in silence; with `--fix` it repairs what can only have been meant in one way, with `--unused` it lists the files that nothing uses |
 | `format` | give all scripts one style, without changing what they do |

@@ -127,11 +127,11 @@ About a file of `BcTalk`: `docs/gameplay.md`.
 | Code | What it means, and what to do |
 |---|---|
 | `engine_not_found` | `./bouldercat setup`, or set `BOULDERCAT_ENGINE` |
-| `engine_not_working` | the engine is there and doesn't start. The message has its own words |
+| `engine_not_working` | the engine is there and doesn't start. The message has its own words. `./bouldercat setup --official` takes the official Godot instead |
 | `no_download`, `download_failed`, `checksum_wrong` | nothing for this computer, no network, or a damaged download |
 | `no_reference` | this engine can't tell about its classes. `api` needs an editor build |
 | `no_screen` | pictures need a screen or `xvfb` |
-| `needs_bouldercat` | only in Bouldercat Engine itself, not in the official Godot |
+| `needs_bouldercat` | only in Bouldercat Engine itself, not in the official Godot: `docs/engine/releasing.md` tells where it is ready-made |
 | `export_failed`, `export_doesnt_run` | no finished game was made, or it stops by itself or doesn't start in a browser or on a phone: `docs/export.md` |
 | `picture_larger_than_drawn`, `sound_takes_much_room` | warnings of `export`: a file that could be much smaller. The hint tells how: `docs/export.md` |
 | `phone_no_touch`, `phone_orientation`, `no_icon` | warnings of `export --platform android`: what the game lacks for a phone. The hint tells how to add it |

@@ -789,7 +789,7 @@ def bench(result: Result, engine: str, project: Path, *, rounds: int, compare: s
         from .engine import kind_of
 
         if kind_of(Path(engine)) != "bouldercat":
-            raise Stop("needs_bouldercat", "Switches only exist in Bouldercat Engine, not in the official Godot.", "./bouldercat build")
+            raise Stop("needs_bouldercat", "Switches only exist in Bouldercat Engine, not in the official Godot.", "./bouldercat setup, or ./bouldercat build where that gives the official Godot")
         sides: dict[str, list[dict[str, Any]]] = {"on": [], "off": []}
         for number in range(rounds):
             for side in ("on", "off") if number % 2 == 0 else ("off", "on"):

@@ -22,6 +22,7 @@ STATE = Path(os.environ.get("BOULDERCAT_HOME") or REPO / ".bouldercat").absolute
 SOURCE = STATE / "source"
 ENGINE = REPO / "engine"
 UPSTREAM = json.loads((ENGINE / "upstream.json").read_text(encoding="utf-8"))
+OURS = json.loads((ENGINE / "downloads.json").read_text(encoding="utf-8"))
 BAD_START = 0xC06D007F  # On Windows Godot ends before it has begun, now and then on a busy computer: github.com/godotengine/godot/issues/125418
 
 
@@ -85,7 +86,7 @@ def find(explicit: str | None = None) -> dict[str, str]:
             return known
     except (OSError, ValueError, KeyError):
         pass
-    raise Stop("engine_not_found", "No engine yet.", "Run './bouldercat setup' for the official Godot 4.8 (a minute), or './bouldercat build' for Bouldercat Engine itself (30 to 90 minutes).")
+    raise Stop("engine_not_found", "No engine yet.", "Run './bouldercat setup' (a minute).")
 
 
 def kind_of(path: Path) -> str:
@@ -136,14 +137,23 @@ def fetch(pin: dict[str, str], folder: Path, listed: str) -> Path:
     return target
 
 
-def setup(result: Result) -> None:
-    """Downloads the official Godot editor, checked against the checksum in engine/upstream.json."""
-    pin = UPSTREAM["godot"]["downloads"].get(f"{host()}-{machine()}")
-    if pin is None:
-        raise Stop("no_download", f"There is no pinned download for {host()} {machine()}.", "Install Godot 4.8 yourself and set BOULDERCAT_ENGINE to its path.")
-    target = fetch(pin, STATE / "godot", "engine/upstream.json")
-    result.data["engine"] = {"path": str(target), "kind": "godot", "version": version(target)}
-    remember("godot", target)
+def ours(part: str, system: str) -> Path | None:
+    """Bouldercat Engine from our own release: the "editor", or the "template" that goes into a game. None if there is none."""
+    pin = OURS[part].get(system)
+    return fetch(pin, STATE / "bouldercat" / OURS["tag"] / f"{part}-{system}", "engine/downloads.json") if pin else None
+
+
+def setup(result: Result, official: bool = False) -> None:
+    """Downloads Bouldercat Engine, or the official Godot where there is no Bouldercat Engine for this computer."""
+    system = f"{host()}-{machine()}"
+    kind, target = "bouldercat", None if official else ours("editor", system)
+    if target is None:
+        pin = UPSTREAM["godot"]["downloads"].get(system)
+        if pin is None:
+            raise Stop("no_download", f"There is no pinned download for {system}.", "Install Godot 4.8 yourself and set BOULDERCAT_ENGINE to its path.")
+        kind, target = "godot", fetch(pin, STATE / "godot", "engine/upstream.json")
+    result.data["engine"] = {"path": str(target), "kind": kind, "version": version(target)}
+    remember(kind, target)
     result.next.append("./bouldercat new my_game")
 
 
@@ -157,7 +167,7 @@ def version(path: str | Path) -> str:
     except (OSError, subprocess.TimeoutExpired) as e:
         lines, why = [], str(e)
     if not lines:
-        raise Stop("engine_not_working", f"{path} doesn't start as an engine: {why}", "Is it the right file for this computer? On Linux a library may be missing.")
+        raise Stop("engine_not_working", f"{path} doesn't start as an engine: {why}", "Is it the right file for this computer? On Linux a library may be missing. './bouldercat setup --official' takes the official Godot.")
     return lines[-1]
 
 
@@ -219,18 +229,19 @@ def prepare(result: Result, *, reset: bool = False, streamline: bool = True) -> 
     result.data["source"] = str(SOURCE)
 
 
-def build(result: Result, *, target: str, jobs: int, reset: bool, optimize_for: str, extra: list[str]) -> None:
+def build(result: Result, *, target: str, system: str = "", jobs: int, reset: bool, optimize_for: str, extra: list[str]) -> None:
     prepare(result, reset=reset)
     scons = shutil.which("scons")
     command = [scons] if scons else [sys.executable, "-m", "SCons"]
     if run([*command, "--version"], capture_output=True).returncode != 0:
         raise Stop("scons_missing", "SCons is not installed.", "python -m pip install scons")
-    name = {"windows": "windows", "linux": "linuxbsd", "macos": "macos"}[host()]
-    command += [f"platform={name}", f"target={target}", f"-j{jobs}", "debug_symbols=no", "bc_mimalloc=yes" if host() == "windows" else "bc_mimalloc=no"]
+    system = system or host()
+    name = {"windows": "windows", "linux": "linuxbsd", "macos": "macos"}[system]
+    command += [f"platform={name}", f"target={target}", f"-j{jobs}", "debug_symbols=no", "bc_mimalloc=yes" if system == "windows" else "bc_mimalloc=no"]
     if optimize_for:
         command.append(f"cxxflags=-march={optimize_for}")
         command.append(f"cflags=-march={optimize_for}")
-    if host() == "windows":
+    if system == "windows":
         command.append("d3d12=no")
     if target != "editor":
         command.append("disable_path_overrides=no")  # The commands here start a game with --path and --script.
@@ -255,11 +266,14 @@ def build(result: Result, *, target: str, jobs: int, reset: bool, optimize_for: 
         if not result.problems:
             result.problem("build_error", "The build failed.", hint=f"See the end of {log_file}.")
         return
-    built = sorted((SOURCE / "bin").glob(f"godot.*.{target}.*"), key=lambda p: p.stat().st_mtime)
+    built = sorted((SOURCE / "bin").glob(f"godot.{name}.{target}.*"), key=lambda p: p.stat().st_mtime)
     built = [p for p in built if p.is_file() and p.suffix in ("", ".exe", ".x86_64", ".arm64") and ".console" not in p.name]
     if not built:
         raise Stop("build_result_missing", "The build finished but there is no executable.", f"See {log_file}.")
-    result.data["engine"] = {"path": str(built[-1]), "kind": "bouldercat", "version": version(built[-1])}
+    result.data["engine"] = {"path": str(built[-1]), "kind": "bouldercat"}
+    if system != host():
+        return
+    result.data["engine"]["version"] = version(built[-1])
     if target == "editor":
         remember("bouldercat", built[-1])
 

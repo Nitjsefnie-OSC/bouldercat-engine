@@ -447,6 +447,8 @@ def import_project(engine: str, project: Path, result: Result, timeout: float) -
     # The translations of project.godot are asked for before the import makes them out of a .csv file.
     made = {p["file"] for p in result.problems if p["message"].startswith("Cannot open file 'res://") and (project / p["file"][6:]).is_file()}
     result.problems = [p for p in result.problems if p.get("file") not in made or not p["message"].startswith(("Cannot open file", "Failed loading resource"))]
+    # The editor can quit while a thread of its own still reads the scripts for its help (EditorHelp::loader_thread).
+    result.problems = [p for p in result.problems if not p["message"].startswith("A Thread object is being destroyed")]
     (output_folder(project) / "imported").write_text(import_state(project), encoding="utf-8")
 
 

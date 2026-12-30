@@ -35,7 +35,7 @@ from bouldercat.cli import call, parser  # noqa: E402
 from bouldercat.debug import Place, only_looks  # noqa: E402
 from bouldercat.env import Env  # noqa: E402
 from bouldercat.mcp import Server  # noqa: E402
-from bouldercat.project import Log, Saves, compare_with, has_screen, wrong_step  # noqa: E402
+from bouldercat.project import Log, Saves, compare_with, has_screen, import_project, wrong_step  # noqa: E402
 from bouldercat.result import Result, Stop  # noqa: E402
 from bouldercat.train import compute  # noqa: E402
 from bouldercat.unused import unused  # noqa: E402
@@ -75,6 +75,14 @@ class WithoutEngine(unittest.TestCase):
                 self.assertTrue(run("new", str(game), "--template", template)["ok"])
                 picture = re.search(r'^boot_splash/image="res://(.+)"$', (game / "project.godot").read_text(encoding="utf-8"), re.M)
                 self.assertTrue(picture and (game / picture[1]).is_file(), template)
+
+    def test_a_thread_of_the_editor_itself_is_no_problem(self) -> None:
+        said = b"WARNING: A Thread object is being destroyed without its completion having been realized.\nPlease call wait_to_finish() on it to ensure correct cleanup.\n     at: ~Thread (core/os/thread.cpp:116)\n"
+        with tempfile.TemporaryDirectory() as folder, unittest.mock.patch("bouldercat.project.work", return_value=subprocess.CompletedProcess([], 0, b"", said + b"ERROR: Something else.\n")):
+            (Path(folder) / "project.godot").write_text("", encoding="utf-8")
+            result = Result("import")
+            import_project("godot", Path(folder), result, 10)
+        self.assertEqual([p["message"] for p in result.problems], ["Something else."])
 
     def test_a_card_that_is_behind_makes_no_game_heavier(self) -> None:
         def heavier(renderer: str, more: float) -> list[str]:

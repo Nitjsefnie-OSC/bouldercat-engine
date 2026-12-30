@@ -58,21 +58,20 @@ For people: `--text`.
 | Platform games | `docs/platform-games.md` |
 | Races; shooters | `docs/racing-games.md`, `docs/shooters.md` |
 | Menus, settings, keys, languages | `docs/complete-games.md` |
-| Open worlds: ground, roads, caves, forests, water, sky | `docs/open-worlds.md` |
+| Open worlds: ground, roads, forests, water, sky | `docs/open-worlds.md` |
 | A style for a game | `docs/looks.md` |
 | Several players | `docs/multiplayer.md` |
-| Abilities, inventory, quests, enemies, talking, cameras, saving | `docs/gameplay.md` |
+| Abilities, inventory, quests, enemies, talk, saving | `docs/gameplay.md` |
 | The right numbers | `docs/tuning.md` |
 | From Unreal, Unity or C# | `docs/unreal.md`, `docs/unity.md`, `docs/csharp.md` |
 | Learning | `docs/neural-networks.md` |
 | Every computer | `docs/every-computer.md` |
 | Tasks with a score | `docs/tasks.md` |
+| DLSS, FSR, ray tracing | `docs/graphics.md` |
 | Measuring speed | `docs/measuring.md` |
 | MCP | `docs/mcp.md` |
-| npm | `docs/npm.md` |
-| Container | `docs/container.md` |
-| What the engine adds | `docs/engine/overview.md` |
-| Changing the engine | `docs/engine/changing.md` |
+| npm; containers | `docs/npm.md`, `docs/container.md` |
+| The engine; changing it | `docs/engine/overview.md`, `docs/engine/changing.md` |
 
 ## Rules
 

@@ -40,7 +40,7 @@ If a test or an export is cut off after a minute, the program doesn't wait long 
 
 ## Tools
 
-`doctor`, `docs`, `api`, `features`, `new`, `outline`, `find`, `tree`, `scene`, `input`, `move`, `check`, `run`, `test`, `shot`, `debug`, `why`, `fuzz`, `same`, `ready`, `tune`, `export`, `bench`, `train`, `task`, `more`, `play_start`, `play_step`, `play_stop`. Pictures
+`doctor`, `docs`, `api`, `features`, `new`, `outline`, `find`, `tree`, `scene`, `input`, `move`, `check`, `run`, `test`, `shot`, `debug`, `why`, `fuzz`, `same`, `ready`, `tune`, `export`, `bench`, `graphics`, `train`, `task`, `more`, `play_start`, `play_step`, `play_stop`. Pictures
 come back as images. The fields of `play_step` are in `docs/playing.md`; `"reset": 3` starts again with seed 3, and `"save": "name"` keeps the game as a test. A value of the wrong kind gives the problem `usage`, which says what it
 should be. `train` stops after `limit` seconds, 40 unless you say otherwise, because many programs give up on a tool
 after a minute; call it again with `"continue": true` to go on. `task` lists, starts and scores: `docs/tasks.md`. `more` has the

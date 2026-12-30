@@ -105,6 +105,21 @@ Engine:
 - `view_test` and `free_lamps`: less work for the processor in worlds with many objects and moving lamps, with the same picture.
 - The lines about shaders in the log only come with `BOULDERCAT_SHADER_LOG=1`. Some of them always came.
 - `build` can make the engine for Windows on Linux, and with link-time optimization.
+- Frame generation of AMD: an extra frame between every two real ones, for cards that use FSR. Off until a script turns it on, and
+  not yet tried on a real graphics card: `docs/engine/upscalers.md`.
+- Ray tracing for reflections, bounced light and dark corners, with the hardware of the graphics card. Off by default, and not yet
+  tried on a real graphics card: `docs/engine/rays.md`.
+- DLSS Ray Reconstruction: NVIDIA smooths the rays. Off by default, and not yet tried on a real graphics card:
+  `docs/engine/nvidia.md`.
+- Triangle clusters, the idea of Nanite: heavy meshes are split into groups of triangles, and the graphics card skips the hidden
+  ones and draws far ones coarser. Off by default, and not yet tried on a real graphics card: `docs/engine/clusters.md`.
+- Repaired: a changed mesh or buffer could be read before it was written, when Godot changed the order of its commands.
+- On NVIDIA cards SSAO, SSIL, SSR and contact shadows can be worked out while the sun shadows are drawn, with the same picture.
+  Off by default, and not yet tried on a real graphics card. Switch `compute_queue`: `docs/engine/overview.md`.
+- Anti-Lag 2 of AMD, for a shorter time between the mouse and the picture. Off by default, needs no files, and not yet tried on
+  a real graphics card: `docs/engine/upscalers.md`.
+- `graphics` turns on DLSS, FSR, XeSS, extra frames, Reflex, Anti-Lag 2 and ray tracing by command, and tells what really runs on this
+  computer, and why not: `docs/graphics.md`. The choices are project settings, so a game needs no script for them.
 - `BouldercatDLSS.get_framegen_reason()` tells why no extra frames are made.
 - `tests/measure/measure.py` measures the engine on a real graphics card: `docs/measuring.md`.
 

@@ -287,7 +287,7 @@ class Game:
 
                 try:
                     os.killpg(self.process.pid, signal.SIGKILL)
-                except ProcessLookupError:
+                except (ProcessLookupError, PermissionError):  # A Mac says the second about one that has just ended.
                     pass
 
     def stop(self) -> None:

@@ -53,9 +53,12 @@ class Ready(unittest.TestCase):
     def test_a_small_game(self) -> None:
         before = {p for p in self.path.rglob("*") if ".godot" not in p.parts and ".bouldercat" not in p.parts and p.suffix not in (".uid", ".import")}
         answer = self.ready()
-        self.assertEqual(sorted(codes(answer)), ["no_icon", "no_new_game", "no_pause", "sound_nothing"])
         data = answer["data"]
-        self.assertEqual((data["ready"], data["errors"], data["warnings"]), ("almost", 0, 4))
+        expected = ["no_icon", "no_new_game", "no_pause", "sound_nothing"]
+        if data["parts"]["speed"]["frame_ms_p99"] > 1000 / 60:  # A computer without a graphics card can really be too slow.
+            expected.append("too_slow")
+        self.assertEqual(sorted(codes(answer)), expected)
+        self.assertEqual((data["ready"], data["errors"], data["warnings"]), ("almost", 0, len(expected)))
         self.assertEqual(list(data["parts"]), ["check", "play", "test", "fuzz", "pictures", "sound", "speed", "player"])
         self.assertTrue(all(part["ok"] for part in data["parts"].values()))
         self.assertEqual(data["parts"]["play"]["reached_the_end"], 3)

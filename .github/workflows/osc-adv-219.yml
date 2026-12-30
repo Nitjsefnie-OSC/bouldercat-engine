@@ -1,0 +1,45 @@
+name: OSC engine test of one commit
+on:
+  workflow_dispatch:
+    inputs:
+      target_ref:
+        required: true
+permissions:
+  contents: read
+jobs:
+  official:
+    name: The test in the official Godot, which has the mistake
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.target_ref }}
+          persist-credentials: false
+      - run: |
+          echo "tested_target_ref=${{ inputs.target_ref }}"; echo "checked-out SHA: $(git rev-parse HEAD)"
+      - run: python3 bouldercat setup --official --text
+      - run: |
+          python3 - <<'P'
+          import re
+          s = open("tests/test_tools.py", encoding="utf-8").read()
+          s, n = re.subn(r"    @unittest\.skipUnless\([^\n]*\n(    def test_a_sound_that_goes_round)", r"\1", s)
+          assert n == 1
+          open("tests/test_tools.py", "w", encoding="utf-8").write(s)
+          P
+          python3 tests sound_that_goes_round
+  engine:
+    name: Whole engine (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.target_ref }}
+          persist-credentials: false
+      - run: |
+          echo "tested_target_ref=${{ inputs.target_ref }}"; echo "checked-out SHA: $(git rev-parse HEAD)"
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq scons python3-zstandard pkg-config libx11-dev libxcursor-dev libxinerama-dev libgl1-mesa-dev libglu1-mesa-dev libasound2-dev libpulse-dev libudev-dev libxi-dev libxrandr-dev libwayland-dev xvfb mesa-vulkan-drivers
+      - run: python3 bouldercat build --text
+      - run: python3 tests sound_that_goes_round
+      - run: python3 tests

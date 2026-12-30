@@ -55,7 +55,8 @@ class Ready(unittest.TestCase):
         answer = self.ready()
         data = answer["data"]
         expected = ["no_icon", "no_new_game", "no_pause", "sound_nothing"]
-        if data["parts"]["speed"]["frame_ms_p99"] > 1000 / 60:  # A computer without a graphics card can really be too slow.
+        slow = data["parts"]["speed"]["frame_ms_p99"] > 1000 / 60  # A computer without a graphics card can really be too slow.
+        if slow:
             expected.append("too_slow")
         self.assertEqual(sorted(codes(answer)), expected)
         self.assertEqual((data["ready"], data["errors"], data["warnings"]), ("almost", 0, len(expected)))
@@ -65,7 +66,7 @@ class Ready(unittest.TestCase):
         for size, pictures in data["parts"]["pictures"]["pictures"].items():
             self.assertGreaterEqual(len(pictures), 2)
             self.assertTrue(all(size in name and Path(name).is_file() for name in pictures))
-        self.assertIn("--only sound,player", answer["next"][1])
+        self.assertIn("--only sound,speed,player" if slow else "--only sound,player", answer["next"][1])
         after = {p for p in self.path.rglob("*") if ".godot" not in p.parts and ".bouldercat" not in p.parts and p.suffix not in (".uid", ".import")}
         self.assertEqual(after, before)
 
